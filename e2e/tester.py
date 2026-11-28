@@ -6,11 +6,11 @@ project_configuration/{sample_v1.0.0.json (EMCfeature on), noemc_v1.0.0.json}, <
 
 Usage: python e2e/tester.py http://127.0.0.1:8766/ /path/to/bench
 """
-import json, os, re, subprocess, sys
+import json, os, re, subprocess, sys, tempfile
 from playwright.sync_api import sync_playwright
 
 URL, BENCH = sys.argv[1], sys.argv[2]
-OUT = os.environ.get("SHOTS", "/tmp/e")
+OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "e"))
 TESTER_DIR = f"{BENCH}/configurations/tester_configuration"
 errors = []
 
@@ -192,16 +192,17 @@ with sync_playwright() as p:
     page.wait_for_selector(".toast-success")
     assert os.listdir(TESTER_DIR) == ["HIL_Bench_v1.0.0.json"], os.listdir(TESTER_DIR)
     saved = f"{TESTER_DIR}/HIL_Bench_v1.0.0.json"
-    t = json.load(open(saved))["cameraTester"]
+    t = json.load(open(saved, encoding="utf-8"))["cameraTester"]
     assert t["applicationName"] == t["serviceName"] == "HIL_Bench" and t["project"] == {"name": "sample", "version": "V.1.0.0"}
     m = t["testModes"][0]
     assert m["mode"] == "CaptureMode" and m["multiple_display"] is True and m["features"] == ["DataLogger", "EMCFeatures"], m
     cam = m["cameraModels"][0]
-    bitdir = os.path.realpath(f"{BENCH}/fpga_bitfile")
-    assert cam["fpgaBitFile"] == f"{bitdir}/FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx", cam["fpgaBitFile"]
+    # full paths in the platform's own form (C:\bench\fpga_bitfile\… on Windows)
+    bitfile = os.path.join(os.path.realpath(f"{BENCH}/fpga_bitfile"), "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx")
+    assert os.path.normcase(cam["fpgaBitFile"]) == os.path.normcase(bitfile), (cam["fpgaBitFile"], bitfile)
     assert cam["deviceMode"] == "4in/4out" and cam["deviceResource"] == "PXI1Slot2" and cam["fpgaDefaults"]["Frames_on_DMA_Buffer"] == 20
     ch = cam["channelConfiguration"][0]
-    assert ch["streamingMode"] == "Continuous" and ch["i2cCommands"].endswith("/configurations/i2c_configuration/front_init.txt")
+    assert ch["streamingMode"] == "Continuous" and ch["i2cCommands"].replace("\\", "/").endswith("/configurations/i2c_configuration/front_init.txt")
     assert ch["i2cWorker"]["i2cWorkerMode"] == "Monitoring & Checking" and ch["i2cWorker"]["pauseTime"] == 250
     assert sorted(ch["i2cWorker"]["i2cCheckingConfig"]) == ["error_count", "register_monitor", "temperature_monitor"], ch["i2cWorker"]
     vc = ch["vcConfiguration"][0]

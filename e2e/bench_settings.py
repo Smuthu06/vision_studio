@@ -3,11 +3,11 @@
 Usage: python e2e/bench_settings.py http://localhost:1421/ /path/to/ui_config.json
 (run against a server with the Vision Studio API, e.g. VS_INI=… npm run dev)
 """
-import json, os, sys
+import json, os, sys, tempfile
 from playwright.sync_api import sync_playwright
 
 URL, UI_CONFIG = sys.argv[1], sys.argv[2]
-OUT = os.environ.get("SHOTS", "/tmp/e")
+OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "e"))
 errors = []
 
 def bf(page, label):
@@ -92,7 +92,7 @@ with sync_playwright() as p:
     page.locator(".settings-foot .btn-primary", has_text="Apply").click()
     page.wait_for_selector(".settings", state="detached")
     page.wait_for_timeout(500)
-    cfg = json.load(open(UI_CONFIG))
+    cfg = json.load(open(UI_CONFIG, encoding="utf-8"))
     board = cfg["boardDefaults"][0]
     assert board == {"boardName": "bench_A", "siReferenceClockHz": 25000000, "soReferenceClockHz": 25000000, "framesOnDma": 20,
                      "frameSyncWindow": 30, "frameSyncToleranceUs": 700, "llpFifoDepth": 100000000,

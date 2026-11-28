@@ -406,7 +406,7 @@ src-tauri/       native shell (Rust): INI config (config.rs), web-mode server (w
                  mode switch + tray (lib.rs), dialog/fs plugins, permissions, icons
 config/          vision-studio.ini template + README for the portable folder
 build-windows.bat  Windows build: exe + ini (+ installers)
-e2e/run_all.sh   full regression (see "Testing and performance" below)
+e2e/run_all.py   full regression on Windows and Linux (see "Testing and performance" below)
 e2e/*.py         Playwright tests: flow, settings, project_folder, bench_settings, tester, large_tree
 e2e/fixtures/    bench folder used by the tests (project files, bit files, datalogger, I2C files)
 perf/            benchmarks: perf.ts (core work per edit), ui_perf.py (browser), profile_validate.ts
@@ -414,10 +414,30 @@ perf/            benchmarks: perf.ts (core work per edit), ui_perf.py (browser),
 
 ### Testing and performance
 
-`e2e/run_all.sh` runs everything on Ubuntu: type check, schema validator check, unit tests, Rust
-tests, clippy (warnings fail), a fresh build, then every Playwright suite against the real binary
-in web mode, each with its own bench folder. Needs node, cargo, python3 with Playwright, and
-xvfb-run. `--no-build` reuses the last binary.
+`python e2e/run_all.py` runs the whole regression on **Windows and Linux** (`e2e/run_all.sh` is the
+same on Linux). It runs these steps:
+* type check, schema validator check, unit tests, Rust tests and clippy (warnings fail)
+* a fresh build
+* every Playwright suite against the real binary in web mode, each in its own bench folder laid out
+  like the test bench (`<bench>/tools/vision_studio/<exe + ini>`, `<bench>/configurations/…`)
+
+Options:
+* `--no-build`: use the last build.
+* `--bin release\VisionStudio\VisionStudio.exe`: test a built portable exe.
+* `--only tester,large_tree`: only these browser suites.
+
+One-time setup:
+```
+npm ci
+python -m pip install playwright jsonschema
+python -m playwright install chromium
+```
+You also need the Rust toolchain with clippy (`rustup component add clippy`). On Linux without a
+display you need `xvfb-run`.
+
+CI runs it on every Windows build (windows-portable, against `VisionStudio.exe`) and on Ubuntu
+(linux workflow). When the Windows run fails, its screenshots are uploaded as
+`regression-screenshots-windows`.
 
 Benchmarks:
 * `npx vite-node perf/perf.ts`: cost of load, validation, build guide and export for a small

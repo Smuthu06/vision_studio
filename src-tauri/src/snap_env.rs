@@ -5,6 +5,10 @@
 //!   undefined symbol: __libc_pthread_init
 //! So before anything loads, drop such variables (and /snap/ entries from path lists)
 //! and restart once with the cleaned environment.
+//!
+//! Only `fix` is used on other systems (it does nothing there); the rest is Linux-only but
+//! compiled everywhere so its unit tests run on every platform.
+#![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 
 /// Variables that make GTK / GIO / the loader pick up libraries or modules.
 const LIB_VARS: &[&str] = &[
