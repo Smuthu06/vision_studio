@@ -1,9 +1,9 @@
 """End-to-end: the Settings window drives the editor's dropdowns."""
-import sys, os
+import sys, os, tempfile
 from playwright.sync_api import sync_playwright
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:4173"
-OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp/shots"
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(tempfile.gettempdir(), "shots")
 SCHEME = sys.argv[3] if len(sys.argv) > 3 else "light"
 os.makedirs(OUT, exist_ok=True)
 errors = []

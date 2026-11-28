@@ -3,11 +3,11 @@
 Runs against a page WITHOUT the Vision Studio API (Save must explain and offer a download), e.g.
   npm run build && python3 -m http.server -d dist 4180 &   python e2e/flow.py http://localhost:4180/
 (the API probes answer 404 there; those console messages are expected)."""
-import json, sys, os
+import json, sys, os, tempfile
 from playwright.sync_api import sync_playwright
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:4173"
-OUT = sys.argv[2] if len(sys.argv) > 2 else "/tmp/shots"
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(tempfile.gettempdir(), "shots")
 os.makedirs(OUT, exist_ok=True)
 errors = []
 
@@ -132,11 +132,11 @@ with sync_playwright() as p:
     page.wait_for_selector(".modal h3:has-text(\"Can't save to the configurations folder\")")
     assert "VisionStudio.exe" in page.locator(".modal").inner_text()
     page.wait_for_timeout(200)
-    page.screenshot(path="/tmp/e/save_no_backend.png")
+    page.screenshot(path=f"{OUT}/save_no_backend.png")
     with page.expect_download() as dl:
         page.locator(".modal .btn", has_text="Download a copy instead").click()
     path = dl.value.path()
-    data = json.load(open(path))
+    data = json.load(open(path, encoding="utf-8"))
     pr = data["project"]
     assert list(pr)[:5] == ["author", "emailAddress", "version", "date", "project"], list(pr)
     cam = pr["cameraModels"][0]
@@ -146,7 +146,7 @@ with sync_playwright() as p:
     assert cam["frameInformation"][0]["frameOutput"][0]["xSize"] == 1824
     assert pr["projectModes"][1] == {"mode": "PassthroughMode", "features": ["DataLogger", "FaultInjection"]}
     assert pr["projectModes"][0] == {"mode": "CaptureMode", "features": ["DataLogger", "EMCfeature"]}, pr["projectModes"][0]
-    json.dump(data, open(f"{OUT}/built.json", "w"), indent=2)
+    json.dump(data, open(f"{OUT}/built.json", "w", encoding="utf-8"), indent=2)
     # no project folder in a plain browser: Save downloads <project>_v<version>.json, no name prompt
     assert dl.value.suggested_filename == "ADAS_Front_Camera_v1.0.0.json", dl.value.suggested_filename
     print("download:", dl.value.suggested_filename, "keys:", list(cam))
