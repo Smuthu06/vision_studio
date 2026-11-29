@@ -20,8 +20,8 @@ with sync_playwright() as p:
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(URL)
-    page.wait_for_selector(".tree-row")
-    page.keyboard.press("Control+,")
+    page.wait_for_selector("[data-testid=start-screen]")
+    page.keyboard.press("Control+,")                       # Settings also work with nothing open
     page.wait_for_selector(".settings")
 
     # ---- FPGA board defaults

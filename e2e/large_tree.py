@@ -27,7 +27,7 @@ with sync_playwright() as p:
     page = b.new_page(viewport={"width": 1440, "height": 900})
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(URL); page.wait_for_selector(".tree-row")
+    page.goto(URL); page.wait_for_selector("[data-testid=start-screen], .tree-row")
     page.click("#file-menu-btn")
     page.locator(".menu-item", has_text="Open").first.hover()
     page.locator(".menu .menu-label").get_by_text("Tester…", exact=True).click()

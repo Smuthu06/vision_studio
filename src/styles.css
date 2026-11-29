@@ -729,3 +729,25 @@ code.wrap { overflow-wrap: anywhere; }
 
 textarea.input-multiline { height: auto; min-height: 84px; padding-top: 8px; padding-bottom: 8px; resize: vertical; line-height: 1.45;
   font-family: var(--font-mono, ui-monospace, monospace); }
+
+/* ---------------------------------------------------------------- start screen (nothing open) */
+.main-start { overflow: auto; justify-content: center; align-items: flex-start; }
+.start { width: min(920px, 100%); margin: 0 auto; padding: 56px 24px 32px; display: flex; flex-direction: column; gap: 24px; }
+.start-head { display: flex; align-items: center; gap: 16px; }
+.start-head h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.01em; }
+.start-head p { margin: 4px 0 0; }
+.start-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.start-card { display: flex; flex-direction: column; gap: 16px; margin: 0; }
+.start-card-head { display: flex; gap: 12px; align-items: flex-start; }
+.start-card-head h2 { margin: 2px 0 4px; font-size: 16px; font-weight: 600; }
+.start-card-head p { margin: 0; font-size: 13px; line-height: 1.45; }
+.start-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.start-recent { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: 12px; }
+.start-recent-title { font-size: 12px; margin-bottom: 4px; }
+.start-file { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px;
+  background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.start-file:hover, .start-file:focus-visible { background: var(--bg-hover); }
+.start-file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-file .muted { font-size: 12px; flex: none; }
+.start-dir { display: flex; align-items: center; gap: 6px; font-size: 11.5px; margin-top: 6px; overflow-wrap: anywhere; }
+.start-sample { align-self: flex-start; }

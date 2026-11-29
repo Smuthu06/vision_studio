@@ -39,6 +39,9 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("response", lambda r: r.status >= 400 and print("HTTP", r.status, r.request.method, r.url))
     page.goto(URL)
+    page.wait_for_selector("[data-testid=start-screen]")
+    assert page.locator(".start-card[data-kind=project]").inner_text().count("The folder has no configurations yet") == 1
+    page.locator(".start-card[data-kind=project] .btn", has_text="New Project").click()
     page.wait_for_selector(".tree-row")
     page.wait_for_selector(".status-path")
     assert same_dir_in(page.locator(".status-path").inner_text()), page.locator(".statusbar").inner_text()
@@ -95,6 +98,23 @@ with sync_playwright() as p:
     assert field(page, "Author").input_value() == "engineer"
     assert field(page, "Version").input_value() == "V.1.0.0"
     assert page.locator(".file-chip").inner_text().strip() == "sample_v1.0.0.json"
+
+    # File > Close: back to the start screen, which lists the folder; a click opens a file
+    field(page, "Author").fill("changed")
+    page.click("#file-menu-btn"); page.locator(".menu-item", has_text="Close").click()
+    page.wait_for_selector(".modal h3:has-text('Unsaved changes')")
+    page.locator(".modal .btn", has_text="Cancel").click()                 # cancel keeps it open
+    assert page.locator(".tree-row").count() > 0
+    page.click("#file-menu-btn"); page.locator(".menu-item", has_text="Close").click()
+    page.locator(".modal .btn", has_text="Don't save").click()
+    page.wait_for_selector("[data-testid=start-screen]")
+    assert page.locator(".tree-row").count() == 0
+    recent = page.locator(".start-card[data-kind=project] .start-file-name").all_inner_texts()
+    assert sorted(recent) == ["sample_v1.0.0.json", "sample_v1.0.1.json"], recent
+    page.screenshot(path=f"{OUT}/pf_start_recent.png")
+    page.locator(".start-file", has_text="sample_v1.0.1.json").click()
+    page.wait_for_selector(".toast:has-text('Opened sample_v1.0.1.json')")
+    assert field(page, "Version").input_value() == "V.1.0.1"
     b.close()
 
 print("console errors:", errors)

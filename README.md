@@ -277,6 +277,11 @@ autosaved as a recovery draft, and you're offered a restore the next time you op
 
 ## Using it
 
+Vision Studio starts with nothing open. The **start screen** offers **New / Open Project** and
+**New / Open Tester**, lists the most recent files of the project and tester folders (click one to
+open it), and can open the sample project. **File › Close** returns to it. Save, Validate and Undo
+are disabled until a configuration is open.
+
 1. **Project information.** Fill in name, version (`V.x.y.z`), author, email and date. Fields
    show inline errors as you type.
 2. Right-click the project and choose **Add Project Modes**. Then right-click *Project Modes*
