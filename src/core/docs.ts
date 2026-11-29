@@ -33,15 +33,19 @@ export const NODE_DOCS: Record<NodeType, string> = {
   hardware:
     "Mode-specific bench hardware for this camera. Add Capture Hardware when CaptureMode is enabled and Passthrough Hardware when PassthroughMode is enabled. Saved as the camera's \"hw\" array with one entry per mode.",
   hwCapture:
-    "The FPGA frame grabber / SerDes interface board used in CaptureMode. The camera's serial link ends in this board's deserializer and the bench receives the video streams itself; no ECU is connected. Saved as { \"CaptureMode\": { … } } inside \"hw\".",
+    "The FPGA frame grabber / SerDes interface board used in CaptureMode. The camera's serial link ends in this board's deserializer and the bench receives the video streams itself; no ECU is connected, so there is no serializer. Saved as { \"CaptureMode\": { … } } inside \"hw\".",
   hwPassthrough:
-    "The SerDes interface board used in PassthroughMode. The bench sits inside the camera ↔ ECU link: its deserializer receives the camera, its serializer re-transmits to the ECU, which makes monitoring and fault injection possible. GPIO routing forwards side-band signals across the bench. Saved as { \"passthroughMode\": { … } } inside \"hw\".",
+    "The SerDes interface board used in PassthroughMode. The bench sits inside the camera ↔ ECU link: its deserializer receives the camera, its serializer re-transmits to the ECU (both are required), which makes monitoring and fault injection possible. GPIO routing forwards side-band signals across the bench. Saved as { \"passthroughMode\": { … } } inside \"hw\".",
   frames:
     "The MIPI CSI-2 virtual channels (VC0–VC15) that this camera outputs over the SerDes link. Add one Virtual Channel per stream source (for example one per imager on a multi-sensor camera). Saved as \"frameInformation\".",
   vc:
     "One MIPI CSI-2 virtual channel: its index, a friendly name, the acceptable frame-rate window, and the streams (frame outputs) transmitted on it – typically the Image pixel data plus an optional Header of embedded metadata lines.",
   fault:
-    "Fault definitions the bench can inject while it routes the link in PassthroughMode: byte corruption inside CSI-2 embedded lines, and interception of I2C control transactions. Requires a project mode with the FaultInjection feature. Saved as \"faultInjection\".",
+    "The faults of this camera model, one sub-node per mode: Reaction Analysis for CaptureMode and Passthrough Faults for PassthroughMode. A new Fault Injection gets the sub-nodes of the modes the project has; right-click to add a missing one. Saved as \"faultInjection\": { \"reactionAnalysis\": …, \"passthroughFaults\": … }. A camera model without faults is saved with an empty \"faultInjection\": {}.",
+  reactionAnalysis:
+    "CaptureMode faults: how the camera reacts to injected faults. Saved as \"reactionAnalysis\" inside \"faultInjection\". The editor for it follows with its schema; until then the values of an opened file are kept unchanged.",
+  passthroughFaults:
+    "Faults the bench injects while it routes the link in PassthroughMode: byte corruption inside CSI-2 embedded lines, and interception of I2C control transactions. Requires a project mode with the FaultInjection feature. Saved as \"passthroughFaults\" inside \"faultInjection\".",
   monitoring:
     "Continuous link-health telemetry read over I2C while the bench runs: register checks against expected values, error counters and temperature sensors with limits. Saved as \"i2c_monitoring\".",
   tester:
@@ -175,13 +179,7 @@ export const FIELD_DOCS: Record<NodeType, Record<string, InputDoc>> = {
     },
   },
   hardware: {},
-  hwCapture: {
-    ...HW_COMMON,
-    serializer: {
-      doc: "Serializer IC on the board. Optional in CaptureMode because the bench only receives the link; fill it in if your board also has a transmitter.",
-      example: "SER_IC_PART_A",
-    },
-  },
+  hwCapture: { ...HW_COMMON },
   hwPassthrough: {
     ...HW_COMMON,
     serializer: {
@@ -214,6 +212,8 @@ export const FIELD_DOCS: Record<NodeType, Record<string, InputDoc>> = {
     },
   },
   fault: {},
+  reactionAnalysis: {},
+  passthroughFaults: {},
   monitoring: {},
   tester: {
     applicationName: { doc: "Name of the tester application (applicationName). Together with the version it forms the file name <Application Name>_v<version>.json in the tester configuration folder. It is also written as serviceName, which the schema requires.", example: "Nissan_ADAS_8MP_TESTER", tip: "Letters, digits and underscores only." },
@@ -476,6 +476,8 @@ export function jsonPathOf(node: CNode, idx: TreeIndex): string {
       return `${jsonPathOf(parent!, idx)}[${parent!.children.indexOf(node)}].${node.jsonKey ?? (node.type === "hwCapture" ? "CaptureMode" : "passthroughMode")}`;
     case "frames": return `${jsonPathOf(parent!, idx)}.frameInformation`;
     case "fault": return `${jsonPathOf(parent!, idx)}.faultInjection`;
+    case "reactionAnalysis": return `${jsonPathOf(parent!, idx)}.reactionAnalysis`;
+    case "passthroughFaults": return `${jsonPathOf(parent!, idx)}.passthroughFaults`;
     case "monitoring": return `${jsonPathOf(parent!, idx)}.i2c_monitoring`;
     case "tester": return "cameraTester";
     case "testerMode": return `cameraTester.testModes[${indexIn(parent!)}]`;

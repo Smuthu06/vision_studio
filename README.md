@@ -283,9 +283,17 @@ autosaved as a recovery draft, and you're offered a restore the next time you op
    and add `CaptureMode` and/or `PassthroughMode`, and toggle their features.
 3. Right-click the project and choose **Add Camera Models**. Then **Add Camera Model** and
    fill in its parameters.
-4. On the camera, add **Hardware** (Capture / Passthrough boards; *Auto 1:1* adds GPIO
-   routing), **Frame Information** (virtual channels, frame outputs, embedded lines), and
-   optionally **Fault Injection** and **I2C Monitoring**.
+4. A new camera model comes with **Hardware** and **Frame Information**:
+   * **Hardware:** add the boards. Capture Hardware has a deserializer only. Passthrough Hardware
+     needs a deserializer and a serializer, and *Auto 1:1* adds GPIO routing.
+   * **Frame Information:** add the virtual channels, frame outputs and embedded lines.
+   * Optionally add **Fault Injection** and **I2C Monitoring** (Link: Link A, Link B or None).
+
+   Fault Injection has one sub-node per project mode: **Reaction Analysis** for CaptureMode and
+   **Passthrough Faults** (embedded-line and I2C faults) for PassthroughMode. It is saved as
+   `"faultInjection": { "reactionAnalysis": {…}, "passthroughFaults": {…} }`, and a camera model
+   without faults gets `"faultInjection": {}`. Older files, with `embeddedLine` / `i2c` directly
+   inside `faultInjection`, open as Passthrough Faults.
 5. Press **F5** to validate and **Ctrl+S** to save to `<project>_v<version>.json` in the
    project folder. New, Open and Open sample project are in the **File** menu.
 

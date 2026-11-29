@@ -41,6 +41,7 @@ const SECTION_REGISTRY: Partial<Record<NodeType, SectionRenderer>> = {
   hwPassthrough: (p) => <PassthroughSection {...p} />,
   vc: (p) => <VirtualChannelSection {...p} />,
   i2cWorker: (p) => <I2cCheckingSection {...p} />,
+  reactionAnalysis: (p) => <ReactionAnalysisSection {...p} />,
 };
 
 export function Editor(props: EditorProps) {
@@ -369,6 +370,20 @@ function I2cCheckingSection({ node, idx, catalog }: EditorProps & { rowsFor: Row
             hideTitle readOnly disabledHint={`No ${t.itemName.toLowerCase()}s in the project.`} />
         </>
       )}
+    </section>
+  );
+}
+
+/** Reaction Analysis (CaptureMode faults): the editor follows with its schema; values of an opened file are kept. */
+function ReactionAnalysisSection({ node }: EditorProps & { rowsFor: RowsFor }) {
+  const keys = Object.keys(node.params);
+  return (
+    <section className="card" data-testid="reaction-analysis">
+      <h3 className="card-title">Reaction Analysis</h3>
+      <p className="muted">
+        The CaptureMode fault settings will be editable here once their schema is added.
+        {keys.length ? ` The values read from the file (${keys.join(", ")}) are kept and saved unchanged.` : " It is saved as an empty \"reactionAnalysis\": {} for now."}
+      </p>
     </section>
   );
 }

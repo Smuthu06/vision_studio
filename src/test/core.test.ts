@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   autoGpioRoutes, childOptions, documentFromJson, documentFromText, documentToJson, duplicateNode, findChild,
-  insertChild, LoadError, mk, newDocument, TreeIndex, validateTree, type CNode, type ConfigDocument,
+  DEFS, ERROR_COUNT_TABLE, insertChild, LoadError, mk, newDocument, REGISTER_MONITOR_TABLE, TEMPERATURE_MONITOR_TABLE, TreeIndex, validateTree,
+  type CNode, type ConfigDocument,
 } from "../core/model";
 import { computeSteps } from "../core/guide";
 import { coerceValue, parseIntList, parseIntStrict } from "../core/schema";
@@ -95,7 +96,7 @@ describe("validation", () => {
   });
   it("fault + cross-node checks", () => {
     const doc = documentFromJson(CANONICAL);
-    const fi = byType(doc.root, "fault")[0];
+    const fi = byType(doc.root, "passthroughFaults")[0];
     fi.params.embeddedLine[0].virtualChannel = 5;
     fi.params.embeddedLine[0].crcAlgorithm = 7;
     fi.params.i2c[0].registerAdress = "XYZ";
@@ -142,9 +143,10 @@ describe("tree building", () => {
     const cam = add(cams, "Add Camera Model");
     const cam2 = add(cams, "Add Camera Model");
     expect([cam.params.model, cam2.params.model]).toEqual(["Camera_Model", "Camera_Model_2"]);
+    // a new camera model comes with Hardware and Frame Information
+    expect(cam.children.map((c) => c.type)).toEqual(["hardware", "frames"]);
+    const [hw, frames] = cam.children;
     add(cam, "Add I2C Monitoring");
-    const hw = add(cam, "Add Hardware");
-    const frames = add(cam, "Add Frame Information");
     expect(cam.children.map((c) => c.type)).toEqual(["hardware", "frames", "monitoring"]);
     cam.params.serializer = "SER_X";                 // not supported by the default board model
     const pt = add(hw, "Add Passthrough Hardware");
@@ -157,6 +159,68 @@ describe("tree building", () => {
     const json = documentToJson(doc);
     expect(Object.keys(json.project.cameraModels[0])).toContain("hw");
     expect(json.project.cameraModels[0].hw[0]).toHaveProperty("passthroughMode");
+    expect(json.project.cameraModels[0].faultInjection).toEqual({}); // no faults: empty object
+  });
+
+  it("capture hardware has no serializer; passthrough needs deserializer and serializer", () => {
+    const doc = newDocument();
+    const root = doc.root;
+    const opt = (p: CNode, label: string) => { const o = childOptions(p, new TreeIndex(root)).find((x) => x.label === label)!; const n = o.create(); insertChild(p, n); return n; };
+    opt(root, "Add Project Modes");
+    const cam = opt(opt(root, "Add Camera Models"), "Add Camera Model");
+    const hw = cam.children[0];
+    const cap = opt(hw, "Add Capture Hardware"), pt = opt(hw, "Add Passthrough Hardware");
+    expect(DEFS.hwCapture.fields!.map((f) => f.key)).not.toContain("serializer");
+    expect(cap.params).not.toHaveProperty("serializer");
+    expect(Object.keys(documentToJson(doc).project.cameraModels[0].hw[0].CaptureMode)).toEqual(["manufacture", "model", "deserializer"]);
+    pt.params.serializer = ""; pt.params.deserializer = "";
+    const errs = validateTree(root).filter((i) => i.nodeId === pt.id && i.severity === "error").map((i) => i.field);
+    expect(errs).toEqual(expect.arrayContaining(["serializer", "deserializer"]));
+    cap.params.deserializer = "";
+    expect(validateTree(root).some((i) => i.nodeId === cap.id && i.field === "deserializer" && i.severity === "error")).toBe(true);
+    // an older file with a serializer in CaptureMode: dropped
+    const old = documentToJson(doc);
+    old.project.cameraModels[0].hw[0].CaptureMode.serializer = "SER_IC_PART_A";
+    expect(documentToJson(documentFromJson(old)).project.cameraModels[0].hw[0].CaptureMode).not.toHaveProperty("serializer");
+  });
+
+  it("I2C monitoring links: Link A, Link B, None", () => {
+    for (const t of [REGISTER_MONITOR_TABLE, ERROR_COUNT_TABLE, TEMPERATURE_MONITOR_TABLE])
+      expect(t.columns.find((c) => c.key === "Link Options")!.options).toEqual(["Link A", "Link B", "None"]);
+  });
+
+  it("fault injection: one sub-node per mode, empty {} without faults, older files read", () => {
+    const doc = documentFromJson(CANONICAL);
+    const cam = byType(doc.root, "camera")[0];
+    const fi = byType(doc.root, "fault")[0];
+    expect(fi.children.map((c) => c.type)).toEqual(["passthroughFaults"]);
+    // older layout: embeddedLine / i2c directly in faultInjection → Passthrough Faults
+    const old = structuredClone(CANONICAL);
+    old.project.cameraModels[0].faultInjection = old.project.cameraModels[0].faultInjection.passthroughFaults;
+    expect(documentToJson(documentFromJson(old))).toEqual(CANONICAL);
+    // a new Fault Injection gets Reaction Analysis (CaptureMode) and Passthrough Faults (PassthroughMode)
+    cam.children = cam.children.filter((c) => c.type !== "fault");
+    expect(documentToJson(doc).project.cameraModels[0].faultInjection).toEqual({});
+    const idx = new TreeIndex(doc.root);
+    const nf = childOptions(cam, idx).find((o) => o.type === "fault")!.create();
+    expect(nf.children.map((c) => c.type)).toEqual(["reactionAnalysis", "passthroughFaults"]);
+    insertChild(cam, nf);
+    expect(Object.keys(documentToJson(doc).project.cameraModels[0].faultInjection)).toEqual(["reactionAnalysis", "passthroughFaults"]);
+    // only the modes the project has
+    const modes = byType(doc.root, "modes")[0];
+    modes.children = modes.children.filter((m) => m.params.mode !== "CaptureMode");
+    const idx2 = new TreeIndex(doc.root);
+    const opts = childOptions(nf, idx2);
+    expect(opts.find((o) => o.type === "reactionAnalysis")!.reason).toBe("already added");
+    expect(validateTree(doc.root).some((i) => i.nodeId === nf.id && /Reaction Analysis is for CaptureMode/.test(i.message))).toBe(true);
+    nf.children = [];
+    expect(childOptions(nf, idx2).find((o) => o.type === "reactionAnalysis")!.enabled).toBe(false);
+    expect(childOptions(nf, idx2).find((o) => o.type === "passthroughFaults")!.enabled).toBe(true);
+    expect(documentToJson(doc).project.cameraModels[0].faultInjection).toEqual({});
+    // reaction analysis content of an opened file is kept as is
+    const ra = structuredClone(CANONICAL);
+    ra.project.cameraModels[0].faultInjection = { reactionAnalysis: { someKey: [1, 2] }, passthroughFaults: CANONICAL.project.cameraModels[0].faultInjection.passthroughFaults };
+    expect(documentToJson(documentFromJson(ra))).toEqual(ra);
   });
   it("duplicates with fresh ids and unique names", () => {
     const doc = documentFromJson(CANONICAL);
@@ -194,7 +258,7 @@ describe("parsers", () => {
 });
 
 import { columnDoc, constraintRows, FIELD_DOCS, fieldDoc, jsonPathOf, NODE_DOCS, resolveTable, TABLE_DOCS } from "../core/docs";
-import { DEFS, EMBEDDED_INFO_TABLE, EMBEDDED_LINE_TABLE } from "../core/model";
+import { EMBEDDED_INFO_TABLE, EMBEDDED_LINE_TABLE } from "../core/model";
 
 describe("input documentation", () => {
   const allTables = () => {
@@ -221,7 +285,7 @@ describe("input documentation", () => {
   it("generates constraint summaries from the specs", () => {
     const cam = DEFS.camera.fields!.find((f) => f.key === "imagerAddress")!;
     expect(constraintRows(cam)).toEqual(expect.arrayContaining([["Range", "0 (0x0) – 255 (0xFF)"], ["Required", "Yes"]]));
-    const crc = DEFS.fault.tables![0].columns.find((c) => c.key === "crcAlgorithm")!;
+    const crc = DEFS.passthroughFaults.tables![0].columns.find((c) => c.key === "crcAlgorithm")!;
     expect(constraintRows(crc).find(([k]) => k === "Allowed")?.[1]).toBe("0 = None, 1 = CRC-8, 2 = CRC-16, 3 = CRC-32");
   });
   it("computes JSON locations and resolves nested tables", () => {
@@ -233,7 +297,7 @@ describe("input documentation", () => {
     expect(jsonPathOf(byType(doc.root, "mode")[1], idx)).toBe("project.projectModes[1]");
     const vc = byType(doc.root, "vc")[0];
     expect(resolveTable(vc, "frameOutput[1].embeddedLine[0].info")).toBe(EMBEDDED_INFO_TABLE);
-    expect(resolveTable(byType(doc.root, "fault")[0], "embeddedLine")?.docId).toBe("elFault");
+    expect(resolveTable(byType(doc.root, "passthroughFaults")[0], "embeddedLine")?.docId).toBe("elFault");
   });
 });
 

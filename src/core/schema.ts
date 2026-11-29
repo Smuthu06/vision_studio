@@ -39,6 +39,9 @@ export const FEATURES = [FEATURE_DATALOGGER, FEATURE_FAULTINJECTION, FEATURE_EMC
 export const PACKET_FORMATS = ["raw8", "raw10", "raw12", "raw14", "raw16"] as const;
 export const HW_KEY_CAPTURE = "CaptureMode";
 export const HW_KEY_PASSTHROUGH = "passthroughMode"; // lower-case "p" as in the schema
+/** faultInjection: one entry per mode – Reaction Analysis (CaptureMode), Passthrough Faults (PassthroughMode) */
+export const FI_KEY_REACTION = "reactionAnalysis";
+export const FI_KEY_PASSTHROUGH = "passthroughFaults";
 export const GPIO_PINS = Array.from({ length: 12 }, (_, i) => `GPIO ${i}`);
 export const GPIO_DIRECTIONS = ["SO to SI", "SI to SO"];
 export const SERIAL_CHANNEL_MAX = 3;
@@ -55,7 +58,7 @@ export const I2C_REG_MODES: IntOption[] = [[0, "8-bit registers"], [1, "16-bit r
 export const I2C_COMMAND_TYPES: IntOption[] = [[0, "Write"], [1, "Read"]];
 export const I2C_ACK_NACK: IntOption[] = [[0, "None"], [1, "Force ACK"], [2, "Force NACK"]];
 export const MONITOR_MODES = ["Read", "Write"];
-export const LINK_OPTIONS = ["Link A", "Link B", "Link C", "Link D"];
+export const LINK_OPTIONS = ["Link A", "Link B", "None"];
 export const BIT_MODES = ["8-Bit", "16-Bit"];
 
 export const RE_PROJECT_NAME = /^[A-Za-z0-9_]+$/;

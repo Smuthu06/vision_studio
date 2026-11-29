@@ -75,17 +75,21 @@ with sync_playwright() as p:
     assert "project.cameraModels[0].imagerAddress" in fc.inner_text()
     shot(page, "04_camera_details")
 
+    # a new camera model already has Hardware and Frame Information
+    assert row(page, "Hardware").count() == 1 and row(page, "Frame Information").count() == 1
     # build-guide step opens the right node's context menu
     page.locator(".step", has_text="Hardware").click()
     page.wait_for_selector(".menu")
-    page.locator(".menu-item", has_text="Add Hardware").click()
-    ctx_add(page, "Hardware", "Add Capture Hardware")
+    page.locator(".menu-item", has_text="Add Capture Hardware").click()
     assert field(page, "Deserializer IC").input_value() != "__invalid"    # pre-filled from Settings
+    labels = page.locator(".editor-scroll .form-label").all_inner_texts()
+    assert not any(l.strip().rstrip(" *") == "Serializer IC" for l in labels), labels   # CaptureMode: no serializer
     ctx_add(page, "Hardware", "Add Passthrough Hardware")
+    labels = [l.strip().rstrip(" *") for l in page.locator(".editor-scroll .form-label").all_inner_texts()]
+    assert "Serializer IC" in labels and "Deserializer IC" in labels, labels
     page.locator("button", has_text="Auto 1:1").click()
     shot(page, "05_gpio_routing")
 
-    ctx_add(page, "ADAS_Camera_Model_A", "Add Frame Information")
     ctx_add(page, "Frame Information", "Add Virtual Channel")
     # edit a cell with an invalid value, check highlight, then fix
     w = page.locator("#c-frameOutput-0-xSize")
@@ -103,6 +107,9 @@ with sync_playwright() as p:
     shot(page, "06_virtual_channel")
 
     ctx_add(page, "ADAS_Camera_Model_A", "Add Fault Injection")
+    # one sub-node per project mode
+    assert row(page, "Reaction Analysis").count() == 1 and row(page, "Passthrough Faults").count() == 1
+    row(page, "Passthrough Faults").click()
     page.locator(".btn-primary", has_text="Add Fault").click()
     # wide table: secondary settings live in the row drawer
     assert page.locator(".row-drawer #c-embeddedLine-0-crcAlgorithm").count() == 1
@@ -141,6 +148,9 @@ with sync_playwright() as p:
     assert list(pr)[:5] == ["author", "emailAddress", "version", "date", "project"], list(pr)
     cam = pr["cameraModels"][0]
     assert [list(h)[0] for h in cam["hw"]] == ["CaptureMode", "passthroughMode"]
+    assert "serializer" not in cam["hw"][0]["CaptureMode"] and cam["hw"][1]["passthroughMode"]["serializer"]
+    assert list(cam["faultInjection"]) == ["reactionAnalysis", "passthroughFaults"], cam["faultInjection"]
+    assert len(cam["faultInjection"]["passthroughFaults"]["embeddedLine"]) == 1 and len(cam["faultInjection"]["passthroughFaults"]["i2c"]) == 1
     assert len(cam["hw"][1]["passthroughMode"]["gpioRouting"]) == 12
     assert cam["imagerAddress"] == 52
     assert cam["frameInformation"][0]["frameOutput"][0]["xSize"] == 1824
@@ -162,7 +172,7 @@ with sync_playwright() as p:
     page.locator(".tab", has_text="Temperature Monitor").click()
     shot(page, "10_light_monitoring")
     page.locator(".tab", has_text="JSON Preview").click()
-    row(page, "Fault Injection").click()
+    row(page, "Passthrough Faults").click()
     shot(page, "11_json_preview")
     b.close()
 
