@@ -43,7 +43,7 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     cdp = page.context.new_cdp_session(page)
     cdp.send("Performance.enable")
-    page.goto(URL); page.wait_for_selector(".tree-row")
+    page.goto(URL); page.wait_for_selector("[data-testid=start-screen], .tree-row")
 
     # open the big tester
     t0 = time.perf_counter()

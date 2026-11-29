@@ -29,8 +29,9 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: m.type == "error" and "404" not in m.text and errors.append(m.text))
     page.goto(URL); page.evaluate("localStorage.clear()"); page.reload()
+    page.wait_for_selector("[data-testid=start-screen]")
+    page.locator(".start-sample").click()
     page.wait_for_selector(".tree-row")
-    page.click("#file-menu-btn"); page.locator(".menu-item", has_text="Open sample project").click()
 
     # --- Imagers: add one, rename the one the sample uses, apply, propagate
     open_settings(page)
@@ -83,8 +84,8 @@ with sync_playwright() as p:
     page.screenshot(path=f"{OUT}/s3_feature_flagged_{SCHEME}.png")
 
     # --- persisted across reloads
-    page.reload(); page.wait_for_selector(".tree-row")
-    page.click("#file-menu-btn"); page.locator(".menu-item", has_text="Open sample project").click()
+    page.reload(); page.wait_for_selector("[data-testid=start-screen]")
+    page.locator(".start-sample").click()
     row(page, "ADAS_Camera_Model_A").click()
     assert "IMX490" in options(field(page, "Imager"))
     print("settings e2e ok")

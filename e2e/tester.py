@@ -56,17 +56,17 @@ with sync_playwright() as p:
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(URL)
-    page.wait_for_selector(".tree-row")
+    page.wait_for_selector("[data-testid=start-screen]")
 
-    # Cancel ends the request: still the new project
-    file_menu(page, "New", "Tester")
+    # Cancel ends the request: still nothing open
+    page.locator(".start-card[data-kind=tester] .btn", has_text="New Tester").click()
     page.wait_for_selector(".pick-project")
     assert sorted(options(page.locator("#pick-project"))) == ["noemc_v1.0.0.json", "sample_v1.0.0.json"]
     page.wait_for_timeout(200)
     page.screenshot(path=f"{OUT}/tester_pick.png")
     page.locator(".pick-project .btn", has_text="Cancel").click()
     assert page.locator(".pick-project").count() == 0
-    assert page.locator(".tree-row").first.inner_text().strip() == "New_Project"
+    assert page.locator(".tree-row").count() == 0 and page.locator("[data-testid=start-screen]").count() == 1
 
     new_tester(page, "sample_v1.0.0.json")
     assert chosen(field(page, "Project Configuration")) == "sample_v1.0.0.json"

@@ -31,8 +31,17 @@ with sync_playwright() as p:
     page.on("console", lambda m: m.type == "error" and "404" not in m.text and errors.append(m.text))
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(URL)
+    # nothing is open at start: the start screen, no tree, Save / Validate disabled
+    page.wait_for_selector("[data-testid=start-screen]")
+    assert page.locator(".tree-row").count() == 0, "nothing may be open before the user chooses"
+    assert page.locator(".tb", has_text="Save").is_disabled() and page.locator(".tb", has_text="Validate").is_disabled()
+    assert "No configuration open" in page.locator(".statusbar").inner_text()
+    page.keyboard.press("Control+s"); page.keyboard.press("F5")              # ignored: nothing to save / validate
+    assert page.locator(".modal").count() == 0 and page.locator(".tree-row").count() == 0
+    shot(page, "00_start_screen")
+    page.locator(".start-card[data-kind=project] .btn", has_text="New Project").click()
     page.wait_for_selector(".tree-row")
-    assert page.locator(".tree-row").count() == 1, "new window must only contain the project"
+    assert page.locator(".tree-row").count() == 1, "a new project only contains the project"
     # gentle validation: a fresh project is not shown in red
     assert page.locator(".banner, .banner-mini, .tree-count, .inp.has-error").count() == 0
     shot(page, "01_new_project")

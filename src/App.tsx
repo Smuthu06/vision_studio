@@ -11,6 +11,7 @@ import {
   UiConfigConflict, type UiConfigState,
 } from "./platform";
 import { initialState, useAppStore } from "./state/store";
+import { StartScreen } from "./ui/StartScreen";
 import { Editor, type FocusRequest } from "./ui/Editor";
 import { AppLogo, Icon } from "./ui/icons";
 import { Menu, OverlayProvider, useOverlay, type MenuItem, type MenuState } from "./ui/overlays";
@@ -49,7 +50,8 @@ export default function App() {
 
 function Studio() {
   const { confirm, toast } = useOverlay();
-  const { state, dispatch, mutate } = useAppStore(() => initialState());
+  const { state, dispatch, mutate } = useAppStore(() => initialState()); // nothing open until the user chooses
+  const hasDoc = state.open;
   const root = state.doc.root;
   const kind = docKind(root);
   const idx = useMemo(() => new TreeIndex(root), [root]);
@@ -254,11 +256,11 @@ function Studio() {
   useEffect(() => { setActiveInput(null); }, [state.selectedId]);
 
   useEffect(() => {
-    setWindowTitle(`${state.dirty ? "● " : ""}${state.fileName ?? "Untitled"} — ${APP}`);
-  }, [state.dirty, state.fileName]);
+    setWindowTitle(state.open ? `${state.dirty ? "● " : ""}${state.fileName ?? "Untitled"} — ${APP}` : APP);
+  }, [state.dirty, state.fileName, state.open]);
 
   useEffect(() => { // autosave a recovery draft (never blocks the UI)
-    if (!state.dirty) return;
+    if (!state.dirty || !state.open) return;
     const t = setTimeout(() => storage.set(DRAFT_KEY, JSON.stringify({ time: Date.now(), fileName: state.fileName, json: documentToJson(state.doc, catalogRef.current) })), 600);
     return () => clearTimeout(t);
   }, [state.doc, state.dirty, state.fileName]);
@@ -392,6 +394,22 @@ function Studio() {
     setCollapsed(new Set());
     storage.remove(DRAFT_KEY);
     resetValidationView(false);
+  };
+  /** File › Close: back to the start screen. */
+  const closeDoc = async () => {
+    if (!(await askDiscard())) return;
+    dispatch({ type: "close" });
+    setCollapsed(new Set());
+    storage.remove(DRAFT_KEY);
+    resetValidationView(false);
+    void refreshFolder("project"); void refreshFolder("tester");
+  };
+  /** Start screen: open a file of the project / tester folder directly. */
+  const openNamed = async (k: "project" | "tester", name: string) => {
+    const l = folders[k] ?? (await refreshFolder(k));
+    if (!l) return;
+    try { load(await readProject(l, name), name, { project: name, kind: k }); }
+    catch (e) { toast(`Open failed: ${(e as Error).message}`, "error"); }
   };
   const refreshFolder = async (k: FolderKind) => {
     try { const l = await listFolder(k); setFolders((f) => ({ ...f, [k]: l })); return l; } catch { return null; }
@@ -550,13 +568,14 @@ function Studio() {
 
   // ---- keyboard shortcuts ---------------------------------------------------------
   const handlers = useRef<Record<string, () => void>>({});
+  const ifDoc = (f: () => void) => () => { if (stateRef.current.open) f(); }; // start screen: only New / Open
   handlers.current = {
-    save: () => void save(), open: () => void open(), new: () => void newDoc(),
-    undo: () => dispatch({ type: "undo" }), redo: () => dispatch({ type: "redo" }), validate,
-    duplicate: () => duplicate(selected),
+    save: ifDoc(() => void save()), open: () => void open(), new: () => void newDoc(),
+    undo: ifDoc(() => dispatch({ type: "undo" })), redo: ifDoc(() => dispatch({ type: "redo" })), validate: ifDoc(validate),
+    duplicate: ifDoc(() => duplicate(selected)),
     details: () => setDetailsOpen((o) => !o),
     settings: () => setSettingsAt((s) => s ?? "features"),
-    menu: () => openMenuFor(selected),
+    menu: ifDoc(() => openMenuFor(selected)),
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -622,7 +641,8 @@ function Studio() {
               ] },
               { label: "Open sample project", icon: "sample", onSelect: () => void openSample() },
               { kind: "separator" },
-              { label: `Save as ${targetName}`, icon: "save", shortcut: `${MOD}S`, onSelect: () => void save() },
+              { label: hasDoc ? `Save as ${targetName}` : "Save", icon: "save", shortcut: `${MOD}S`, disabled: !hasDoc, onSelect: () => void save() },
+              { label: "Close", icon: "close", disabled: !hasDoc, hint: "Back to the start screen", onSelect: () => void closeDoc() },
               { kind: "separator" },
               { label: "Settings…", icon: "gear", shortcut: `${MOD},`, onSelect: () => setSettingsAt("features") },
               { kind: "separator" },
@@ -631,24 +651,24 @@ function Studio() {
           }}>
             <Icon name="menu" /><span>File</span><Icon name="chevronDown" size={13} />
           </button>
-          <TB icon="save" label="Save" kbd={`${MOD}S`} onClick={() => save()} accent={state.dirty}
+          <TB icon="save" label="Save" kbd={`${MOD}S`} onClick={() => save()} accent={state.dirty} disabled={!hasDoc}
             title={`Save ${projects?.canSave ? `to ${projects.dir}${sep}${targetName}` : `(download ${targetName})`} (${MOD}S)`} />
         </div>
         <div className="tb-group">
-          <TB icon="undo" label="Undo" kbd={`${MOD}Z`} onClick={() => dispatch({ type: "undo" })} disabled={!state.past.length} iconOnly />
-          <TB icon="redo" label="Redo" kbd={`${MOD}Y`} onClick={() => dispatch({ type: "redo" })} disabled={!state.future.length} iconOnly />
+          <TB icon="undo" label="Undo" kbd={`${MOD}Z`} onClick={() => dispatch({ type: "undo" })} disabled={!hasDoc || !state.past.length} iconOnly />
+          <TB icon="redo" label="Redo" kbd={`${MOD}Y`} onClick={() => dispatch({ type: "redo" })} disabled={!hasDoc || !state.future.length} iconOnly />
         </div>
         <div className="tb-group">
-          <TB icon="check" label="Validate" kbd="F5" onClick={validate} />
+          <TB icon="check" label="Validate" kbd="F5" onClick={validate} disabled={!hasDoc} />
         </div>
         <span className="spacer" />
-        <div className="file-chip" title={renamed
+        {hasDoc && <div className="file-chip" title={renamed
           ? `Open: ${state.fileName}. ${kind === "tester" ? "Tester" : "Project"} name or version changed – Save writes ${targetName} (the old file is kept)`
           : projects?.canSave ? `${projects.dir}${sep}${targetName}` : targetName}>
           {state.dirty && <span className="dirty-dot" title="Unsaved changes" />}
           {renamed && <><span className="file-old">{state.fileName}</span><Icon name="chevronRight" size={12} /></>}
           <span>{targetName}</span>
-        </div>
+        </div>}
         <div className="seg theme-seg" role="radiogroup" aria-label="Appearance">
           <button className={theme === "dark" ? "on" : ""} onClick={() => setTheme("dark")} title="Dark theme" aria-checked={theme === "dark"} role="radio"><Icon name="moon" size={14} /><span>Dark</span></button>
           <button className={theme === "light" ? "on" : ""} onClick={() => setTheme("light")} title="Light theme" aria-checked={theme === "light"} role="radio"><Icon name="sun" size={14} /><span>Light</span></button>
@@ -668,6 +688,13 @@ function Studio() {
       )}
 
       {/* ------------------------------------------------ main */}
+      {!hasDoc ? (
+        <div className="main main-start">
+          <StartScreen project={folders.project} tester={folders.tester} onSample={() => void openSample()}
+            onNew={(k) => void (k === "project" ? newDoc() : newTester())} onOpen={(k) => void open(k)}
+            onOpenFile={(k, n) => void openNamed(k, n)} />
+        </div>
+      ) : <>
       <div className="main">
         <aside className="sidebar" style={{ width: sidebarW }}>
           <div className="sidebar-head">
@@ -698,21 +725,24 @@ function Studio() {
 
       <BottomPanel tab={bottomTab} setTab={setBottomTab} height={bottomH} setHeight={setBottomH} issues={issues} idx={idx}
         onIssue={gotoIssue} previewNode={previewNode} wholeDoc={wholeDoc} docJson={docJson} quiet={!revealAll} />
+      </>}
 
       <footer className="statusbar">
         <span className="status-item"><Icon name={isDesktop ? "desktop" : "globe"} size={13} />{platformName}</span>
+        {!hasDoc ? <span className="status-item">No configuration open</span> : <>
         <span className="status-item">{kind === "tester" ? `Tester · ${String(root.params.project || "no project")}` : `Schema ${String(root.params.schemaVersion ?? "")}`}</span>
         <span className="status-item">{state.dirty ? "Unsaved changes" : state.fileName ? "Saved" : "Not saved yet"}</span>
-        {projects?.canSave
+        </>}
+        {!hasDoc ? null : projects?.canSave
           ? <span className="status-item status-path" title={`Save writes to ${projects.dir}`}><Icon name="folder" size={13} />{projects.dir}</span>
           : <span className="status-item status-warn" title="Save cannot write to the configurations folder from this page – it downloads a copy instead">
               <Icon name="folder" size={13} />No folder access – Save downloads</span>}
         <span className="spacer" />
-        <button className="status-item status-btn" onClick={() => setBottomTab("problems")}>
+        {hasDoc && <button className="status-item status-btn" onClick={() => setBottomTab("problems")}>
           <span className="dot dot-error" />{nErr} error{nErr === 1 ? "" : "s"}
           <span className="dot dot-warning" />{nWarn} warning{nWarn === 1 ? "" : "s"}
           {!revealAll && issues.length > visibleIssues.length && <span className="muted"> · press F5 to show all</span>}
-        </button>
+        </button>}
       </footer>
 
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}

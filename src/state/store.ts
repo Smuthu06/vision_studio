@@ -18,12 +18,15 @@ export interface AppState {
   lastKey: string | null;       // coalesces consecutive keystrokes into one undo step
   lastTime: number;
   revision: number;             // bumps on every document change (incl. undo)
+  /** a project or tester is open; false at start-up and after File › Close (start screen) */
+  open: boolean;
 }
 
 export type Recipe = (params: Json, node: CNode) => void;
 
 export type Action =
   | { type: "load"; doc: ConfigDocument; fileName: string | null; handle: unknown; dirty?: boolean }
+  | { type: "close" }
   | { type: "mutate"; id: string; recipe: Recipe; key?: string }
   | { type: "mutateDoc"; recipe: (root: CNode) => void }
   | { type: "add"; parentId: string; node: CNode }
@@ -54,9 +57,11 @@ function parentIn(root: CNode, id: string): CNode | null {
   return null;
 }
 
-export function initialState(doc: ConfigDocument = newDocument()): AppState {
-  return { doc, fileName: null, fileHandle: null, dirty: false, selectedId: doc.root.id, past: [], future: [],
-    lastKey: null, lastTime: 0, revision: 0 };
+/** Without a document: nothing is open (the start screen); `doc` is only a placeholder then. */
+export function initialState(doc?: ConfigDocument): AppState {
+  const d = doc ?? newDocument();
+  return { doc: d, fileName: null, fileHandle: null, dirty: false, selectedId: d.root.id, past: [], future: [],
+    lastKey: null, lastTime: 0, revision: 0, open: !!doc };
 }
 
 function commit(state: AppState, doc: ConfigDocument, extra: Partial<AppState> = {}, key: string | null = null): AppState {
@@ -71,6 +76,8 @@ export function reducer(state: AppState, a: Action): AppState {
   switch (a.type) {
     case "load":
       return { ...initialState(a.doc), fileName: a.fileName, fileHandle: a.handle, dirty: !!a.dirty, revision: state.revision + 1 };
+    case "close":
+      return { ...initialState(), revision: state.revision + 1 };
     case "select":
       return state.selectedId === a.id ? state : { ...state, selectedId: a.id, lastKey: null };
     case "mutate": {
