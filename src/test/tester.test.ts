@@ -176,6 +176,12 @@ describe("tester configuration (CTP cameraTester schema)", () => {
     expect(back.root.params.project).toBe("ADAS_Vision_Project_Sample_v1.0.0.json");
     expect(back.root.children[0].children[0].params.fpgaBitFile).toBe("FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx");
     expect(documentToJson(back, c)).toEqual(json);
+    // saving is stable: the written keys keep their order, kept keys follow them
+    const once = JSON.stringify(documentToJson(back, c), null, 2);
+    expect(JSON.stringify(documentToJson(documentFromJson(JSON.parse(once)), c), null, 2)).toBe(once);
+    const fresh = JSON.stringify(documentToJson(doc, c), null, 2);   // a file Vision Studio wrote: identical after open + save
+    expect(JSON.stringify(documentToJson(documentFromJson(JSON.parse(fresh)), c), null, 2)).toBe(fresh);
+    expect(Object.keys(documentToJson(back, c).cameraTester).slice(0, 5)).toEqual(["author", "emailAddress", "date", "applicationName", "version"]);
     // without the project / settings the values from the file are kept
     const bare = documentToJson(back, defaultCatalog());
     expect(bare.cameraTester.testModes[0].cameraModels[0]).toMatchObject({ imager: "SENSOR_MODEL_X", fpgaDefaults: cam.fpgaDefaults });
