@@ -41,11 +41,13 @@ export const NODE_DOCS: Record<NodeType, string> = {
   vc:
     "One MIPI CSI-2 virtual channel: its index, a friendly name, the acceptable frame-rate window, and the streams (frame outputs) transmitted on it – typically the Image pixel data plus an optional Header of embedded metadata lines.",
   fault:
-    "The faults of this camera model, one sub-node per mode: Reaction Analysis for CaptureMode and Passthrough Faults for PassthroughMode. A new Fault Injection gets the sub-nodes of the modes the project has; right-click to add a missing one. Saved as \"faultInjection\": { \"reactionAnalysis\": …, \"passthroughFaults\": … }. A camera model without faults is saved with an empty \"faultInjection\": {}.",
+    "The faults of this camera model, one sub-node per mode: Reaction Analysis for CaptureMode and Passthrough Faults for PassthroughMode. A new Fault Injection gets the sub-nodes of the modes the project has; right-click to add a missing one. Saved as \"faultInjection\": { \"reaction_analysis\": […], \"embeddedLine\": […], \"i2c\": […] }. A camera model without faults is saved with an empty \"faultInjection\": {}.",
   reactionAnalysis:
-    "CaptureMode faults: how the camera reacts to injected faults. Saved as \"reactionAnalysis\" inside \"faultInjection\". The editor for it follows with its schema; until then the values of an opened file are kept unchanged.",
+    "CaptureMode faults: reaction analysis rules. Each rule injects a trigger through a bench worker and then checks the camera's reaction (the expectation) on a worker within a timeout. Right-click to add a rule. Saved as the list \"reaction_analysis\" inside \"faultInjection\".",
+  reactionRule:
+    "One reaction analysis rule. Trigger: the source worker where the trigger is injected, its parameter, the operator and value that start the trigger, and for an I2C trigger the I2C transactions that trigger the fault. Expectation: the source worker where the reaction is monitored, its parameter, the operator and value to match, and how long to wait for it.",
   passthroughFaults:
-    "Faults the bench injects while it routes the link in PassthroughMode: byte corruption inside CSI-2 embedded lines, and interception of I2C control transactions. Requires a project mode with the FaultInjection feature. Saved as \"passthroughFaults\" inside \"faultInjection\".",
+    "Faults the bench injects while it routes the link in PassthroughMode: byte corruption inside CSI-2 embedded lines, and interception of I2C control transactions. Requires a project mode with the FaultInjection feature. Saved as the lists \"embeddedLine\" and \"i2c\" inside \"faultInjection\".",
   monitoring:
     "Continuous link-health telemetry read over I2C while the bench runs: register checks against expected values, error counters and temperature sensors with limits. Saved as \"i2c_monitoring\".",
   tester:
@@ -213,6 +215,20 @@ export const FIELD_DOCS: Record<NodeType, Record<string, InputDoc>> = {
   },
   fault: {},
   reactionAnalysis: {},
+  reactionRule: {
+    faultName: { doc: "Name of the reaction analysis rule (saved as faultName).", example: "FPS_drop_on_I2C_write" },
+    description: { doc: "Clear description of what the reaction analysis checks.", example: "Camera must report the register write within 50 ms" },
+    "trigger.source_worker": { doc: "The bench worker where the trigger is injected: I2C Worker, Frame Analysis Worker (saved as FM Worker) or GPIO Worker.", example: "I2C Worker" },
+    "trigger.parameter_name": { doc: "Parameter of the source worker that starts the trigger, e.g. the I2C write payload, a GPIO trigger, or FPS of the frame analysis.", example: "Write_Payload", tip: "Pick a suggestion or type the name your bench software uses." },
+    "trigger.operator": { doc: "How the parameter is compared with the comparison value to start the trigger: Equal to, Less than or Greater than.", example: "Equal to" },
+    "trigger.value": { doc: "The value the parameter is compared with to start the trigger. For I2C: slave address, register address, data written – 8-bit register e.g. 0x90,0x2E,0x0E; 16-bit register e.g. 0x6C,0x4D,0x25,0x0A. For EML: offset,length,value.", example: "0x90,0x2E,0x0E" },
+    "trigger.trigger_data": { doc: "For an I2C trigger: the fault injection I2C transactions that trigger the fault, one per line, each as slave address, register address, data written.", example: "0x90,0x2E,0x0E" },
+    "expectation.source_worker": { doc: "The bench worker where the expectation is monitored: I2C Worker, Frame Analysis Worker (saved as FM Worker) or GPIO Worker.", example: "I2C Worker" },
+    "expectation.parameter_name": { doc: "Parameter of the source worker that is checked, e.g. the I2C read payload or the GPIO monitor.", example: "Read_Payload", tip: "Pick a suggestion or type the name your bench software uses." },
+    "expectation.operator": { doc: "How the parameter is matched with the comparison value: Equal to, Less than or Greater than.", example: "Equal to" },
+    "expectation.value": { doc: "The expected value to compare with the operator. For I2C: slave address, register address, data written – 8-bit register e.g. 0x90,0x2E,0x0E; 16-bit register e.g. 0x6C,0x4D,0x25,0x0A. For EML: offset,length,value.", example: "0x90,0x2E,0x0E" },
+    "expectation.timeout_ms": { doc: "Waiting timeout for the expectation check.", unit: "ms", example: "100" },
+  },
   passthroughFaults: {},
   monitoring: {},
   tester: {
@@ -476,8 +492,9 @@ export function jsonPathOf(node: CNode, idx: TreeIndex): string {
       return `${jsonPathOf(parent!, idx)}[${parent!.children.indexOf(node)}].${node.jsonKey ?? (node.type === "hwCapture" ? "CaptureMode" : "passthroughMode")}`;
     case "frames": return `${jsonPathOf(parent!, idx)}.frameInformation`;
     case "fault": return `${jsonPathOf(parent!, idx)}.faultInjection`;
-    case "reactionAnalysis": return `${jsonPathOf(parent!, idx)}.reactionAnalysis`;
-    case "passthroughFaults": return `${jsonPathOf(parent!, idx)}.passthroughFaults`;
+    case "reactionAnalysis": return `${jsonPathOf(parent!, idx)}.reaction_analysis`;
+    case "reactionRule": return `${jsonPathOf(parent!, idx)}[${indexIn(parent!)}]`;
+    case "passthroughFaults": return jsonPathOf(parent!, idx);
     case "monitoring": return `${jsonPathOf(parent!, idx)}.i2c_monitoring`;
     case "tester": return "cameraTester";
     case "testerMode": return `cameraTester.testModes[${indexIn(parent!)}]`;

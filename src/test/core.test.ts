@@ -189,38 +189,70 @@ describe("tree building", () => {
       expect(t.columns.find((c) => c.key === "Link Options")!.options).toEqual(["Link A", "Link B", "None"]);
   });
 
-  it("fault injection: one sub-node per mode, empty {} without faults, older files read", () => {
+  it("fault injection: one sub-node per mode, empty {} without faults", () => {
     const doc = documentFromJson(CANONICAL);
     const cam = byType(doc.root, "camera")[0];
     const fi = byType(doc.root, "fault")[0];
-    expect(fi.children.map((c) => c.type)).toEqual(["passthroughFaults"]);
-    // older layout: embeddedLine / i2c directly in faultInjection → Passthrough Faults
-    const old = structuredClone(CANONICAL);
-    old.project.cameraModels[0].faultInjection = old.project.cameraModels[0].faultInjection.passthroughFaults;
-    expect(documentToJson(documentFromJson(old))).toEqual(CANONICAL);
-    // a new Fault Injection gets Reaction Analysis (CaptureMode) and Passthrough Faults (PassthroughMode)
+    expect(fi.children.map((c) => c.type)).toEqual(["reactionAnalysis", "passthroughFaults"]);
+    // the file layout: reaction_analysis, embeddedLine, i2c directly inside faultInjection
+    expect(Object.keys(documentToJson(doc).project.cameraModels[0].faultInjection)).toEqual(["reaction_analysis", "embeddedLine", "i2c"]);
+    // no Fault Injection → {}
     cam.children = cam.children.filter((c) => c.type !== "fault");
     expect(documentToJson(doc).project.cameraModels[0].faultInjection).toEqual({});
+    // a new Fault Injection gets Reaction Analysis (CaptureMode) and Passthrough Faults (PassthroughMode)
     const idx = new TreeIndex(doc.root);
     const nf = childOptions(cam, idx).find((o) => o.type === "fault")!.create();
     expect(nf.children.map((c) => c.type)).toEqual(["reactionAnalysis", "passthroughFaults"]);
     insertChild(cam, nf);
-    expect(Object.keys(documentToJson(doc).project.cameraModels[0].faultInjection)).toEqual(["reactionAnalysis", "passthroughFaults"]);
+    expect(documentToJson(doc).project.cameraModels[0].faultInjection).toEqual({ reaction_analysis: [], embeddedLine: [], i2c: [] });
     // only the modes the project has
     const modes = byType(doc.root, "modes")[0];
     modes.children = modes.children.filter((m) => m.params.mode !== "CaptureMode");
     const idx2 = new TreeIndex(doc.root);
-    const opts = childOptions(nf, idx2);
-    expect(opts.find((o) => o.type === "reactionAnalysis")!.reason).toBe("already added");
+    expect(childOptions(nf, idx2).find((o) => o.type === "reactionAnalysis")!.reason).toBe("already added");
     expect(validateTree(doc.root).some((i) => i.nodeId === nf.id && /Reaction Analysis is for CaptureMode/.test(i.message))).toBe(true);
     nf.children = [];
     expect(childOptions(nf, idx2).find((o) => o.type === "reactionAnalysis")!.enabled).toBe(false);
     expect(childOptions(nf, idx2).find((o) => o.type === "passthroughFaults")!.enabled).toBe(true);
     expect(documentToJson(doc).project.cameraModels[0].faultInjection).toEqual({});
-    // reaction analysis content of an opened file is kept as is
-    const ra = structuredClone(CANONICAL);
-    ra.project.cameraModels[0].faultInjection = { reactionAnalysis: { someKey: [1, 2] }, passthroughFaults: CANONICAL.project.cameraModels[0].faultInjection.passthroughFaults };
-    expect(documentToJson(documentFromJson(ra))).toEqual(ra);
+  });
+
+  it("reaction analysis rules: the saved format, new rules, checks", () => {
+    // as saved by the bench UI (MSIL_V.1.0.0.json)
+    const saved = {
+      faultName: "hu", description: "oijop",
+      trigger: { source_worker: "FM Worker", parameter_name: "FPS", operator: "Less than", value: "30.1", trigger_data: "tyyug" },
+      expectation: { source_worker: "I2C Worker", parameter_name: "Read_Payload", operator: "Equal to", value: "m;k", timeout_ms: 0 },
+    };
+    const d = structuredClone(CANONICAL);
+    d.project.cameraModels[0].faultInjection = { reaction_analysis: [saved] };
+    const doc = documentFromJson(d);
+    expect(documentToJson(doc)).toEqual(d);                                   // lossless, same key order
+    expect(JSON.stringify(documentToJson(doc))).toEqual(JSON.stringify(d));
+    const rule = byType(doc.root, "reactionRule")[0];
+    expect(DEFS.reactionRule.label!(rule)).toBe("hu");
+    const msgs = validateTree(doc.root).filter((i) => i.nodeId === rule.id);
+    expect(msgs.every((i) => i.severity === "warning")).toBe(true);
+    expect(msgs.map((i) => i.field).sort()).toEqual(["expectation.value", "trigger.trigger_data"]);
+    // a new rule
+    const ra = byType(doc.root, "reactionAnalysis")[0];
+    const r2 = childOptions(ra, new TreeIndex(doc.root))[0].create();
+    insertChild(ra, r2);
+    expect(r2.params.faultName).toBe("Rule");
+    expect(Object.keys(r2.params.trigger)).toEqual(["source_worker", "parameter_name", "operator", "value", "trigger_data"]);
+    expect(Object.keys(r2.params.expectation)).toEqual(["source_worker", "parameter_name", "operator", "value", "timeout_ms"]);
+    // required: comparison values; enums: workers and operators
+    const errs = () => validateTree(doc.root).filter((i) => i.nodeId === r2.id && i.severity === "error").map((i) => i.field).sort();
+    expect(errs()).toEqual(["expectation.value", "trigger.value"]);
+    r2.params.trigger.value = "0x6C,0x4D,0x25,0x0A"; r2.params.expectation.value = "0x90,0x2E,0x0E";
+    r2.params.trigger.source_worker = "Frame Analysis Worker"; r2.params.expectation.operator = "About";
+    expect(errs()).toEqual(["expectation.operator", "trigger.source_worker"]);
+    r2.params.trigger.source_worker = "GPIO Worker"; r2.params.expectation.operator = "Greater than";
+    r2.params.trigger.trigger_data = "0x90,0x2E,0x0E\n0x6C,0x4D,0x25,0x0A";
+    expect(validateTree(doc.root).filter((i) => i.nodeId === r2.id)
+      .map((i) => i.field)).toEqual(["expectation.operator"]);               // I2C payload with 'Greater than': warning only
+    r2.params.faultName = "hu";
+    expect(validateTree(doc.root).some((i) => i.nodeId === r2.id && i.field === "faultName")).toBe(true);
   });
   it("duplicates with fresh ids and unique names", () => {
     const doc = documentFromJson(CANONICAL);

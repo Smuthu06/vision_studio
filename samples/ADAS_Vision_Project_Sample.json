@@ -66,39 +66,57 @@
           }
         ],
         "faultInjection": {
-          "passthroughFaults": {
-            "embeddedLine": [
-              {
-                "faultName": "Over-Temperature CH0",
-                "description": "Insert Fault in EL",
-                "virtualChannel": 0,
-                "mode": 0,
-                "faultValues": "80",
-                "dataIdentifier": 13,
-                "position": 6,
-                "length": 1,
-                "lineNumber": 0,
-                "crcAlgorithm": 0,
-                "crcPosition": 0,
-                "enableMipiCrcFault": false,
-                "operation": 0,
-                "frameQuantity": 0
+          "reaction_analysis": [
+            {
+              "faultName": "I2C_Write_Ack",
+              "description": "A write to the serializer must be read back within 100 ms",
+              "trigger": {
+                "source_worker": "I2C Worker",
+                "parameter_name": "Write_Payload",
+                "operator": "Equal to",
+                "value": "0x90,0x2E,0x0E",
+                "trigger_data": "0x90,0x2E,0x0E"
+              },
+              "expectation": {
+                "source_worker": "I2C Worker",
+                "parameter_name": "Read_Payload",
+                "operator": "Equal to",
+                "value": "0x90,0x2E,0x0E",
+                "timeout_ms": 100
               }
-            ],
-            "i2c": [
-              {
-                "faultName": "CRC-Corruption_SerDesInit_1",
-                "description": "Corrupts CRC value during serializer Initialization",
-                "slaveAdress": 17,
-                "i2cMode": 1,
-                "registerAdress": "3180",
-                "commandType": 0,
-                "interceptAttempt": 255,
-                "faultValues": "CC",
-                "setAckNack": 0
-              }
-            ]
-          }
+            }
+          ],
+          "embeddedLine": [
+            {
+              "faultName": "Over-Temperature CH0",
+              "description": "Insert Fault in EL",
+              "virtualChannel": 0,
+              "mode": 0,
+              "faultValues": "80",
+              "dataIdentifier": 13,
+              "position": 6,
+              "length": 1,
+              "lineNumber": 0,
+              "crcAlgorithm": 0,
+              "crcPosition": 0,
+              "enableMipiCrcFault": false,
+              "operation": 0,
+              "frameQuantity": 0
+            }
+          ],
+          "i2c": [
+            {
+              "faultName": "CRC-Corruption_SerDesInit_1",
+              "description": "Corrupts CRC value during serializer Initialization",
+              "slaveAdress": 17,
+              "i2cMode": 1,
+              "registerAdress": "3180",
+              "commandType": 0,
+              "interceptAttempt": 255,
+              "faultValues": "CC",
+              "setAckNack": 0
+            }
+          ]
         },
         "i2c_monitoring": {
           "register_monitor": [

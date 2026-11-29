@@ -109,6 +109,19 @@ with sync_playwright() as p:
     ctx_add(page, "ADAS_Camera_Model_A", "Add Fault Injection")
     # one sub-node per project mode
     assert row(page, "Reaction Analysis").count() == 1 and row(page, "Passthrough Faults").count() == 1
+    # CaptureMode: a reaction analysis rule (trigger + expectation)
+    ctx_add(page, "Reaction Analysis", "Add Reaction Analysis Rule")
+    field(page, "Name").fill("I2C_Write_Ack")
+    trig = page.locator(".card", has=page.locator(".card-title", has_text="Trigger"))
+    exp = page.locator(".card", has=page.locator(".card-title", has_text="Expectation"))
+    assert [o.strip() for o in trig.locator("select").first.locator("option").all_inner_texts()][:3] == \
+        ["I2C Worker", "Frame Analysis Worker (FM Worker)", "GPIO Worker"]
+    trig.locator(".form-row", has=page.locator(".form-label", has_text="Comparison Value")).locator("input").fill("0x90,0x2E,0x0E")
+    trig.locator("textarea").fill("0x90,0x2E,0x0E\n0x6C,0x4D,0x25,0x0A")
+    exp.locator(".form-row", has=page.locator(".form-label", has_text="Comparison Value")).locator("input").fill("0x90,0x2E,0x0E")
+    exp.locator(".form-row", has=page.locator(".form-label", has_text="Timeout")).locator("input").fill("100")
+    exp.locator("select").nth(1).select_option(label="Less than")
+    shot(page, "07a_reaction_analysis")
     row(page, "Passthrough Faults").click()
     page.locator(".btn-primary", has_text="Add Fault").click()
     # wide table: secondary settings live in the row drawer
@@ -149,8 +162,14 @@ with sync_playwright() as p:
     cam = pr["cameraModels"][0]
     assert [list(h)[0] for h in cam["hw"]] == ["CaptureMode", "passthroughMode"]
     assert "serializer" not in cam["hw"][0]["CaptureMode"] and cam["hw"][1]["passthroughMode"]["serializer"]
-    assert list(cam["faultInjection"]) == ["reactionAnalysis", "passthroughFaults"], cam["faultInjection"]
-    assert len(cam["faultInjection"]["passthroughFaults"]["embeddedLine"]) == 1 and len(cam["faultInjection"]["passthroughFaults"]["i2c"]) == 1
+    fi = cam["faultInjection"]
+    assert list(fi) == ["reaction_analysis", "embeddedLine", "i2c"], fi
+    assert len(fi["embeddedLine"]) == 1 and len(fi["i2c"]) == 1
+    assert fi["reaction_analysis"] == [{"faultName": "I2C_Write_Ack", "description": "",
+        "trigger": {"source_worker": "I2C Worker", "parameter_name": "Write_Payload", "operator": "Equal to", "value": "0x90,0x2E,0x0E",
+                    "trigger_data": "0x90,0x2E,0x0E\n0x6C,0x4D,0x25,0x0A"},
+        "expectation": {"source_worker": "I2C Worker", "parameter_name": "Read_Payload", "operator": "Less than", "value": "0x90,0x2E,0x0E",
+                        "timeout_ms": 100}}], fi["reaction_analysis"]
     assert len(cam["hw"][1]["passthroughMode"]["gpioRouting"]) == 12
     assert cam["imagerAddress"] == 52
     assert cam["frameInformation"][0]["frameOutput"][0]["xSize"] == 1824

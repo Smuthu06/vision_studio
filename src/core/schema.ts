@@ -39,9 +39,17 @@ export const FEATURES = [FEATURE_DATALOGGER, FEATURE_FAULTINJECTION, FEATURE_EMC
 export const PACKET_FORMATS = ["raw8", "raw10", "raw12", "raw14", "raw16"] as const;
 export const HW_KEY_CAPTURE = "CaptureMode";
 export const HW_KEY_PASSTHROUGH = "passthroughMode"; // lower-case "p" as in the schema
-/** faultInjection: one entry per mode – Reaction Analysis (CaptureMode), Passthrough Faults (PassthroughMode) */
-export const FI_KEY_REACTION = "reactionAnalysis";
-export const FI_KEY_PASSTHROUGH = "passthroughFaults";
+/**
+ * faultInjection: Reaction Analysis (CaptureMode) is the list "reaction_analysis"; Passthrough
+ * Faults (PassthroughMode) are the lists "embeddedLine" and "i2c", directly inside faultInjection.
+ */
+export const FI_KEY_REACTION = "reaction_analysis";
+export const FI_KEYS_PASSTHROUGH = ["embeddedLine", "i2c"] as const;
+
+/** Reaction analysis rules: the bench worker a trigger / expectation belongs to (saved value → shown as). */
+export const RA_WORKERS = ["I2C Worker", "FM Worker", "GPIO Worker"];
+export const RA_WORKER_LABELS: Record<string, string> = { "FM Worker": "Frame Analysis Worker (FM Worker)" };
+export const RA_OPERATORS = ["Equal to", "Less than", "Greater than"];
 export const GPIO_PINS = Array.from({ length: 12 }, (_, i) => `GPIO ${i}`);
 export const GPIO_DIRECTIONS = ["SO to SI", "SI to SO"];
 export const SERIAL_CHANNEL_MAX = 3;
@@ -124,6 +132,7 @@ export interface FieldSpec {
   showIf?: string;           // shown (and validated) only when the (referenced) project enables this feature
   showInMode?: string;       // tester: shown (and validated) only below a tester mode of this name (e.g. PassthroughMode)
   group?: string;            // editor: shown in a separate card with this title
+  multiline?: boolean;       // editor: text area (one entry per line)
 }
 
 export interface TableSpec {
