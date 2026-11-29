@@ -66,6 +66,26 @@
           }
         ],
         "faultInjection": {
+          "reaction_analysis": [
+            {
+              "faultName": "I2C_Write_Ack",
+              "description": "A write to the serializer must be read back within 100 ms",
+              "trigger": {
+                "source_worker": "I2C Worker",
+                "parameter_name": "Write_Payload",
+                "operator": "Equal to",
+                "value": "0x90,0x2E,0x0E",
+                "trigger_data": "0x90,0x2E,0x0E"
+              },
+              "expectation": {
+                "source_worker": "I2C Worker",
+                "parameter_name": "Read_Payload",
+                "operator": "Equal to",
+                "value": "0x90,0x2E,0x0E",
+                "timeout_ms": 100
+              }
+            }
+          ],
           "embeddedLine": [
             {
               "faultName": "Over-Temperature CH0",

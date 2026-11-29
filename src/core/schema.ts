@@ -39,6 +39,17 @@ export const FEATURES = [FEATURE_DATALOGGER, FEATURE_FAULTINJECTION, FEATURE_EMC
 export const PACKET_FORMATS = ["raw8", "raw10", "raw12", "raw14", "raw16"] as const;
 export const HW_KEY_CAPTURE = "CaptureMode";
 export const HW_KEY_PASSTHROUGH = "passthroughMode"; // lower-case "p" as in the schema
+/**
+ * faultInjection: Reaction Analysis (CaptureMode) is the list "reaction_analysis"; Passthrough
+ * Faults (PassthroughMode) are the lists "embeddedLine" and "i2c", directly inside faultInjection.
+ */
+export const FI_KEY_REACTION = "reaction_analysis";
+export const FI_KEYS_PASSTHROUGH = ["embeddedLine", "i2c"] as const;
+
+/** Reaction analysis rules: the bench worker a trigger / expectation belongs to (saved value → shown as). */
+export const RA_WORKERS = ["I2C Worker", "FM Worker", "GPIO Worker"];
+export const RA_WORKER_LABELS: Record<string, string> = { "FM Worker": "Frame Analysis Worker (FM Worker)" };
+export const RA_OPERATORS = ["Equal to", "Less than", "Greater than"];
 export const GPIO_PINS = Array.from({ length: 12 }, (_, i) => `GPIO ${i}`);
 export const GPIO_DIRECTIONS = ["SO to SI", "SI to SO"];
 export const SERIAL_CHANNEL_MAX = 3;
@@ -55,7 +66,7 @@ export const I2C_REG_MODES: IntOption[] = [[0, "8-bit registers"], [1, "16-bit r
 export const I2C_COMMAND_TYPES: IntOption[] = [[0, "Write"], [1, "Read"]];
 export const I2C_ACK_NACK: IntOption[] = [[0, "None"], [1, "Force ACK"], [2, "Force NACK"]];
 export const MONITOR_MODES = ["Read", "Write"];
-export const LINK_OPTIONS = ["Link A", "Link B", "Link C", "Link D"];
+export const LINK_OPTIONS = ["Link A", "Link B", "None"];
 export const BIT_MODES = ["8-Bit", "16-Bit"];
 
 export const RE_PROJECT_NAME = /^[A-Za-z0-9_]+$/;
@@ -121,6 +132,7 @@ export interface FieldSpec {
   showIf?: string;           // shown (and validated) only when the (referenced) project enables this feature
   showInMode?: string;       // tester: shown (and validated) only below a tester mode of this name (e.g. PassthroughMode)
   group?: string;            // editor: shown in a separate card with this title
+  multiline?: boolean;       // editor: text area (one entry per line)
 }
 
 export interface TableSpec {

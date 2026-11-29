@@ -96,6 +96,15 @@ export function FieldInput({ spec, value, onChange, issue, id, cell, disabled }:
   }
   // free text / numeric: keep a local draft while typing so formatting (e.g. 0x..) never jumps
   const shown = draft ?? displayValue(spec, value);
+  if (spec.multiline && !cell) {
+    return (
+      <textarea id={id} className={`${cls} input-multiline`} title={title} disabled={disabled} value={shown} spellCheck={false}
+        placeholder={spec.placeholder} rows={4}
+        onFocus={() => setDraft(displayValue(spec, value))}
+        onChange={(e) => { setDraft(e.target.value); onChange(coerceValue(spec, e.target.value)); }}
+        onBlur={() => setDraft(null)} />
+    );
+  }
   return (
     <>
       <input id={id} className={cls} title={title} disabled={disabled} value={shown} spellCheck={false}
@@ -123,7 +132,7 @@ export function FieldForm({ nodeId, fields, params, issues, onChange, showHelp =
         const iss = worst(issues.filter((i) => i.field === spec.key && i.table === undefined));
         const id = `f-${nodeId}-${spec.key}`;
         return (
-          <div key={spec.key} className={`form-row ${kindOf(spec) === "multi" || kindOf(spec) === "bool" ? "form-row-wide" : ""}`}>
+          <div key={spec.key} className={`form-row ${kindOf(spec) === "multi" || kindOf(spec) === "bool" || spec.multiline ? "form-row-wide" : ""}`}>
             <label htmlFor={id} className="form-label">
               {spec.label}{isRequired(spec) && <span className="req" aria-label="required">*</span>}
             </label>

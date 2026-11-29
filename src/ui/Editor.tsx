@@ -372,3 +372,4 @@ function I2cCheckingSection({ node, idx, catalog }: EditorProps & { rowsFor: Row
     </section>
   );
 }
+

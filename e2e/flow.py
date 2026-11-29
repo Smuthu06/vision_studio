@@ -75,17 +75,21 @@ with sync_playwright() as p:
     assert "project.cameraModels[0].imagerAddress" in fc.inner_text()
     shot(page, "04_camera_details")
 
+    # a new camera model already has Hardware and Frame Information
+    assert row(page, "Hardware").count() == 1 and row(page, "Frame Information").count() == 1
     # build-guide step opens the right node's context menu
     page.locator(".step", has_text="Hardware").click()
     page.wait_for_selector(".menu")
-    page.locator(".menu-item", has_text="Add Hardware").click()
-    ctx_add(page, "Hardware", "Add Capture Hardware")
+    page.locator(".menu-item", has_text="Add Capture Hardware").click()
     assert field(page, "Deserializer IC").input_value() != "__invalid"    # pre-filled from Settings
+    labels = page.locator(".editor-scroll .form-label").all_inner_texts()
+    assert not any(l.strip().rstrip(" *") == "Serializer IC" for l in labels), labels   # CaptureMode: no serializer
     ctx_add(page, "Hardware", "Add Passthrough Hardware")
+    labels = [l.strip().rstrip(" *") for l in page.locator(".editor-scroll .form-label").all_inner_texts()]
+    assert "Serializer IC" in labels and "Deserializer IC" in labels, labels
     page.locator("button", has_text="Auto 1:1").click()
     shot(page, "05_gpio_routing")
 
-    ctx_add(page, "ADAS_Camera_Model_A", "Add Frame Information")
     ctx_add(page, "Frame Information", "Add Virtual Channel")
     # edit a cell with an invalid value, check highlight, then fix
     w = page.locator("#c-frameOutput-0-xSize")
@@ -103,6 +107,22 @@ with sync_playwright() as p:
     shot(page, "06_virtual_channel")
 
     ctx_add(page, "ADAS_Camera_Model_A", "Add Fault Injection")
+    # one sub-node per project mode
+    assert row(page, "Reaction Analysis").count() == 1 and row(page, "Passthrough Faults").count() == 1
+    # CaptureMode: a reaction analysis rule (trigger + expectation)
+    ctx_add(page, "Reaction Analysis", "Add Reaction Analysis Rule")
+    field(page, "Name").fill("I2C_Write_Ack")
+    trig = page.locator(".card", has=page.locator(".card-title", has_text="Trigger"))
+    exp = page.locator(".card", has=page.locator(".card-title", has_text="Expectation"))
+    assert [o.strip() for o in trig.locator("select").first.locator("option").all_inner_texts()][:3] == \
+        ["I2C Worker", "Frame Analysis Worker (FM Worker)", "GPIO Worker"]
+    trig.locator(".form-row", has=page.locator(".form-label", has_text="Comparison Value")).locator("input").fill("0x90,0x2E,0x0E")
+    trig.locator("textarea").fill("0x90,0x2E,0x0E\n0x6C,0x4D,0x25,0x0A")
+    exp.locator(".form-row", has=page.locator(".form-label", has_text="Comparison Value")).locator("input").fill("0x90,0x2E,0x0E")
+    exp.locator(".form-row", has=page.locator(".form-label", has_text="Timeout")).locator("input").fill("100")
+    exp.locator("select").nth(1).select_option(label="Less than")
+    shot(page, "07a_reaction_analysis")
+    row(page, "Passthrough Faults").click()
     page.locator(".btn-primary", has_text="Add Fault").click()
     # wide table: secondary settings live in the row drawer
     assert page.locator(".row-drawer #c-embeddedLine-0-crcAlgorithm").count() == 1
@@ -141,6 +161,15 @@ with sync_playwright() as p:
     assert list(pr)[:5] == ["author", "emailAddress", "version", "date", "project"], list(pr)
     cam = pr["cameraModels"][0]
     assert [list(h)[0] for h in cam["hw"]] == ["CaptureMode", "passthroughMode"]
+    assert "serializer" not in cam["hw"][0]["CaptureMode"] and cam["hw"][1]["passthroughMode"]["serializer"]
+    fi = cam["faultInjection"]
+    assert list(fi) == ["reaction_analysis", "embeddedLine", "i2c"], fi
+    assert len(fi["embeddedLine"]) == 1 and len(fi["i2c"]) == 1
+    assert fi["reaction_analysis"] == [{"faultName": "I2C_Write_Ack", "description": "",
+        "trigger": {"source_worker": "I2C Worker", "parameter_name": "Write_Payload", "operator": "Equal to", "value": "0x90,0x2E,0x0E",
+                    "trigger_data": "0x90,0x2E,0x0E\n0x6C,0x4D,0x25,0x0A"},
+        "expectation": {"source_worker": "I2C Worker", "parameter_name": "Read_Payload", "operator": "Less than", "value": "0x90,0x2E,0x0E",
+                        "timeout_ms": 100}}], fi["reaction_analysis"]
     assert len(cam["hw"][1]["passthroughMode"]["gpioRouting"]) == 12
     assert cam["imagerAddress"] == 52
     assert cam["frameInformation"][0]["frameOutput"][0]["xSize"] == 1824
@@ -162,7 +191,7 @@ with sync_playwright() as p:
     page.locator(".tab", has_text="Temperature Monitor").click()
     shot(page, "10_light_monitoring")
     page.locator(".tab", has_text="JSON Preview").click()
-    row(page, "Fault Injection").click()
+    row(page, "Passthrough Faults").click()
     shot(page, "11_json_preview")
     b.close()
 

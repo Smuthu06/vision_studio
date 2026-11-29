@@ -283,9 +283,26 @@ autosaved as a recovery draft, and you're offered a restore the next time you op
    and add `CaptureMode` and/or `PassthroughMode`, and toggle their features.
 3. Right-click the project and choose **Add Camera Models**. Then **Add Camera Model** and
    fill in its parameters.
-4. On the camera, add **Hardware** (Capture / Passthrough boards; *Auto 1:1* adds GPIO
-   routing), **Frame Information** (virtual channels, frame outputs, embedded lines), and
-   optionally **Fault Injection** and **I2C Monitoring**.
+4. A new camera model comes with **Hardware** and **Frame Information**:
+   * **Hardware:** add the boards. Capture Hardware has a deserializer only. Passthrough Hardware
+     needs a deserializer and a serializer, and *Auto 1:1* adds GPIO routing.
+   * **Frame Information:** add the virtual channels, frame outputs and embedded lines.
+   * Optionally add **Fault Injection** and **I2C Monitoring** (Link: Link A, Link B or None).
+
+   Fault Injection has one sub-node per project mode:
+   * **Reaction Analysis** (CaptureMode) holds the rules; right-click it to add one. Each rule has
+     a name, a description, a **Trigger** and an **Expectation**:
+     * **Trigger:** source worker (I2C, Frame Analysis = `FM Worker`, GPIO), parameter name,
+       operator (Equal to / Less than / Greater than), comparison value, and trigger data with one
+       I2C transaction per line.
+     * **Expectation:** source worker, parameter name, operator, comparison value, and timeout (ms).
+   * **Passthrough Faults** (PassthroughMode) holds the embedded-line and I2C faults.
+
+   It is saved as `"faultInjection": { "reaction_analysis": [ { "faultName", "description",
+   "trigger": {…}, "expectation": {…} } ], "embeddedLine": […], "i2c": […] }`, and a camera model
+   without faults gets `"faultInjection": {}`. I2C values are slave address, register address and
+   data, for example `0x90,0x2E,0x0E` (8-bit register) or `0x6C,0x4D,0x25,0x0A` (16-bit register).
+   Other formats get a warning.
 5. Press **F5** to validate and **Ctrl+S** to save to `<project>_v<version>.json` in the
    project folder. New, Open and Open sample project are in the **File** menu.
 

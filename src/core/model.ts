@@ -9,7 +9,7 @@ import {
   BIT_MODES, BYTE_ORDERS, CORPORATE_EMAIL_DOMAIN, CRC_ALGORITHMS, DEFAULT_SCHEMA_VERSION, EL_FAULT_MODES,
   EL_OPERATIONS, ERROR, FEATURES, FEATURE_DATALOGGER, FEATURE_FAULTINJECTION, FRAME_OUTPUT_NAMES,
   GPIO_DIRECTIONS, GPIO_PINS, HW_KEY_CAPTURE, HW_KEY_PASSTHROUGH, I2C_ACK_NACK, I2C_COMMAND_TYPES,
-  I2C_REG_MODES, LINK_OPTIONS, MODE_CAPTURE, MODE_PASSTHROUGH, MONITOR_MODES, PACKET_FORMATS, PROJECT_MODES,
+  FI_KEYS_PASSTHROUGH, FI_KEY_REACTION, I2C_REG_MODES, RA_OPERATORS, RA_WORKER_LABELS, RA_WORKERS, LINK_OPTIONS, MODE_CAPTURE, MODE_PASSTHROUGH, MONITOR_MODES, PACKET_FORMATS, PROJECT_MODES,
   RE_AUTHOR, RE_DATE, RE_EMAIL, RE_PROJECT_NAME, RE_SEMVER, RE_VERSION, SERIAL_CHANNEL_MAX, VC_MAX,
   VC_NAME_SUGGESTIONS, WARNING, checkRecord, getPath, isInt, isNum, isRealDate, ordered, todayDDMMYYYY,
   checkValue, FEATURE_EMC, I2C_WORKER_OPTIONS, isEmpty, isRequired, POC_MODES, SI_CHANNELS, SO_CHANNELS, SO_CSI_LANES,
@@ -23,7 +23,7 @@ import {
 
 export type NodeType =
   | "project" | "modes" | "mode" | "cameras" | "camera" | "hardware" | "hwCapture" | "hwPassthrough"
-  | "frames" | "vc" | "fault" | "monitoring"
+  | "frames" | "vc" | "fault" | "reactionAnalysis" | "reactionRule" | "passthroughFaults" | "monitoring"
   | "tester" | "testerMode" | "testerCamera" | "testerChannel" | "i2cWorker" | "testerVc" | "frameAnalysisWorker";
 
 /** Which configuration a document is: decided by its root node. */
@@ -296,6 +296,37 @@ function makeTesterChannel(cam: CNode, mode?: Json): CNode {
 // --------------------------------------------------------------------------
 // Node definitions
 // --------------------------------------------------------------------------
+/** Fault Injection sub-nodes, one per mode. */
+const FAULT_SUBNODES = [
+  { type: "reactionAnalysis", mode: MODE_CAPTURE },
+  { type: "passthroughFaults", mode: MODE_PASSTHROUGH },
+] as const;
+
+/** Reaction analysis: trigger (what is injected) and expectation (what must follow), field by field. */
+const RA_WORKER: Partial<FieldSpec> = { kind: "enum", options: RA_WORKERS, optionLabels: RA_WORKER_LABELS };
+const RA_OPERATOR: Partial<FieldSpec> = { kind: "enum", options: RA_OPERATORS };
+const raFields = (side: "trigger" | "expectation", title: string): FieldSpec[] => [
+  { key: `${side}.source_worker`, label: "Source Worker", ...RA_WORKER, group: title,
+    help: side === "trigger" ? "Worker where the trigger is injected" : "Worker where the expectation is monitored" } as FieldSpec,
+  { key: `${side}.parameter_name`, label: "Parameter Name", group: title, help: "Parameter of the source worker",
+    suggestions: side === "trigger" ? RA_TRIGGER_PARAMS : RA_EXPECT_PARAMS } as FieldSpec,
+  { key: `${side}.operator`, label: "Operator", ...RA_OPERATOR, group: title,
+    help: side === "trigger" ? "How the value starts the trigger" : "How the value is matched" } as FieldSpec,
+  { key: `${side}.value`, label: "Comparison Value", group: title, help: "I2C: slave address, register address, data – e.g. 0x90,0x2E,0x0E; EML: offset,length,value",
+    placeholder: "e.g. 0x90,0x2E,0x0E" },
+  side === "trigger"
+    ? { key: "trigger.trigger_data", label: "Trigger Data (I2C trigger)", required: false, multiline: true, group: title,
+      help: "I2C transactions that trigger the fault, one per line: slave address, register address, data", placeholder: "0x90,0x2E,0x0E" }
+    : { key: "expectation.timeout_ms", label: "Timeout (ms)", kind: "int", min: 0, group: title, help: "Waiting time for the expectation check" },
+];
+const RA_TRIGGER_PARAMS = ["Write_Payload", "GPIO_Trigger", "FPS"];
+const RA_EXPECT_PARAMS = ["Read_Payload", "GPIO_Monitor", "FPS"];
+
+function makeReactionRule(ra: CNode): CNode {
+  const taken = new Set(ra.children.map((c) => c.params.faultName));
+  return mk("reactionRule", { ...DEFS.reactionRule.defaultParams(), faultName: uniqueName("Rule", taken) });
+}
+
 export interface NodeDef {
   type: NodeType;
   title: string;
@@ -318,12 +349,13 @@ export interface NodeDef {
   checks?: (n: CNode, idx: TreeIndex) => Issue[];
 }
 
-const hwFields = (serializerRequired: boolean): FieldSpec[] => [
+/** CaptureMode: the board only receives (deserializer). PassthroughMode: deserializer and serializer, both required. */
+const hwFields = (passthrough: boolean): FieldSpec[] => [
   { key: "manufacture", label: "Manufacturer", help: "Hardware vendor, e.g. NationalInstruments", source: "manufacturers" },
   { key: "model", label: "Board Model", help: "PXIe FPGA frame grabber / SerDes interface board, e.g. NI1487", source: "models" },
-  { key: "deserializer", label: "Deserializer IC", help: "Receiver deserializer chip on the interface board", placeholder: "e.g. DES_IC_PART_B", source: "hwDeserializers" },
-  { key: "serializer", label: "Serializer IC", required: serializerRequired, placeholder: "e.g. SER_IC_PART_A", source: "hwSerializers",
-    help: serializerRequired ? "Transmitter serializer – mandatory for passthroughMode" : "Optional in CaptureMode" },
+  { key: "deserializer", label: "Deserializer IC", required: true, help: "Receiver deserializer chip on the interface board", placeholder: "e.g. DES_IC_PART_B", source: "hwDeserializers" },
+  ...(passthrough ? [{ key: "serializer", label: "Serializer IC", required: true, placeholder: "e.g. SER_IC_PART_A", source: "hwSerializers",
+    help: "Transmitter serializer towards the ECU – mandatory in PassthroughMode" } as FieldSpec] : []),
 ];
 
 const VC_DEFAULT_NAMES: Record<number, string> = { 0: "Front", 1: "Rear", 2: "Left", 3: "Right" };
@@ -442,8 +474,6 @@ export const DEFS: Record<NodeType, NodeDef> = {
       const out: Issue[] = [];
       const mode = n.params.mode;
       if (idx.siblings(n).some((s) => s.params.mode === mode)) out.push(issue(ERROR, `Mode '${mode}' is defined more than once`, n, { field: "mode" }));
-      if (mode === MODE_CAPTURE && Array.isArray(n.params.features) && n.params.features.includes(FEATURE_FAULTINJECTION))
-        out.push(issue(WARNING, "FaultInjection acts on the passthrough (camera ↔ ECU) link; it has no effect in CaptureMode", n, { field: "features" }));
       return out;
     },
   },
@@ -483,7 +513,9 @@ export const DEFS: Record<NodeType, NodeDef> = {
     },
     create: (parent) => {
       const taken = new Set(parent.children.map((c) => c.params.model));
-      return mk("camera", { ...DEFS.camera.defaultParams(), model: uniqueName("Camera_Model", taken) });
+      // a new camera model always has its Hardware and Frame Information nodes
+      return mk("camera", { ...DEFS.camera.defaultParams(), model: uniqueName("Camera_Model", taken) },
+        [mk("hardware", {}, [], { unknown: [] }), mk("frames", {})]);
     },
     checks: (n, idx) => {
       const out: Issue[] = [];
@@ -511,14 +543,13 @@ export const DEFS: Record<NodeType, NodeDef> = {
 
   hwCapture: {
     type: "hwCapture", title: "Capture Hardware", icon: "chip",
-    description: "FPGA frame grabber used in CaptureMode.",
+    description: "FPGA frame grabber used in CaptureMode (deserializer only; no serializer).",
     fields: hwFields(false),
-    jsonOrder: ["manufacture", "model", "serializer", "deserializer", "gpioRouting"],
+    jsonOrder: ["manufacture", "model", "deserializer"],
     defaultParams: () => defaultHardware(defaultCatalog(), false),
     label: (n) => (n.params.model ? `Capture Hardware (${n.params.model})` : "Capture Hardware"),
     summary: (n) => [n.params.manufacture, n.params.model, n.params.deserializer].filter(Boolean).join(" · "),
     create: (_parent, _idx, catalog) => mk("hwCapture", defaultHardware(catalog, false), [], { jsonKey: HW_KEY_CAPTURE }),
-    checks: (n, idx) => serializerCheck(n, idx),
   },
 
   hwPassthrough: {
@@ -595,7 +626,67 @@ export const DEFS: Record<NodeType, NodeDef> = {
 
   fault: {
     type: "fault", title: "Fault Injection", icon: "fault",
-    description: "Simulate real-time link corruptions, temperature spikes and I2C protocol faults.",
+    description: "Faults per mode: Reaction Analysis rules in CaptureMode, embedded-line and I2C faults in PassthroughMode.",
+    childTypes: ["reactionAnalysis", "passthroughFaults"],
+    jsonOrder: [FI_KEY_REACTION, ...FI_KEYS_PASSTHROUGH],
+    defaultParams: () => ({}),
+    summary: (n) => n.children.map((c) => DEFS[c.type].title).join(", ") || "empty",
+    // a new Fault Injection gets the sub-node of every mode the project has
+    create: (parent, idx) => {
+      const modes = idx.get(parent.id) ? projectModes(idx) : new Map();
+      return mk("fault", {}, FAULT_SUBNODES.filter((f) => modes.has(f.mode)).map((f) => mk(f.type, DEFS[f.type].defaultParams())));
+    },
+    childOptions: (n, idx) => FAULT_SUBNODES.map((f) => {
+      const has = !!findChild(n, f.type), mode = projectModes(idx).has(f.mode);
+      return {
+        label: `Add ${DEFS[f.type].title}`, type: f.type, icon: DEFS[f.type].icon, enabled: !has && mode,
+        reason: has ? "already added" : !mode ? `the project has no ${f.mode}` : undefined,
+        description: `Faults for ${f.mode}`,
+        create: () => mk(f.type, DEFS[f.type].defaultParams()),
+      };
+    }),
+    checks: (n, idx) => {
+      const modes = projectModes(idx);
+      return FAULT_SUBNODES.filter((f) => findChild(n, f.type) && !modes.has(f.mode))
+        .map((f) => issue(WARNING, `${DEFS[f.type].title} is for ${f.mode}, which the project does not have`, n));
+    },
+  },
+
+  reactionAnalysis: {
+    type: "reactionAnalysis", title: "Reaction Analysis", icon: "inject", childTypes: ["reactionRule"],
+    description: "CaptureMode faults: rules that inject a trigger and check how the camera reacts (expectation).",
+    defaultParams: () => ({}),
+    summary: (n) => `${n.children.length} rule(s)`,
+    childOptions: (n) => [{
+      label: "Add Reaction Analysis Rule", type: "reactionRule", icon: "inject", enabled: true,
+      description: "Trigger + expectation",
+      create: () => makeReactionRule(n),
+    }],
+  },
+
+  reactionRule: {
+    type: "reactionRule", title: "Reaction Analysis Rule", icon: "inject", singleton: false, duplicable: true,
+    description: "One reaction analysis rule: inject a trigger through a worker, then check the expectation on a worker within the timeout.",
+    fields: [
+      { key: "faultName", label: "Name", help: "Name of the reaction analysis rule", pattern: /\S/, hint: "must not be blank" },
+      { key: "description", label: "Description", required: false, help: "What the rule checks" },
+      ...raFields("trigger", "Trigger"),
+      ...raFields("expectation", "Expectation"),
+    ],
+    jsonOrder: ["faultName", "description", "trigger", "expectation"],
+    defaultParams: () => ({
+      faultName: "Rule", description: "",
+      trigger: { source_worker: "I2C Worker", parameter_name: "Write_Payload", operator: "Equal to", value: "", trigger_data: "" },
+      expectation: { source_worker: "I2C Worker", parameter_name: "Read_Payload", operator: "Equal to", value: "", timeout_ms: 0 },
+    }),
+    label: (n) => String(n.params.faultName || "(unnamed rule)"),
+    summary: (n) => [n.params.trigger?.source_worker, "→", n.params.expectation?.source_worker].filter(Boolean).join(" "),
+    checks: (n, idx) => reactionRuleChecks(n, idx),
+  },
+
+  passthroughFaults: {
+    type: "passthroughFaults", title: "Passthrough Faults", icon: "inject",
+    description: "PassthroughMode faults: corruption of CSI-2 embedded lines and interception of I2C transactions on the camera ↔ ECU link.",
     tables: [EL_FAULT_TABLE, I2C_FAULT_TABLE], tableLayout: "tabs",
     jsonOrder: ["embeddedLine", "i2c"],
     defaultParams: () => ({ embeddedLine: [], i2c: [] }),
@@ -906,6 +997,28 @@ function vcChecks(n: CNode, idx: TreeIndex): Issue[] {
   return out;
 }
 
+/** "0x90,0x2E,0x0E" (8-bit register) or "0x6C,0x4D,0x25,0x0A" (16-bit register): 3 or 4 bytes. */
+const I2C_PAYLOAD = /^\s*(0[xX][0-9a-fA-F]{1,2}|\d{1,3})(\s*,\s*(0[xX][0-9a-fA-F]{1,2}|\d{1,3})){2,3}\s*$/;
+
+function reactionRuleChecks(n: CNode, idx: TreeIndex): Issue[] {
+  const out: Issue[] = [];
+  const name = n.params.faultName;
+  if (name && idx.siblings(n).some((s) => s.params.faultName === name))
+    out.push(issue(WARNING, `Rule name '${name}' is used more than once`, n, { field: "faultName" }));
+  for (const side of ["trigger", "expectation"] as const) {
+    const t = n.params[side] ?? {};
+    const v = String(t.value ?? "").trim();
+    if (t.source_worker === "I2C Worker" && v && !I2C_PAYLOAD.test(v))
+      out.push(issue(WARNING, `${side === "trigger" ? "Trigger" : "Expectation"} value '${v}': an I2C value is slave address, register address, data – e.g. 0x90,0x2E,0x0E (8-bit register) or 0x6C,0x4D,0x25,0x0A (16-bit)`, n, { field: `${side}.value` }));
+    if (t.operator && t.operator !== "Equal to" && t.source_worker === "I2C Worker")
+      out.push(issue(WARNING, `${side === "trigger" ? "Trigger" : "Expectation"}: '${t.operator}' compares an I2C payload; usually 'Equal to' is meant`, n, { field: `${side}.operator` }));
+  }
+  const lines = String(n.params.trigger?.trigger_data ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const bad = lines.find((l) => !I2C_PAYLOAD.test(l));
+  if (bad) out.push(issue(WARNING, `Trigger data line '${bad}': expected slave address, register address, data – e.g. 0x90,0x2E,0x0E`, n, { field: "trigger.trigger_data" }));
+  return out;
+}
+
 function faultChecks(n: CNode, idx: TreeIndex): Issue[] {
   const out: Issue[] = [];
   const el: Json[] = Array.isArray(n.params.embeddedLine) ? n.params.embeddedLine : [];
@@ -1101,6 +1214,15 @@ export function nodeToJson(n: CNode): Json {
         const c = findChild(n, t);
         if (c) body[key] = nodeToJson(c);
       }
+      body.faultInjection ??= {}; // always written; empty when no faults are configured
+      return ordered(body, def.jsonOrder!);
+    }
+    case "fault": {
+      const body: Json = { ...n.params }; // keys this editor doesn't know are kept
+      const ra = findChild(n, "reactionAnalysis");
+      if (ra) body[FI_KEY_REACTION] = ra.children.map(nodeToJson);
+      const pf = findChild(n, "passthroughFaults");
+      if (pf) Object.assign(body, nodeToJson(pf)); // embeddedLine, i2c directly inside faultInjection
       return ordered(body, def.jsonOrder!);
     }
     default:
@@ -1119,7 +1241,10 @@ function cameraFromJson(data: Json): CNode {
       const e = asDict(item, `hw[${i}]`);
       const keys = Object.keys(e);
       const k = keys.length === 1 ? keys[0] : "";
-      if (k.toLowerCase() === HW_KEY_CAPTURE.toLowerCase()) h.children.push(mk("hwCapture", asDict(e[k], `hw[${i}].${k}`), [], { jsonKey: k }));
+      if (k.toLowerCase() === HW_KEY_CAPTURE.toLowerCase()) {
+        const { serializer: _noSerializerInCapture, ...cap } = asDict(e[k], `hw[${i}].${k}`); // CaptureMode has no serializer
+        h.children.push(mk("hwCapture", cap, [], { jsonKey: k }));
+      }
       else if (k.toLowerCase() === HW_KEY_PASSTHROUGH.toLowerCase()) h.children.push(mk("hwPassthrough", asDict(e[k], `hw[${i}].${k}`), [], { jsonKey: k }));
       else h.unknown!.push(e);
     });
@@ -1127,9 +1252,34 @@ function cameraFromJson(data: Json): CNode {
   }
   if (frameInformation !== undefined)
     cam.children.push(mk("frames", {}, asList(frameInformation, "frameInformation").map((v, i) => mk("vc", asDict(v, `frameInformation[${i}]`)))));
-  if (faultInjection !== undefined) cam.children.push(mk("fault", asDict(faultInjection, "faultInjection")));
+  if (faultInjection !== undefined) {
+    const fi = faultFromJson(asDict(faultInjection, "faultInjection"));
+    if (fi) cam.children.push(fi);
+  }
   if (i2c_monitoring !== undefined) cam.children.push(mk("monitoring", asDict(i2c_monitoring, "i2c_monitoring")));
   return cam;
+}
+
+/**
+ * "faultInjection": { "reaction_analysis": [rules…], "embeddedLine": […], "i2c": […] }.
+ * reaction_analysis → Reaction Analysis (one node per rule); embeddedLine / i2c → Passthrough Faults.
+ * An empty {} means no faults: no node. Other keys are kept.
+ */
+function faultFromJson(d: Json): CNode | null {
+  const rest = { ...d };
+  const kids: CNode[] = [];
+  if (rest[FI_KEY_REACTION] !== undefined) {
+    kids.push(mk("reactionAnalysis", {}, asList(rest[FI_KEY_REACTION], `faultInjection.${FI_KEY_REACTION}`)
+      .map((r, i) => mk("reactionRule", asDict(r, `faultInjection.${FI_KEY_REACTION}[${i}]`)))));
+    delete rest[FI_KEY_REACTION];
+  }
+  if (FI_KEYS_PASSTHROUGH.some((k) => rest[k] !== undefined)) {
+    const pf: Json = {};
+    for (const k of FI_KEYS_PASSTHROUGH) if (rest[k] !== undefined) { pf[k] = rest[k]; delete rest[k]; }
+    kids.push(mk("passthroughFaults", { ...DEFS.passthroughFaults.defaultParams(), ...pf }));
+  }
+  if (!kids.length && !Object.keys(rest).length) return null;
+  return mk("fault", rest, kids);
 }
 
 export interface ConfigDocument {
