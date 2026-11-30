@@ -232,6 +232,9 @@ const P: Record<string, ReactNode> = {
   alert: <><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></>,
   error: <><circle cx="12" cy="12" r="9" /><path d="M15 9l-6 6M9 9l6 6" /></>,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 16v-4M12 8h.01" /></>,
+  play: <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" />,
+  stop: <rect x="5.5" y="5.5" width="13" height="13" rx="2" />,
+  spinner: <path d="M12 3a9 9 0 1 0 9 9" />,
   code: <path d="M8 6l-6 6 6 6M16 6l6 6-6 6" />,
   list: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
   keyboard: <><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></>,
@@ -254,7 +257,7 @@ export type UiIconName = keyof typeof P;
 
 export function Icon({ name, size = 16, className, strokeWidth = 2 }: { name: UiIconName; size?: number; className?: string; strokeWidth?: number }) {
   return (
-    <svg className={`ui-icon ${className ?? ""}`} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    <svg data-icon={name} className={`ui-icon ${className ?? ""}`} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {P[name]}
     </svg>

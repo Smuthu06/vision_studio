@@ -8,6 +8,8 @@
  *   GET  /api/files/<kind>                  folder listing  (project, tester, bitfile, datalogger, i2c)
  *   GET  /api/files/<kind>/<name>           file text
  *   PUT  /api/files/<kind>/<name>[?overwrite=1]  {text}      project / tester only, this PC only
+ *   GET  /api/nats                          NATS server + timeout ([nats] in the INI)
+ *   POST /api/nats/request   {subject, payload}  request/reply (vision.loadTesterConfig), this PC only
  *
  * Folders come from the INI ([app] *_dir), resolved against the INI's folder:
  *   VS_INI=/path/to/vision-studio.ini npm run dev     – use that INI
@@ -15,6 +17,7 @@
  *   otherwise config/vision-studio.ini, resolved as if it were in release/VisionStudio/
  * so the dev server and the built app use the same folders (<repo>/configurations/… by default).
  */
+import { connect, ErrorCode, type NatsConnection } from "nats";
 import fs from "node:fs";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -33,7 +36,7 @@ const DEFAULTS: Record<string, string> = {
 };
 const MAX_BYTES = 32 * 1024 * 1024;
 
-/** `[app]` keys of an INI file (comments with ; or #). */
+/** `[app]` keys of an INI file (comments with ; or #); other sections as "<section>.<key>". */
 function readIni(file: string): Record<string, string> {
   const out: Record<string, string> = {};
   let section = "";
@@ -43,7 +46,7 @@ function readIni(file: string): Record<string, string> {
     const sec = /^\[(.+)\]$/.exec(line);
     if (sec) { section = sec[1].trim().toLowerCase(); continue; }
     const kv = /^([^=]+)=(.*)$/.exec(line);
-    if (kv && section === "app") out[kv[1].trim().toLowerCase()] = kv[2].trim().replace(/^"(.*)"$/, "$1");
+    if (kv) out[(section === "app" ? "" : `${section}.`) + kv[1].trim().toLowerCase()] = kv[2].trim().replace(/^"(.*)"$/, "$1");
   }
   return out;
 }
@@ -62,7 +65,9 @@ export function benchConfig(root: string) {
     datalogger: { dir: at(app.datalogger_dir), ext: ".json", writable: false },
     i2c: { dir: at(app.i2c_dir), ext: ".txt", writable: false },
   };
-  return { ini, base, uiConfig: at(app.ui_config), folders };
+  const nats = { url: app["nats.url"] || "nats://127.0.0.1:4222", timeoutMs: Number(app["nats.timeout_ms"]) || 5000 };
+  return {
+    nats, ini, base, uiConfig: at(app.ui_config), folders };
 }
 
 const validName = (name: string, ext: string) =>
@@ -106,6 +111,29 @@ function jsonError(text: string): string | null {
   try { JSON.parse(text); return null; } catch (e) { return (e as Error).message; }
 }
 
+/** Same behaviour as the program's NATS client (src-tauri/src/nats.rs). */
+let natsConn: NatsConnection | null = null;
+async function natsRequest(n: { url: string; timeoutMs: number }, subject: string, payload: string) {
+  const server = n.url;
+  if (subject !== "vision.loadTesterConfig") return { ok: false as const, failure: { kind: "subject", message: `subject '${subject}' is not allowed`, server } };
+  try {
+    if (!natsConn || natsConn.isClosed()) natsConn = await connect({ servers: n.url.split(","), timeout: n.timeoutMs, name: "Vision Studio (dev)" });
+  } catch (e) {
+    return { ok: false as const, failure: { kind: "connect", message: `can't connect to the NATS server at ${server}: ${(e as Error).message}`, server } };
+  }
+  const t0 = Date.now();
+  try {
+    const m = await natsConn.request(subject, new TextEncoder().encode(payload), { timeout: n.timeoutMs });
+    return { ok: true as const, reply: { subject, payload: new TextDecoder().decode(m.data), elapsedMs: Date.now() - t0, server } };
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code === ErrorCode.NoResponders) return { ok: false as const, failure: { kind: "noResponders", message: `nothing is listening on ${subject} – is the vision backend running?`, server } };
+    if (code === ErrorCode.Timeout) return { ok: false as const, failure: { kind: "timeout", message: `no reply on ${subject} within ${n.timeoutMs} ms`, server } };
+    natsConn = null;
+    return { ok: false as const, failure: { kind: "request", message: `request on ${subject} failed: ${(e as Error).message}`, server } };
+  }
+}
+
 export function benchApi(root: string): Plugin {
   const cfg = benchConfig(root);
   const fileDto = (canSave: boolean) => {
@@ -136,6 +164,14 @@ export function benchApi(root: string): Plugin {
           return send(res, 409, { kind: "conflict", message: `${path.basename(cfg.uiConfig)} was changed by someone else after you opened it`, current: fileDto(local) });
         writeAtomic(cfg.uiConfig, body.text);
         return send(res, 200, fileDto(local));
+      }
+      if (p === "/api/nats") return send(res, 200, cfg.nats);
+      if (p === "/api/nats/request") {
+        if (req.method !== "POST") return send(res, 405, { kind: "request", message: "Method not allowed" });
+        if (!local || !marked) return send(res, 403, { kind: "forbidden", message: "Start works only on the PC running Vision Studio" });
+        const body = JSON.parse(await readBody(req));
+        const r = await natsRequest(cfg.nats, body?.subject, String(body?.payload ?? ""));
+        return send(res, r.ok ? 200 : 502, r.ok ? r.reply : r.failure);
       }
       const m = /^\/api\/files\/([a-z0-9]+)(?:\/(.*))?$/.exec(p);
       if (!m) return send(res, 404, { kind: "notFound", message: "Not found" });
@@ -180,7 +216,8 @@ export function benchApi(root: string): Plugin {
   const announce = () => {
     console.log(`\n  Vision Studio bench API (INI: ${path.relative(root, cfg.ini) || cfg.ini})`);
     for (const [k, f] of Object.entries(cfg.folders)) console.log(`    ${k.padEnd(10)} ${f.dir}${f.writable ? "" : "  (read only)"}`);
-    console.log(`    ui_config  ${cfg.uiConfig}\n`);
+    console.log(`    ui_config  ${cfg.uiConfig}`);
+    console.log(`    NATS       ${cfg.nats.url} (timeout ${cfg.nats.timeoutMs} ms)\n`);
   };
   return {
     name: "vision-studio-bench-api",

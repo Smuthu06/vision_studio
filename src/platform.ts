@@ -343,3 +343,55 @@ export async function browseFile(startDir?: string): Promise<OpenResult | null> 
   }
   return openFile();
 }
+
+// ---------------------------------------------------------------------------------- NATS
+/** Topic the Start button sends the tester configuration on. */
+export const NATS_LOAD_TESTER = "vision.loadTesterConfig";
+
+export interface NatsInfo { url: string; timeoutMs: number }
+export interface NatsReply { subject: string; payload: string; elapsedMs: number; server: string }
+/** kind: connect | timeout | noResponders | request | subject | forbidden | unavailable */
+export interface NatsFailure { kind: string; message: string; server?: string }
+export type NatsResult = { ok: true; reply: NatsReply } | { ok: false; failure: NatsFailure };
+
+/** The NATS server from the INI, or null without a backend (plain browser). */
+export async function natsInfo(): Promise<NatsInfo | null> {
+  if (isDesktop) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    try { return await invoke<NatsInfo>("nats_info"); } catch { return null; }
+  }
+  try {
+    const r = await fetch("api/nats", { cache: "no-store" });
+    if (r.ok && (r.headers.get("content-type") ?? "").includes("application/json")) {
+      const i = await r.json();
+      if (i && typeof i.url === "string") return i;
+    }
+  } catch { /* no backend */ }
+  return null;
+}
+
+/** NATS request/reply through the Vision Studio backend. Never throws. */
+export async function natsRequest(subject: string, payload: string): Promise<NatsResult> {
+  const failure = (e: unknown, fallback: string): NatsResult => {
+    const x = e as Partial<NatsFailure>;
+    return { ok: false, failure: { kind: x?.kind ?? "request", message: x?.message ?? fallback, server: x?.server } };
+  };
+  if (isDesktop) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    try { return { ok: true, reply: await invoke<NatsReply>("nats_request", { subject, payload }) }; }
+    catch (e) { return failure(e, String(e)); }
+  }
+  try {
+    const r = await fetch("api/nats/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Vision-Studio": "1" },
+      body: JSON.stringify({ subject, payload }),
+    });
+    const body = await r.json().catch(() => null);
+    if (r.ok && body && typeof body.payload === "string") return { ok: true, reply: body };
+    if (r.status === 404 || !body) return { ok: false, failure: { kind: "unavailable", message: "No Vision Studio backend: start the program (desktop or web mode) to use Start" } };
+    return failure(body, `HTTP ${r.status}`);
+  } catch (e) {
+    return { ok: false, failure: { kind: "unavailable", message: `No Vision Studio backend: ${(e as Error).message}` } };
+  }
+}

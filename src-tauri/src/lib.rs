@@ -6,6 +6,7 @@
 //!                     a tray icon offers "Open in browser" and "Quit".
 
 mod config;
+mod nats;
 mod snap_env;
 mod projects;
 mod ui_config;
@@ -47,6 +48,18 @@ fn file_save(folders: State<'_, Arc<Folders>>, kind: String, name: String, text:
     folders.get(&kind)?.save(&name, &text, overwrite)
 }
 
+/// Start (tester): send `payload` as a NATS request on `subject`, return the backend's reply.
+#[tauri::command]
+async fn nats_request(nats: State<'_, Arc<nats::Nats>>, subject: String, payload: String) -> Result<nats::Reply, nats::Failure> {
+    nats.request(&subject, payload.into_bytes()).await
+}
+
+/// The NATS server and timeout from the INI (shown next to Start).
+#[tauri::command]
+fn nats_info(nats: State<'_, Arc<nats::Nats>>) -> serde_json::Value {
+    serde_json::json!({ "url": nats.url(), "timeoutMs": nats.timeout_ms() })
+}
+
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -56,7 +69,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save])
+        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save, nats_request, nats_info])
         .setup(move |app| {
             let mut extra = Vec::new();
             if let Ok(d) = app.path().app_config_dir() { extra.push(d); }
@@ -73,6 +86,8 @@ pub fn run() {
             eprintln!("Vision Studio: project configurations in {}", folders.project.dir().display());
             eprintln!("Vision Studio: tester configurations in {}", folders.tester.dir().display());
             app.manage(folders);
+            eprintln!("Vision Studio: NATS server {} (timeout {} ms)", cfg.nats_url, cfg.nats_timeout_ms);
+            app.manage(Arc::new(nats::Nats::new(&cfg.nats_url, cfg.nats_timeout_ms)));
             match cfg.mode {
                 Mode::Desktop => open_desktop_window(app, &cfg)?,
                 Mode::Web => start_web_mode(app, &cfg)?,
@@ -118,7 +133,8 @@ fn start_web_mode(app: &mut App, cfg: &Config) -> tauri::Result<()> {
     let url = cfg.url();
     let store = app.state::<Arc<Store>>().inner().clone();
     let folders = app.state::<Arc<Folders>>().inner().clone();
-    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders) {
+    let nats = app.state::<Arc<nats::Nats>>().inner().clone();
+    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats) {
         let handle = app.handle().clone();
         app.dialog()
             .message(format!("{msg}\n\nChange [web] port in the INI file (or close the program using it) and start Vision Studio again."))

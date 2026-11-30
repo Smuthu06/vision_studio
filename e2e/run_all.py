@@ -11,7 +11,7 @@ Usage (from anywhere):
     python e2e/run_all.py --no-build         test the last build (src-tauri/target/release)
     python e2e/run_all.py --bin <exe>        test this binary, e.g. release/VisionStudio/VisionStudio.exe
     python e2e/run_all.py --only tester,large_tree      only these browser suites (skips the checks)
-    suites: flow (flow + settings on the static web build), project_folder, bench_settings, tester, large_tree
+    suites: flow (flow + settings on the static web build), project_folder, bench_settings, tester, large_tree, backend
 
 Needs: node + npm packages, cargo, python with `playwright` (+ `playwright install chromium`) and
 `jsonschema`; on Linux without a display also xvfb-run.
@@ -111,7 +111,7 @@ def binary() -> Path:
     return ROOT / "src-tauri" / "target" / "release" / f"vision-studio{EXE}"
 
 
-def bench(name: str, fixtures: bool = False) -> Path:
+def bench(name: str, fixtures: bool = False, ini_edit=None) -> Path:
     """A test bench folder with the binary in tools/vision_studio, and its INI next to it."""
     b = WORK / name
     app = b / "tools" / "vision_studio"
@@ -120,7 +120,8 @@ def bench(name: str, fixtures: bool = False) -> Path:
     if fixtures: shutil.copytree(ROOT / "e2e" / "fixtures" / "bench", b, dirs_exist_ok=True)
     exe = binary()
     shutil.copy2(exe, app / exe.name)
-    shutil.copy2(ROOT / "config" / "vision-studio.ini", app / f"{exe.stem}.ini")
+    ini = (ROOT / "config" / "vision-studio.ini").read_text(encoding="utf-8")
+    (app / f"{exe.stem}.ini").write_text(ini_edit(ini) if ini_edit else ini, encoding="utf-8")
     return b
 
 
@@ -175,8 +176,25 @@ def large_tree() -> None:
     py("e2e/large_tree.py", serve(b))
 
 
+def backend() -> None:
+    step("Start / Stop over NATS (binary + e2e/fake_nats.py)")
+    port = free_port()
+    edit = lambda ini: ini.replace("url = nats://127.0.0.1:4222", f"url = nats://127.0.0.1:{port}").replace("timeout_ms = 5000", "timeout_ms = 1500")
+    b = bench("backend", fixtures=True, ini_edit=edit)
+    tdir = b / "configurations" / "tester_configuration"
+    tdir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "e2e" / "fixtures" / "backend" / "Backend_Bench_v1.0.0.json", tdir)
+    rec, mode = WORK / "nats-requests", WORK / "nats-mode.txt"
+    log = WORK / "fake-nats.log"
+    nats = start([sys.executable, str(ROOT / "e2e" / "fake_nats.py"), "--port", str(port), "--record", str(rec), "--mode-file", str(mode)], ROOT, log)
+    for _ in range(40):
+        if "fake NATS on" in log.read_text(encoding="utf-8", errors="replace") or nats.poll() is not None: break
+        time.sleep(0.25)
+    py("e2e/backend.py", serve(b), b, rec, mode, SHOTS)
+
+
 SUITES = {"flow": static_web, "project_folder": project_folder, "bench_settings": bench_settings,
-          "tester": tester, "large_tree": large_tree}
+          "tester": tester, "large_tree": large_tree, "backend": backend}
 
 
 def main() -> None:

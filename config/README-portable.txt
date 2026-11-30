@@ -20,6 +20,9 @@ Choosing desktop or web mode
   host = 0.0.0.0 lets other PCs on the network open http://<this-pc>:<port>/
   (allow the port in Windows Defender Firewall).
 
+  [nats] url / timeout_ms: the NATS server Start sends tester configurations to
+  (topic vision.loadTesterConfig), and how long it waits for the reply.
+
   You can also override the file for one run:
     VisionStudio.exe --mode web --port 9000
     VisionStudio.exe --mode web --no-browser

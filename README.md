@@ -245,6 +245,37 @@ values (`fpgaDefaults`, `debayerConfiguration`).
 **Save** writes `<Application Name>_v<version>.json` into `tester_dir`, following the same rules
 as projects.
 
+### Start / Stop: sending the tester to the vision backend (NATS)
+
+**Start** sits next to Validate. It's enabled only when a tester configuration is open; with a
+project open, or nothing open, it's disabled.
+
+Start sends the complete tester configuration as a NATS request on **`vision.loadTesterConfig`**.
+The payload is exactly the JSON that Save writes: full paths, project values and Settings. The
+request goes to the NATS server in the INI:
+
+```ini
+[nats]
+url = nats://127.0.0.1:4222      ; several: nats://a:4222,nats://b:4222
+timeout_ms = 5000                ; how long to wait for the reply
+```
+
+* **Before sending:** Start waits until the tester's project and bench folders are loaded. It
+  refuses when the project file can't be read or when the configuration has errors, and in those
+  cases nothing is sent.
+* **The reply** appears in the **Backend** tab of the bottom panel (time, subject, round-trip,
+  reply pretty-printed when JSON) and in a toast. A JSON reply with `"status": "error"` /
+  `"failed"` / `"nok"`, or with `"ok": false` / `"success": false`, counts as a refusal; its
+  `message` (or `error`) is shown. Any other reply, including plain text, means started: the
+  button becomes **Stop** and the status bar shows *Running*.
+* **No reply:** "nothing is listening" (no responder), a timeout, or an unreachable server is
+  reported in the same way, and Start stays available.
+* **Stop** ends the run in the editor. Opening another configuration stops it too.
+
+The request is made by the Vision Studio program (desktop window, or the local web mode; only
+from the PC running it). The browser never talks to NATS directly, so the NATS server needs no
+WebSocket port. `npm run dev` does the same with the `nats` npm client.
+
 ### Saving and opening: the project folder
 
 **Save** never asks for a file name. It writes `<Project Name>_v<version>.json` into the
@@ -429,7 +460,8 @@ src-tauri/       native shell (Rust): INI config (config.rs), web-mode server (w
 config/          vision-studio.ini template + README for the portable folder
 build-windows.bat  Windows build: exe + ini (+ installers)
 e2e/run_all.py   full regression on Windows and Linux (see "Testing and performance" below)
-e2e/*.py         Playwright tests: flow, settings, project_folder, bench_settings, tester, large_tree
+e2e/*.py         Playwright tests: flow, settings, project_folder, bench_settings, tester, large_tree, backend
+e2e/fake_nats.py small NATS server + vision backend for the Start / Stop tests
 e2e/fixtures/    bench folder used by the tests (project files, bit files, datalogger, I2C files)
 perf/            benchmarks: perf.ts (core work per edit), ui_perf.py (browser), profile_validate.ts
 ```

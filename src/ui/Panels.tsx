@@ -2,7 +2,10 @@
 import { useMemo, useState } from "react";
 import type { BuildStep } from "../core/guide";
 import { defOf, nodeLabel, type CNode, type Issue, type TreeIndex } from "../core/model";
+import { BackendLog, type BackendEntry } from "./BackendLog";
 import { Icon, NodeIcon } from "./icons";
+
+export type BottomTab = "problems" | "json" | "backend";
 
 export function BuildGuide({ steps, onStep, open, onToggle }: {
   steps: BuildStep[]; onStep: (s: BuildStep) => void; open: boolean; onToggle: () => void;
@@ -40,12 +43,14 @@ export function BuildGuide({ steps, onStep, open, onToggle }: {
   );
 }
 
-export function BottomPanel({ tab, setTab, height, setHeight, issues, idx, onIssue, previewNode, wholeDoc, docJson, quiet }: {
-  tab: "problems" | "json" | null; setTab: (t: "problems" | "json" | null) => void;
+export function BottomPanel({ tab, setTab, height, setHeight, issues, idx, onIssue, previewNode, wholeDoc, docJson, quiet, backend }: {
+  tab: BottomTab | null; setTab: (t: BottomTab | null) => void;
   height: number; setHeight: (h: number) => void;
   issues: Issue[]; idx: TreeIndex; onIssue: (i: Issue) => void;
   previewNode: CNode; wholeDoc: () => string; docJson: (n: CNode) => string;
   quiet?: boolean;            // before the first validation: neutral count instead of red
+  /** tester configurations: the Start / Stop exchanges with the vision backend */
+  backend?: { entries: BackendEntry[]; server: string | null; onClear: () => void };
 }) {
   const [scope, setScope] = useState<"node" | "doc">("node");
   const errs = issues.filter((i) => i.severity === "error").length;
@@ -78,7 +83,16 @@ export function BottomPanel({ tab, setTab, height, setHeight, issues, idx, onIss
         <button className={`tab ${tab === "json" ? "active" : ""}`} onClick={() => setTab(tab === "json" ? null : "json")}>
           <Icon name="code" size={14} />JSON Preview
         </button>
+        {backend && (
+          <button className={`tab ${tab === "backend" ? "active" : ""}`} onClick={() => setTab(tab === "backend" ? null : "backend")}>
+            <Icon name="play" size={13} />Backend
+            {backend.entries.length > 0 && <span className={`count ${backend.entries[backend.entries.length - 1].level === "error" ? "count-err" : "count-quiet"}`}>{backend.entries.length}</span>}
+          </button>
+        )}
         <span className="spacer" />
+        {tab === "backend" && backend && backend.entries.length > 0 && (
+          <button className="btn btn-sm btn-ghost" onClick={backend.onClear} title="Clear the log"><Icon name="trash" size={14} />Clear</button>
+        )}
         {tab === "json" && (
           <>
             <div className="seg">
@@ -106,6 +120,7 @@ export function BottomPanel({ tab, setTab, height, setHeight, issues, idx, onIss
         </div>
       )}
       {tab === "json" && <pre className="json-preview">{jsonText}</pre>}
+      {tab === "backend" && backend && <BackendLog entries={backend.entries} server={backend.server} />}
     </div>
   );
 }

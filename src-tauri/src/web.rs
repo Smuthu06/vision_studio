@@ -1,6 +1,7 @@
 //! Web mode: serves the UI that is embedded in the executable over plain HTTP,
 //! so any browser can use Vision Studio. No files are read from disk.
 
+use crate::nats::Nats;
 use crate::projects::{FileError, Folders};
 use crate::ui_config::{SaveError, Store, MAX_BYTES};
 use std::io::Read;
@@ -11,7 +12,7 @@ use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 /// Start the server on a background thread. Returns an error message if the
 /// address cannot be bound (e.g. the port is already in use).
-pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>) -> Result<(), String> {
+pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>) -> Result<(), String> {
     let addr = if host.contains(':') && !host.starts_with('[') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
     let server = Server::http(&addr).map_err(|e| format!("Could not start the web server on {addr}: {e}"))?;
     thread::Builder::new()
@@ -21,6 +22,10 @@ pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<St
                 let path = request.url().split('?').next().unwrap_or("").to_string();
                 if path == "/api/ui-config" {
                     handle_ui_config(&store, request);
+                } else if path == "/api/nats" || path == "/api/nats/request" {
+                    // own thread: a request may wait for the backend's reply up to the timeout
+                    let nats = nats.clone();
+                    let _ = thread::Builder::new().name("vision-studio-nats".into()).spawn(move || handle_nats(&nats, &path, request));
                 } else if let Some(rest) = path.strip_prefix("/api/files/") {
                     let rest = rest.to_string();
                     handle_files(&folders, &rest, request);
@@ -171,6 +176,37 @@ fn handle_folder(projects: &crate::projects::ProjectDir, name: Option<&str>, mut
         }
         (_, Some(None)) => err(400, FileError::new("invalid", "Malformed file name")),
         _ => err(405, FileError::new("invalid", "Method not allowed")),
+    };
+    let _ = request.respond(response);
+}
+
+/// GET /api/nats → server and timeout; POST /api/nats/request {subject, payload} → reply.
+/// Only from the PC running Vision Studio (like saving).
+fn handle_nats(nats: &Nats, path: &str, mut request: Request) {
+    let peer_loopback = request.remote_addr().map(|a| is_loopback_ip(a.ip())).unwrap_or(false);
+    let host = request.headers().iter().find(|h| h.field.equiv("Host")).map(|h| h.value.as_str().to_string());
+    let local = is_local(peer_loopback, host.as_deref());
+    let marked = request.headers().iter().any(|h| h.field.equiv("X-Vision-Studio"));
+    let fail = |status: u16, kind: &'static str, message: &str| {
+        json_response(status, &crate::nats::Failure { kind, message: message.to_string(), server: nats.url().to_string() })
+    };
+    let response = match (request.method().clone(), path) {
+        (Method::Get, "/api/nats") => json_response(200, &serde_json::json!({ "url": nats.url(), "timeoutMs": nats.timeout_ms() })),
+        (Method::Post, "/api/nats/request") if !local || !marked => fail(403, "forbidden", "Start works only on the PC running Vision Studio"),
+        (Method::Post, "/api/nats/request") => {
+            #[derive(serde::Deserialize)]
+            struct Req { subject: String, payload: String }
+            let mut body = Vec::new();
+            let read = request.as_reader().take(16 * 1024 * 1024).read_to_end(&mut body);
+            match read.ok().and_then(|_| serde_json::from_slice::<Req>(&body).ok()) {
+                None => fail(400, "request", "Malformed request"),
+                Some(r) => match tauri::async_runtime::block_on(nats.request(&r.subject, r.payload.into_bytes())) {
+                    Ok(reply) => json_response(200, &reply),
+                    Err(e) => json_response(502, &e),
+                },
+            }
+        }
+        _ => fail(405, "request", "Method not allowed"),
     };
     let _ = request.respond(response);
 }
