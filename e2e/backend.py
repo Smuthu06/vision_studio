@@ -85,11 +85,76 @@ with sync_playwright() as p:
     assert os.path.isabs(t["testModes"][0]["cameraModels"][0]["fpgaBitFile"]), "full paths of this bench"
     page.locator(".bottom-tabs .tab", has_text="Backend").click()
 
-    # editing during a run is allowed; Stop returns to idle
+    # ---- Run mode: configuration locked; camera models and channels have Configuration / Status pages
+    def node(label):
+        page.locator(".tree-row", has_text=label).first.click()
+        page.wait_for_timeout(150)
+    def field_input(label):
+        return page.locator(".form-row", has=page.locator(".form-label", has_text=label)).first.locator("input, select").first
+    node("Backend_Bench")
+    assert page.locator("fieldset.run-locked").count() == 1 and field_input("Application Name").is_disabled()
+    assert page.locator(".run-pages").count() == 0, "the tester has no Status page"
+    node("CaptureMode")
+    assert page.locator("fieldset.run-locked").count() == 1 and page.locator(".run-pages").count() == 0
+    node("Capture_Camera")
+    assert page.locator(".run-page.on").inner_text().strip() == "Status"
+    cs = page.locator("[data-testid=camera-status]")
+    for t in ["Connect All", "Start Logging", "Pause Logging", "Start Continuous Monitoring"]:
+        assert cs.locator(".btn", has_text=t).count() == 1, t
+    assert cs.locator(".btn", has_text="Pause Logging").is_disabled(), "pause needs logging"
+    assert page.locator("[data-testid=frame-info]").count() == 1
+    cs.locator(".btn", has_text="Start Logging").click()
+    cs.locator(".btn", has_text="Pause Logging").click()
+    assert cs.locator(".btn", has_text="Resume Logging").count() == 1 and "Logging paused" in cs.inner_text()
+    cs.locator(".btn", has_text="Resume Logging").click()
+    cs.locator(".btn", has_text="Stop Logging").click()
+    cs.locator(".btn", has_text="Start Continuous Monitoring").click()
+    assert cs.locator(".btn", has_text="Stop Continuous Monitoring").count() == 1
+    cs.locator(".btn", has_text="Connect All").click()
+    page.locator(".run-page", has_text="Configuration").click()
+    assert page.locator("fieldset.run-locked").count() == 1 and field_input("Device Resource").is_disabled()
+    page.locator(".run-page", has_text="Status").click()
+    node("SI0 – Front")
+    chs = page.locator("[data-testid=channel-status]")
+    assert page.locator("[data-testid=first-frame-time]").inner_text().startswith("—")
+    chs.locator(".btn", has_text="Get 1st Frame Time").click()
+    send = chs.locator(".btn", has_text="Send")
+    assert send.is_disabled(), "choose a file first"
+    chs.locator("select[aria-label='I2C text file']").select_option("front_init.txt")
+    assert chs.locator(".path-full").inner_text().replace("\\", "/").endswith("configurations/i2c_configuration/front_init.txt")
+    send.click()
+    chs.locator(".btn", has_text="Connect").click()
+    assert page.locator("[data-testid=camera-info]").count() == 1
+    node("I2C Worker")
+    assert page.locator("fieldset.run-locked").count() == 1 and page.locator(".run-pages").count() == 0
+    # the commands are logged (sent to the backend in the next step)
+    page.locator(".bottom-tabs .tab", has_text="Backend").click() if page.locator(".backend-log").count() == 0 else None
+    logtext = page.locator(".backend-log").inner_text()
+    for t in ["Start logging – Capture_Camera", "Pause logging", "Resume logging", "Stop logging", "Start continuous monitoring",
+              "Connect all – Capture_Camera", "Get 1st frame time – Capture_Camera › SI0 – Front",
+              "Send I2C file front_init.txt – Capture_Camera › SI0 – Front", "Connect – Capture_Camera › SI0 – Front"]:
+        assert t in logtext, (t, logtext)
+    # structural edits are refused: Delete key, Ctrl+D, Ctrl+Z, right-click menu
+    rows = page.locator(".tree-row").count()
+    node("VC0 – Front")
+    page.locator(".tree").press("Delete"); page.locator(".tree").press("Control+d"); page.locator(".tree").press("Control+z")
+    page.wait_for_timeout(200)
+    assert page.locator(".modal").count() == 0 and page.locator(".tree-row").count() == rows
+    page.wait_for_selector(".toast:has-text('locked while running')")
+    page.locator(".tree-row", has_text="Capture_Camera").first.click(button="right")
+    page.wait_for_selector(".menu")
+    assert page.locator(".menu-item", has_text="Locked while running").count() == 1 and page.locator(".menu-item", has_text="Add").count() == 0
+    page.keyboard.press("Escape")
+    node("Capture_Camera")
+    page.screenshot(path=f"{OUT}/run_camera_status.png")
+
+    # Stop returns to editing
     page.locator(".tb", has_text="Stop").click()
     page.wait_for_selector(".tb:has-text('Start')")
     assert page.locator(".status-run").count() == 0
     assert "Stopped" in last_entry(page).inner_text()
+    assert page.locator(".run-pages").count() == 0 and page.locator("fieldset.run-locked").count() == 0
+    assert field_input("Device Resource").is_enabled(), "editable again after Stop"
 
     # 2. backend refuses → not started, its message is shown
     set_mode("error")
