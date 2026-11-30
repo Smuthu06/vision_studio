@@ -828,7 +828,7 @@ export const DEFS: Record<NodeType, NodeDef> = {
   },
 
   testerChannel: {
-    type: "testerChannel", title: "Channel", icon: "stream", singleton: false,
+    type: "testerChannel", title: "Channel", icon: "stream", singleton: false, duplicable: true,
     description: "A bench channel of the camera model. CaptureMode: one channel (SI0–SI7 or SO0–SO7). PassthroughMode: an input (SI) and the output (SO) it is passed to. It always has an I2C worker; right-click to add the virtual channels it carries.",
     fields: [
       { key: "channel", label: "Channel", kind: "enum", options: TESTER_CHANNELS, help: "SI0–SI7 (inputs) or SO0–SO7 (outputs); the input in PassthroughMode" },
@@ -1159,7 +1159,7 @@ export function insertChild(parent: CNode, child: CNode): void {
 }
 
 /** Deep copy with fresh ids (and a unique name / free VC number where needed). */
-export function duplicateNode(n: CNode, parent: CNode): CNode {
+export function duplicateNode(n: CNode, parent: CNode, mode?: Json): CNode {
   const clone = (x: CNode): CNode => ({ ...structuredClone({ ...x, children: [] }), id: newId(), children: x.children.map(clone) });
   const c = clone(n);
   if (n.type === "camera") {
@@ -1174,7 +1174,38 @@ export function duplicateNode(n: CNode, parent: CNode): CNode {
     const num = nextVcNumber(parent);
     if (num !== null) c.params.virtualChannelNumber = num;
   }
+  if (n.type === "testerChannel") {
+    // same values, I2C worker and virtual channels; the next free channel and a numbered name
+    const sib = parent.children.filter((s) => s.type === "testerChannel");
+    c.params.channel = nextFreeChannel(n.params.channel, sib.map((s) => s.params.channel)) ?? n.params.channel;
+    c.params.channelName = copyName(n.params.channelName, sib.map((s) => s.params.channelName));
+    if (/^passthrough/i.test(String(mode ?? ""))) { // PassthroughMode: the output pair gets a free one too
+      c.params.outputChannel = nextFreeChannel(n.params.outputChannel, sib.map((s) => s.params.outputChannel)) ?? n.params.outputChannel;
+      c.params.outputChannelName = copyName(n.params.outputChannelName, sib.map((s) => s.params.outputChannelName));
+    }
+  }
   return c;
+}
+
+/**
+ * The next unused channel of the same kind after `ch`: SI0 → SI1 → … SI7, then the free ones
+ * before it. null when every SI (or SO) channel is in use.
+ */
+export function nextFreeChannel(ch: Json, used: Json[]): string | null {
+  const m = /^(SI|SO)(\d+)$/.exec(String(ch ?? ""));
+  if (!m) return null;
+  const family = m[1] === "SI" ? SI_CHANNELS : SO_CHANNELS;
+  const taken = new Set(used.map(String));
+  const from = Number(m[2]);
+  const order = [...family.filter((c) => Number(c.slice(2)) > from), ...family.filter((c) => Number(c.slice(2)) < from)];
+  return order.find((c) => !taken.has(c)) ?? null;
+}
+
+/** "CH0" → "CH0 (1)" → "CH0 (2)" …: the base name with the lowest free number. */
+export function copyName(name: Json, used: Json[]): string {
+  const base = String(name ?? "").replace(/\s*\(\d+\)$/, "") || "Channel";
+  const taken = new Set(used.map(String));
+  for (let i = 1; ; i++) if (!taken.has(`${base} (${i})`)) return `${base} (${i})`;
 }
 
 // --------------------------------------------------------------------------

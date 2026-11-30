@@ -115,7 +115,8 @@ export function reducer(state: AppState, a: Action): AppState {
         const p = parentIn(d.root, a.id);
         const n = p && findIn(p, a.id);
         if (!p || !n) return;
-        const c = duplicateNode(JSON.parse(JSON.stringify(n)), p);
+        const mode = parentIn(d.root, p.id)?.params.mode; // tester channel: the test mode decides output pairs
+        const c = duplicateNode(JSON.parse(JSON.stringify(n)), p, mode);
         p.children.splice(p.children.indexOf(n) + 1, 0, c);
         select = c.id;
       });
