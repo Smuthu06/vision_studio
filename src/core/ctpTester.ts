@@ -79,11 +79,16 @@ export function boardToFpgaDefaults(b: BoardDefaults): Json {
     "Frame_Sync_Window_(# of Frames)": b.frameSyncWindow,
     "Frame_Sync_Tolerance_(us)": b.frameSyncToleranceUs,
     LLP_FIFO_Depth: b.llpFifoDepth,
+    // not in the schema, but the CTP reads it (key spelled as in the CTP's own files)
+    Routing_signals: (b.routingSignals ?? []).map((r) => ({ Source: r.source, Destination: r.destination })),
   };
 }
 
+/** The schema's three keys, then the image format as the CTP writes it (see the CTP's tester files). */
 const pixel = (f: PixelFormat): Json => ({
   dataSize: f.dataSize, bitDepthPerChannel: f.bitDepthPerChannel, useBigEndian: f.useBigEndian,
+  ImageFormat: f.imageFormat,
+  "Image Format Settings": { Format_Parameter_1: f.formatParameter },
 });
 export function debayerToCtp(d: DebayerConfig): Json {
   return {
@@ -91,6 +96,7 @@ export function debayerToCtp(d: DebayerConfig): Json {
     inputFormat: pixel(d.inputFormat),
     outputFormat: pixel(d.outputFormat),
     conversionParams: { Conv_Param_1: d.conversionParameter },
+    deviceList: { preferred: d.devicePreferred, alternative: d.deviceAlternative },
   };
 }
 
