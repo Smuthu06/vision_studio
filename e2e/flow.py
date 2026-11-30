@@ -190,7 +190,8 @@ with sync_playwright() as p:
     print("download:", dl.value.suggested_filename, "keys:", list(cam))
 
     # light theme + sample project + problem navigation
-    page.locator(".theme-seg button", has_text="Light").click()
+    page.locator(".theme-seg button[aria-label='Light theme']").click()
+    assert page.locator(".theme-seg").inner_text().strip() == "" and page.locator("button.tb-toggle[aria-label='Details']").inner_text().strip() == "", "icons only"
     page.click("#file-menu-btn")
     page.locator(".menu-item", has_text="Open sample project").click()
     page.locator(".modal .btn", has_text="Don't save").click() if page.locator(".modal").count() else None
