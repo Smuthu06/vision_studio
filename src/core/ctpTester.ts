@@ -5,7 +5,8 @@
  * The editor keeps only what is chosen on the bench (camera model, device, bit file, channels,
  * workers, …). Everything the schema wants that already lives elsewhere is filled in when the
  * file is written, so a tester file is self-contained:
- *   - from the selected project:  features, hardwareInfo, imager, packetFromat, serializer,
+ *   - from the selected project:  features, hardwareInfo (PassthroughMode: with serializer and
+ *     gpioRouting), imager, packetFromat, serializer,
  *     operatingVoltage, EEPROM / imager addresses, gpioRouting, frameInfo, i2cCheckingConfig
  *   - from Settings (ui_config.json): fpgaDefaults (FPGA board defaults) and
  *     debayerConfiguration (debayer configurations)
@@ -158,7 +159,11 @@ export function exportMode(m: CNode, x: Ctx): Json {
     for (const c of m.children) {
       for (const h of projectHardware(x.project, c.params.cameraModel, mode)) {
         if (h.manufacture !== c.params.manufacturer || h.model !== c.params.deviceModel) continue;
-        const item = { manufacture: h.manufacture ?? "", model: h.model ?? "", deserializer: h.deserializer ?? "" };
+        // PassthroughMode: also the serializer and the GPIO routing of the board (project hardware order)
+        const item: Json = /^passthrough/i.test(String(mode ?? ""))
+          ? { manufacture: h.manufacture ?? "", model: h.model ?? "", serializer: h.serializer ?? "", deserializer: h.deserializer ?? "",
+            gpioRouting: (Array.isArray(h.gpioRouting) ? h.gpioRouting : []).map((g: Json) => ({ ...g, serialChannel: toInt(g.serialChannel) ?? 0 })) }
+          : { manufacture: h.manufacture ?? "", model: h.model ?? "", deserializer: h.deserializer ?? "" };
         if (!hw.some((e) => JSON.stringify(e) === JSON.stringify(item))) hw.push(item);
       }
     }

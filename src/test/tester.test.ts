@@ -83,7 +83,7 @@ describe("tester configuration (CTP cameraTester schema)", () => {
     const m = t.testModes[0];
     expect(m.mode).toBe("CaptureMode");
     expect(m.features).toEqual(["DataLogger"]);
-    expect(m.hardwareInfo).toEqual([{ manufacture: "NationalInstruments", model: "NI1487", deserializer: "DES_IC_PART_B" }]);
+    expect(m.hardwareInfo).toEqual([{ manufacture: "NationalInstruments", model: "NI1487", deserializer: "DES_IC_PART_B" }]); // CaptureMode: no serializer
     const cam = m.cameraModels[0];
     expect(cam).toMatchObject({
       name: "ADAS_Camera_Model_A", cameraModel: "ADAS_Camera_Model_A", deviceResource: "PXI1Slot2", deviceModel: "NI1487",
@@ -140,6 +140,14 @@ describe("tester configuration (CTP cameraTester schema)", () => {
     expect(validate(json)).toBe(true);
     const m = json.cameraTester.testModes[0];
     expect(m.features).toEqual(["DataLogger", "FaultInjection"]);
+    // PassthroughMode hardware: serializer and GPIO routing too, in the project's key order
+    expect(JSON.stringify(m.hardwareInfo)).toBe(JSON.stringify([{
+      manufacture: "NationalInstruments", model: "NI1487", serializer: "SER_IC_PART_A", deserializer: "DES_IC_PART_B",
+      gpioRouting: [
+        { direction: "SO to SI", serialChannel: 0, source: "GPIO 0", destination: "GPIO 0" },
+        { direction: "SO to SI", serialChannel: 0, source: "GPIO 1", destination: "GPIO 1" },
+      ],
+    }]));
     const jc = m.cameraModels[0];
     expect(jc.channelInfo).toEqual([{ inputChannel: "SI0", outputChannel: "SO0", name: "CH0_In" }]);
     expect(jc.channelConfiguration[0]).toMatchObject({

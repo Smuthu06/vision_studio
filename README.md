@@ -190,7 +190,7 @@ written when saving:
 
 | Written | Taken from |
 | --- | --- |
-| `features` (EMCfeature → `EMCFeatures`), `hardwareInfo` | the project mode / the camera model's hardware for that mode |
+| `features` (EMCfeature → `EMCFeatures`), `hardwareInfo` | the project mode / the camera model's hardware for that mode (CaptureMode: manufacture, model, deserializer; PassthroughMode: also serializer and gpioRouting) |
 | `operatingVoltage`, `imager`, `packetFromat`, `serializer` | the project camera model |
 | `eeprom`, `imagerAddress`, `eepromHashRegAddress`, `lenghtHash` | the project camera model, when EMCfeature is enabled |
 | `gpioRouting` | the camera model's Passthrough Hardware (PassthroughMode) |
