@@ -31,6 +31,15 @@ export const CTP_FEATURES = ["DataLogger", "FaultInjection", "EMCFeatures"] as c
 // ---------------------------------------------------------------------------- helpers
 const SOURCE = "$source";
 const src = (n: CNode): Json => (n.params[SOURCE] && typeof n.params[SOURCE] === "object" ? n.params[SOURCE] : {});
+/**
+ * The written keys in schema order, then the keys of the opened file this editor doesn't manage.
+ * Saving the same file twice gives the same text.
+ */
+const stable = (fresh: Json, kept: Json): Json => {
+  const out: Json = { ...fresh };
+  for (const [k, v] of Object.entries(kept ?? {})) if (!(k in out)) out[k] = v;
+  return out;
+};
 const without = (o: Json, keys: string[]) => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => !keys.includes(k)));
 const isPassthrough = (mode: Json) => /^passthrough/i.test(String(mode ?? ""));
 const baseName = (p: Json) => String(p ?? "").split(/[\\/]/).pop() ?? "";
@@ -114,8 +123,7 @@ export function exportTester(root: CNode, catalog: Catalog, reuse = false): Json
   const s = src(root);
   const p = root.params;
   return {
-    cameraTester: {
-      ...without(s, ["testModes"]),
+    cameraTester: stable({
       author: p.author ?? "",
       emailAddress: p.emailAddress ?? "",
       date: p.date ?? "",
@@ -128,7 +136,7 @@ export function exportTester(root: CNode, catalog: Catalog, reuse = false): Json
         version: x.project?.params.version ?? s.project?.version ?? "",
       },
       testModes: root.children.map((m) => exportMode(m, x)),
-    },
+    }, without(s, ["testModes"])),
   };
 }
 
@@ -149,8 +157,7 @@ export function exportMode(m: CNode, x: Ctx): Json {
       }
     }
   }
-  return {
-    ...without(s, ["cameraModels"]),
+  return stable({
     mode,
     features,
     ...(x.emc || s.multiple_display !== undefined ? { multiple_display: m.params.multipleDisplay === true } : {}),
@@ -163,7 +170,7 @@ export function exportMode(m: CNode, x: Ctx): Json {
       cameraJson.set(c, { catalog: x.catalog, mode, json });
       return json;
     }),
-  };
+  }, without(s, ["cameraModels"]));
 }
 
 export function exportCamera(c: CNode, mode: Json, x: Ctx): Json {
@@ -177,8 +184,7 @@ export function exportCamera(c: CNode, mode: Json, x: Ctx): Json {
   const pass = isPassthrough(mode);
   const chans = c.children.filter((k) => k.type === "testerChannel");
   const pick = (key: string, projectKey = key) => (pc ? pj[projectKey] : s[key]);
-  const out: Json = {
-    ...without(s, ["channelInfo", "channelConfiguration"]),
+  const out: Json = stable({
     name: p.name ?? "",
     cameraModel: p.cameraModel ?? "",
     deviceResource: p.deviceResource ?? "",
@@ -198,7 +204,7 @@ export function exportCamera(c: CNode, mode: Json, x: Ctx): Json {
       ? { inputChannel: ch.params.channel ?? "", outputChannel: ch.params.outputChannel ?? "", name: ch.params.channelName ?? "" }
       : { Channel: ch.params.channel ?? "", Name: ch.params.channelName ?? "" })),
     channelConfiguration: chans.map((ch) => exportChannel(ch, pass, pc, x)),
-  };
+  }, without(s, ["channelInfo", "channelConfiguration"]));
   const gpio = pass && hw && Array.isArray(hw.gpioRouting) ? hw.gpioRouting : undefined;
   if (gpio?.length) out.gpioRouting = gpio.map((g: Json) => ({ ...g, serialChannel: toInt(g.serialChannel) ?? 0 }));
   if (pc && x.emc) { // EMC parameters of the camera model (project), as the schema's integer fields
@@ -229,12 +235,11 @@ function exportI2cWorker(w: CNode | undefined, pc: CNode | undefined): Json {
   const s = src(w);
   const checking = w.params.i2cWorkerMode === I2C_CHECKING;
   const mon = pc ? findChild(pc, "monitoring") : undefined;
-  return {
-    ...s,
+  return stable({
     i2cWorkerMode: w.params.i2cWorkerMode ?? "Monitoring",
     pauseTime: toInt(w.params.pauseTime) ?? 0,
     i2cCheckingConfig: !checking ? null : mon ? nodeToJson(mon) as Json : s.i2cCheckingConfig ?? null,
-  };
+  }, s);
 }
 
 export function exportChannel(ch: CNode, pass: boolean, pc: CNode | undefined, x: Ctx): Json {
@@ -248,17 +253,15 @@ export function exportChannel(ch: CNode, pass: boolean, pc: CNode | undefined, x
     channel: p.channel ?? "", channelName: p.channelName ?? "", pocMode: p.pocMode ?? "", streamingMode: p.streamingMode ?? "",
     i2cCommands: joinPath(i2cDir, p.i2cCommands), vcConfiguration: vcs, i2cWorker: worker,
   };
-  if (!pass) return { ...without(s, ["input", "output"]), ...input, cybersecurity: cyber };
-  return {
-    ...without(s, ["channel", "channelName", "pocMode", "streamingMode", "i2cCommands", "vcConfiguration", "i2cWorker"]),
-    input: { ...(s.input ?? {}), ...input },
-    output: {
-      ...(s.output ?? {}),
+  if (!pass) return stable({ ...input, cybersecurity: cyber }, without(s, ["input", "output"]));
+  return stable({
+    input: stable(input, s.input ?? {}),
+    output: stable({
       channel: p.outputChannel ?? "", channelName: p.outputChannelName ?? "", i2cCommands: joinPath(i2cDir, p.outputI2cCommands),
       pocMode: p.outputPocMode ?? "", soCsiDataLane: p.soCsiDataLane ?? "4 Lane", SoCsiDatarate: toInt(p.soCsiDatarate) ?? 0,
-    },
+    }, s.output ?? {}),
     cybersecurity: cyber,
-  };
+  }, without(s, ["channel", "channelName", "pocMode", "streamingMode", "i2cCommands", "vcConfiguration", "i2cWorker"]));
 }
 
 export function exportVc(v: CNode, pc: CNode | undefined, x: Ctx): Json {
@@ -268,15 +271,14 @@ export function exportVc(v: CNode, pc: CNode | undefined, x: Ctx): Json {
   const deb = (x.catalog.debayerConfigs ?? []).find((d) => d.name === v.params.debayer);
   const faw = v.children.find((k) => k.type === "frameAnalysisWorker");
   const kept: Json[] = Array.isArray(src(faw ?? v).items) ? src(faw!).items : [];
-  return {
-    ...without(s, []),
+  return stable({
     virtualChannel: `VC${n}`,
     name: v.params.name ?? "",
     frameInfo: pvc ? nodeToJson(pvc) : s.frameInfo ?? { virtualChannelNumber: n, virtualChannelName: "", fps: { min: 0, max: 0 }, frameOutput: [] },
     cameraDebayer: v.params.debayer ?? "",
     debayerConfiguration: deb ? debayerToCtp(deb) : s.debayerConfiguration ?? {},
     frameAnalysisWorker: [...(faw?.params.frameVerification === false ? [] : ["Frame Verification"]), ...kept.filter((i) => i !== "Frame Verification")],
-  };
+  }, without(s, []));
 }
 
 // ---------------------------------------------------------------------------- reading
