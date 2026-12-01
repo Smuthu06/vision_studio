@@ -277,6 +277,22 @@ timeout_ms = 5000                ; how long to wait for the reply
   reported in the same way, and Start stays available.
 * **Stop** ends the run in the editor. Opening another configuration stops it too.
 
+**Run mode.** After a successful Start, the editor switches to Run mode until Stop:
+
+* **Tester, mode and the other nodes:** the configuration is shown but locked (greyed). Nothing
+  can be added, duplicated, deleted, undone or edited: right-click shows *Locked while running*.
+* **Camera model:** two pages, **Configuration** and **Status**. Configuration shows today's inputs,
+  locked. Status has **Connect All**, **Start / Stop Logging**, **Pause / Resume Logging** (while
+  logging), **Start / Stop Continuous Monitoring**, state badges, and a **Frame information** tree.
+* **Channel:** the same two pages. Status has:
+  * a **1st frame time** indicator (ms) with **Get 1st Frame Time**;
+  * an **I2C text file** chooser (the `.txt` files of the I2C folder, full path shown) with
+    **Send**;
+  * **Connect** with a **Camera** information tree.
+
+The backend commands behind these buttons come in the next step. Until then each button logs
+what it will send in the Backend tab, and the indicators stay empty.
+
 The request is made by the Vision Studio program (desktop window, or the local web mode; only
 from the PC running it). The browser never talks to NATS directly, so the NATS server needs no
 WebSocket port. `npm run dev` does the same with the `nats` npm client.

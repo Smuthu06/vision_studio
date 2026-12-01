@@ -10,9 +10,10 @@ import {
   readProject, saveProject, saveUiConfig, setWindowTitle, storage, type FolderKind, type ProjectEntry, type ProjectListing,
   UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, natsInfo, natsRequest, type NatsInfo,
 } from "./platform";
-import { initialState, useAppStore } from "./state/store";
+import { initialState, useAppStore, type Action, type Recipe } from "./state/store";
 import { StartScreen } from "./ui/StartScreen";
 import { readReply, type BackendEntry } from "./ui/BackendLog";
+import { COMMAND_TITLE, newCameraRun, newChannelRun, type CameraRun, type ChannelRun, type RunCommand, type RunPage } from "./ui/RunPanels";
 import { Editor, type FocusRequest } from "./ui/Editor";
 import { AppLogo, Icon } from "./ui/icons";
 import { Menu, OverlayProvider, useOverlay, type MenuItem, type MenuState } from "./ui/overlays";
@@ -33,6 +34,8 @@ const KIND_LABEL: Record<"project" | "tester", string> = { project: "project", t
 
 const APP = "Vision Studio";
 const DRAFT_KEY = "vision-studio.draft";
+/** Document changes refused in Run mode (opening / closing another configuration ends the run instead). */
+const LOCKED_ACTIONS = new Set<Action["type"]>(["mutate", "mutateDoc", "add", "delete", "duplicate", "undo", "redo"]);
 const CATALOG_KEY = "vision-studio.catalog";
 
 function loadCatalog(): Catalog {
@@ -51,7 +54,18 @@ export default function App() {
 
 function Studio() {
   const { confirm, toast } = useOverlay();
-  const { state, dispatch, mutate } = useAppStore(() => initialState()); // nothing open until the user chooses
+  const { state, dispatch: storeDispatch, mutate: storeMutate } = useAppStore(() => initialState()); // nothing open until the user chooses
+  // Run mode (after Start): the configuration is locked – document changes are refused with a notice
+  const lockedRef = useRef(false);
+  const lockedNotice = useRef<() => void>(() => {});
+  const dispatch = useCallback((a: Action) => {
+    if (lockedRef.current && LOCKED_ACTIONS.has(a.type)) { lockedNotice.current(); return; }
+    storeDispatch(a);
+  }, [storeDispatch]);
+  const mutate = useCallback((id: string, recipe: Recipe, key?: string) => {
+    if (lockedRef.current) { lockedNotice.current(); return; }
+    storeMutate(id, recipe, key);
+  }, [storeMutate]);
   const hasDoc = state.open;
   const root = state.doc.root;
   const kind = docKind(root);
@@ -290,6 +304,7 @@ function Studio() {
   const select = (id: string) => { dispatch({ type: "select", id }); setMenu(null); };
 
   const addChild = (parent: CNode, opt: ChildOption) => {
+    if (lockedRef.current) return lockedNotice.current();
     if (!opt.enabled) return;
     const node = opt.create();
     dispatch({ type: "add", parentId: parent.id, node });
@@ -297,6 +312,7 @@ function Studio() {
   };
 
   const deleteNode = async (node: CNode) => {
+    if (lockedRef.current) return lockedNotice.current();
     if (!canDelete(node, idx)) { toast(`${defOf(node).title} cannot be deleted`, "info"); return; }
     const n = [...walk(node)].length - 1;
     const r = await confirm({ title: "Delete node", danger: true, confirmLabel: "Delete",
@@ -305,6 +321,7 @@ function Studio() {
   };
 
   const duplicate = (node: CNode) => {
+    if (lockedRef.current) return lockedNotice.current();
     if (!defOf(node).duplicable) return;
     if (node.type === "testerChannel") {
       const sib = (idx.parentOf(node)?.children ?? []).filter((s) => s.type === "testerChannel");
@@ -317,6 +334,11 @@ function Studio() {
 
   const openContext = (node: CNode, x: number, y: number) => {
     const items: MenuItem[] = [{ kind: "header", label: nodeLabel(node), nodeIcon: defOf(node).icon }];
+    if (lockedRef.current) { // Run mode: nothing to add, duplicate or delete
+      items.push({ label: "Locked while running – Stop to edit", icon: "lock", disabled: true, onSelect: () => {} });
+      setMenu({ x, y, items, minWidth: 260 });
+      return;
+    }
     const opts = childOptions(node, idx, catalog);
     for (const o of opts) items.push({ label: o.label, nodeIcon: o.icon, hint: o.enabled ? o.description : o.reason, disabled: !o.enabled, onSelect: () => addChild(node, o) });
     if (opts.length) items.push({ kind: "separator" });
@@ -442,6 +464,34 @@ function Studio() {
     if (run === "idle") return;
     setRun("idle");
     log({ level: "info", title: "Stopped" });
+  };
+
+  // ---- Run mode: Status pages of camera models and channels --------------------------------
+  const runMode = run === "running";
+  lockedRef.current = runMode;
+  lockedNotice.current = () => toast("The configuration is locked while running – Stop to edit it", "info");
+  const [runPage, setRunPage] = useState<RunPage>("status");
+  const [cameraRuns, setCameraRuns] = useState<Record<string, CameraRun>>({});
+  const [channelRuns, setChannelRuns] = useState<Record<string, ChannelRun>>({});
+  useEffect(() => { if (run === "running") { setCameraRuns({}); setChannelRuns({}); setRunPage("status"); } }, [run]);
+  const cameraRun = (id: string) => cameraRuns[id] ?? newCameraRun();
+  const channelRun = (id: string) => channelRuns[id] ?? newChannelRun();
+  const onChannel = (id: string, patch: Partial<ChannelRun>) => setChannelRuns((m) => ({ ...m, [id]: { ...(m[id] ?? newChannelRun()), ...patch } }));
+  const onCamera = (id: string, patch: Partial<CameraRun>) => setCameraRuns((m) => ({ ...m, [id]: { ...(m[id] ?? newCameraRun()), ...patch } }));
+  /** A Status-page command. The backend commands follow in the next step: for now it is logged. */
+  const runCommand = (node: CNode, cmd: RunCommand) => {
+    const cam = node.type === "testerCamera" ? node : idx.ancestor(node, "testerCamera");
+    const where = node.type === "testerChannel"
+      ? `${String(cam?.params.name ?? "")} › ${String(node.params.channel ?? "")}${node.params.channelName ? ` – ${node.params.channelName}` : ""}`
+      : String(node.params.name ?? nodeLabel(node));
+    const arg = cmd === "sendI2c" ? ` ${channelRun(node.id).i2cFile}` : "";
+    if (cmd === "startLogging") onCamera(node.id, { logging: "on" });
+    if (cmd === "stopLogging") onCamera(node.id, { logging: "off" });
+    if (cmd === "pauseLogging") onCamera(node.id, { logging: "paused" });
+    if (cmd === "resumeLogging") onCamera(node.id, { logging: "on" });
+    if (cmd === "startMonitoring") onCamera(node.id, { monitoring: true });
+    if (cmd === "stopMonitoring") onCamera(node.id, { monitoring: false });
+    log({ level: "info", title: `${COMMAND_TITLE[cmd]}${arg} – ${where} (not sent: the backend command follows in the next step)` });
   };
 
   // ---- files ------------------------------------------------------------------
@@ -740,8 +790,8 @@ function Studio() {
             title={`Save ${projects?.canSave ? `to ${projects.dir}${sep}${targetName}` : `(download ${targetName})`} (${MOD}S)`} />
         </div>
         <div className="tb-group">
-          <TB icon="undo" label="Undo" kbd={`${MOD}Z`} onClick={() => dispatch({ type: "undo" })} disabled={!hasDoc || !state.past.length} iconOnly />
-          <TB icon="redo" label="Redo" kbd={`${MOD}Y`} onClick={() => dispatch({ type: "redo" })} disabled={!hasDoc || !state.future.length} iconOnly />
+          <TB icon="undo" label="Undo" kbd={`${MOD}Z`} onClick={() => dispatch({ type: "undo" })} disabled={!hasDoc || runMode || !state.past.length} iconOnly />
+          <TB icon="redo" label="Redo" kbd={`${MOD}Y`} onClick={() => dispatch({ type: "redo" })} disabled={!hasDoc || runMode || !state.future.length} iconOnly />
         </div>
         <div className="tb-group">
           <TB icon="check" label="Validate" kbd="F5" onClick={validate} disabled={!hasDoc} />
@@ -806,7 +856,9 @@ function Studio() {
           onChangeCapture={(e) => markTouched((e.target as HTMLElement).id ?? "")}
           onBlurCapture={(e) => markTouched((e.target as HTMLElement).id ?? "")}>
           <Editor node={selected} idx={idx} issues={byNode.get(selected.id) ?? []} mutate={mutate} onNodeMenu={(n, x, y) => openContext(n, x, y)}
-            onSelect={select} focus={focus} toast={toast} detailsOpen={detailsOpen} catalog={catalog} />
+            onSelect={select} focus={focus} toast={toast} detailsOpen={detailsOpen} catalog={catalog}
+            run={runMode ? { page: runPage, onPage: setRunPage, camera: cameraRun, channel: channelRun, onChannel, onCommand: runCommand,
+              i2cFiles: testerCtx?.i2cFiles ?? null, i2cDir: testerCtx?.dirs.i2c } : undefined} />
         </main>
         {detailsOpen && (
           <DetailsPane node={selected} idx={idx} issues={byNode.get(selected.id) ?? []} active={activeInput} catalog={catalog}
