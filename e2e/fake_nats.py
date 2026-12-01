@@ -69,6 +69,7 @@ def summary(payload: bytes) -> dict:
 async def backend(payload: bytes, reply: str | None):
     global count
     count += 1
+    print(f"request {count}: {len(payload)} bytes, reply to {reply}, mode {mode()}", flush=True)
     with open(os.path.join(args.record, f"request_{count}.json"), "wb") as f:
         f.write(payload)
     m = mode()
@@ -93,6 +94,7 @@ async def client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
             "max_payload": 64 * 1024 * 1024, "host": "127.0.0.1", "port": args.port}
     writer.write(f"INFO {json.dumps(info)}\r\n".encode())
     await writer.drain()
+    print(f"client connected from {writer.get_extra_info('peername')}", flush=True)
     try:
         while True:
             line = (await reader.readline()).decode().rstrip("\r\n")
@@ -108,6 +110,7 @@ async def client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
                 pass
             elif op == "SUB":
                 subs.append((writer, rest[0], rest[-1]))
+                print(f"SUB {rest[0]}", flush=True)
             elif op == "UNSUB":
                 subs[:] = [s for s in subs if not (s[0] is writer and s[2] == rest[0])]
             elif op in ("PUB", "HPUB"):
