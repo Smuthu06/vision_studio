@@ -1,0 +1,454 @@
+---
+title: Vision Studio
+subtitle: Manual do Usuário
+edition: Edição 1.0 · Dezembro de 2026
+lang: pt-BR
+figure: Figura
+contents: Sumário
+file: Vision_Studio_Manual_do_Usuario_PT-BR.pdf
+description: Criação de configurações de projeto e de tester para a plataforma de teste de câmeras e execução delas na bancada de teste.
+---
+
+# Sobre este manual
+
+O Vision Studio é o editor de configurações da plataforma de teste de câmeras. Com ele você
+cria dois tipos de arquivo:
+
+* uma **configuração de projeto** (project configuration), que descreve um projeto de câmera:
+  seus modos, modelos de câmera, hardware, informações de frame, injeção de falhas e
+  monitoramento I2C;
+* uma **configuração de tester** (tester configuration), que descreve a bancada de teste de um
+  projeto: os modos, modelos de câmera, canais e canais virtuais que a bancada usa, no formato
+  da Camera Test Platform (CTP).
+
+Quando uma configuração de tester está completa, o Vision Studio a envia ao backend de visão e
+passa para o **modo Run**, no qual você controla e acompanha a bancada em execução.
+
+Este manual é destinado aos engenheiros de teste que criam e executam essas configurações. Os
+nomes de botões, menus e campos aparecem em **negrito**, exatamente como o software os mostra.
+O software está em inglês, por isso esses nomes são iguais em todas as edições deste manual.
+
+# Instalação e inicialização
+
+## Modo desktop e modo web
+
+O Vision Studio é um único programa que funciona de duas formas:
+
+* **Modo desktop:** o editor abre em uma janela própria.
+* **Modo web:** o programa disponibiliza o editor para um navegador
+  (por padrão em `http://127.0.0.1:8080/`) e abre o navegador. Um ícone na bandeja do sistema
+  oferece **Open Vision Studio in browser** e **Quit**.
+
+O modo, as pastas e as configurações de rede vêm do arquivo INI ao lado do programa
+(`VisionStudio.ini` no Windows, `vision-studio.ini` no Linux). As opções de linha de comando
+têm prioridade: `--mode web|desktop`, `--port N`, `--host H`, `--no-browser` e
+`--config <path>`.
+
+## O arquivo INI
+
+| Seção e chave | Significado |
+| --- | --- |
+| `[app] mode` | `desktop` ou `web` |
+| `[app] ui_config` | Arquivo com as listas suspensas de **Settings** (pode estar em um compartilhamento de rede) |
+| `[app] project_dir` | Pasta onde as configurações de projeto são salvas |
+| `[app] tester_dir` | Pasta onde as configurações de tester são salvas |
+| `[app] bitfile_dir` | Arquivos de bits do FPGA (`*.lvbitx`) oferecidos como **Bit File** |
+| `[app] datalogger_dir` | Arquivos do datalogger (`*.json`) oferecidos como **Datalogger Configuration** |
+| `[app] i2c_dir` | Arquivos de comandos I2C (`*.txt`) oferecidos como **I2C Commands File** |
+| `[desktop] width`, `height`, `maximized` | Tamanho da janela no modo desktop |
+| `[web] host`, `port`, `open_browser` | Endereço do modo web. `host = 0.0.0.0` permite a conexão de outros PCs |
+| `[nats] url` | Servidor NATS do backend de visão, por exemplo `nats://127.0.0.1:4222` |
+| `[nats] timeout_ms` | Quanto tempo **Start** espera pela resposta do backend |
+
+Os caminhos são relativos à pasta do arquivo INI. Se um valor for inválido, o Vision Studio
+mostra as linhas ignoradas em uma caixa de diálogo e usa o valor padrão para elas.
+
+> **Observação:** Somente o PC que executa o Vision Studio pode salvar arquivos. Colegas que
+> abrem o editor pela rede no modo web podem ver as configurações, e o **Save** deles faz o
+> download do arquivo.
+
+# A tela inicial
+
+O Vision Studio inicia sem nenhum arquivo aberto. A tela inicial oferece:
+
+* **New Project** e **Open Project…** para configurações de projeto;
+* **New Tester** e **Open Tester…** para configurações de tester;
+* os arquivos mais recentes das pastas de projetos e de testers (clique em um para abri-lo);
+* **Open the sample project**, um exemplo completo para explorar.
+
+![A tela inicial](images/01_start_screen.png)
+
+**File › Close** volta para a tela inicial. **Save**, **Validate** e **Undo** ficam desativados
+até que uma configuração seja aberta.
+
+# A janela principal
+
+![A janela principal com uma configuração de projeto](images/02_main_window.png)
+
+A janela tem seis áreas:
+
+1. **Barra de ferramentas** no topo: o menu **File**, **Save**, **Undo** / **Redo**,
+   **Validate** e **Start**. À direita ficam o nome do arquivo da configuração aberta, a troca
+   de tema e o botão **Details**.
+2. **Árvore de configuração** à esquerda. Cada parte da configuração é um nó. O
+   **Build guide** abaixo da árvore mostra o que ainda falta.
+3. **Editor** no centro. Mostra os campos do nó selecionado. A trilha de navegação acima dele
+   mostra onde o nó está.
+4. **Painel de detalhes** à direita (**F1**). Explica o nó selecionado e o campo em que você
+   está: significado, tipo, valores permitidos, exemplo e a chave no arquivo JSON salvo.
+5. **Painel inferior** com as abas **Problems**, **JSON Preview** e, para testers, **Backend**.
+6. **Barra de status** na parte de baixo: a pasta de gravação, o número de erros e avisos e o
+   estado da execução.
+
+## Trabalhando com a árvore
+
+Os nós são adicionados, duplicados e excluídos somente pelo menu do nó. Abra-o com um
+**clique com o botão direito** em um nó ou, quando a árvore tiver o foco do teclado, com
+**Shift+F10**, a tecla de menu ou **Insert**. O menu oferece apenas o que é permitido naquele
+ponto.
+
+![O menu do nó de um modelo de câmera](images/03_context_menu.png)
+
+* Use as setas para percorrer a árvore; **→** e **←** expandem e recolhem os nós.
+* Um nó vazio mostra uma dica de uma linha com o que o menu dele pode adicionar.
+* Itens que já existem aparecem como *already present* e não podem ser adicionados duas vezes.
+
+## Desfazer, temas e pré-visualização JSON
+
+* **Undo** (**Ctrl+Z**) e **Redo** (**Ctrl+Y**) valem para todas as alterações. Digitar em um
+  mesmo campo conta como uma única etapa.
+* Os botões de sol e lua alternam entre o tema claro e o escuro.
+* **JSON Preview** no painel inferior mostra o JSON do nó selecionado ou do arquivo inteiro,
+  exatamente como **Save** vai gravá-lo.
+
+# Criando uma configuração de projeto
+
+Escolha **New Project** na tela inicial ou **File › New › Project**. Um projeto novo contém
+apenas as informações do projeto.
+
+1. **Informações do projeto.** Preencha **Project Name**, **Version** (no formato `V.x.y.z`,
+   por exemplo `V.1.0.0`), **Author**, **Email Address** e **Date**.
+2. **Modos do projeto.** Clique com o botão direito no projeto e escolha **Add Project Modes**.
+   Depois clique com o botão direito em **Project Modes** e adicione **CaptureMode** e/ou
+   **PassthroughMode**. Cada modo tem uma lista de **Features**, por exemplo *DataLogger*,
+   *FaultInjection* ou *EMCfeature*.
+3. **Modelos de câmera.** Clique com o botão direito no projeto e escolha
+   **Add Camera Models**, depois **Add Camera Model**. Preencha os parâmetros: modelo, sensor de
+   imagem, formato de pacote, CI serializador e tensão de operação.
+4. **Hardware e informações de frame.** Todo modelo de câmera novo já contém os nós
+   **Hardware** e **Frame Information**.
+5. **Opcional:** adicione **Fault Injection** e **I2C Monitoring** ao modelo de câmera.
+6. Pressione **F5** para validar e **Ctrl+S** para salvar.
+
+![Um modo e suas features](images/04_mode_features.png)
+
+## Parâmetros EMC
+
+Os cinco parâmetros EMC de um modelo de câmera (**Imager I2C Address**, **EEPROM Length**,
+**EEPROM Address(es)**, **Hash Register Address** e **Hash Length (bytes)**) só são usados
+quando um modo do projeto ativa **EMCfeature**. Sem ela, a seção fica acinzentada e os valores
+permanecem no arquivo, mas não são verificados.
+
+## Hardware
+
+Clique com o botão direito em **Hardware** para adicionar uma placa para cada modo:
+
+* **Capture Hardware** (CaptureMode) tem um fabricante, um modelo de placa e um CI
+  **desserializador** (deserializer).
+* **Passthrough Hardware** (PassthroughMode) precisa de um CI **desserializador** e de um
+  **serializador** (serializer). A tabela **GPIO Routing** liga as linhas GPIO entre eles;
+  **Auto 1:1** a preenche para você.
+
+![Hardware de passthrough com roteamento GPIO](images/05_passthrough_hardware.png)
+
+O fabricante restringe a lista de modelos, e o modelo restringe a lista de CIs.
+
+## Informações de frame
+
+**Frame Information** contém os canais virtuais da câmera. Clique com o botão direito nele e
+escolha **Add Virtual Channel**. Para cada canal virtual, informe o número do canal, um nome e
+os limites de taxa de quadros, e preencha as tabelas:
+
+* **Frame Outputs:** uma linha por saída, com **Data ID**, **Format**, **Width** e **Height**.
+* **Embedded Lines:** linhas de metadados opcionais, por exemplo um cabeçalho.
+* **Line 0 Fields:** os campos dentro da linha 0, com deslocamento e comprimento.
+
+![Um canal virtual com saídas de frame e linhas embutidas](images/06_virtual_channel.png)
+
+## Injeção de falhas
+
+**Fault Injection** tem um subnó para cada modo do projeto.
+
+**Reaction Analysis** (CaptureMode) contém regras. Clique com o botão direito para adicionar uma
+regra. Cada regra tem um nome, uma descrição, um **Trigger** (gatilho) e uma **Expectation**
+(resultado esperado):
+
+* **Trigger:** o worker de origem (**I2C Worker**, **FM Worker** ou **GPIO Worker**), o nome do
+  parâmetro, um operador (**Equal to**, **Less than**, **Greater than**), um valor de comparação
+  e os dados do gatilho, uma transação I2C por linha.
+* **Expectation:** o worker de origem, o nome do parâmetro, o operador, o valor de comparação e
+  um tempo limite em milissegundos.
+
+![Uma regra de análise de reação](images/07_reaction_rule.png)
+
+Os valores I2C são escritos como endereço do escravo, endereço do registrador e dados, por
+exemplo `0x90,0x2E,0x0E` para um registrador de 8 bits ou `0x6C,0x4D,0x25,0x0A` para um
+registrador de 16 bits. Outros formatos geram um aviso.
+
+**Passthrough Faults** (PassthroughMode) contém as falhas **Embedded Line Injection** e
+**I2C Injection**. Selecione uma linha para editar as demais configurações no painel lateral ao
+lado da tabela.
+
+![Falhas de passthrough](images/08_passthrough_faults.png)
+
+Um modelo de câmera sem falhas é salvo com um `"faultInjection": {}` vazio.
+
+## Monitoramento I2C
+
+**I2C Monitoring** descreve quais registradores a bancada lê e verifica durante um teste. Suas
+tabelas são **Register Monitor**, **Error Counters** e **Temperature Monitor**. Cada monitor de
+registrador tem endereço do escravo, registrador(es), máscara, valor esperado, **Link**
+(**Link A**, **Link B** ou **None**) e modo de bits.
+
+![Monitoramento I2C](images/09_i2c_monitoring.png)
+
+## Duplicação
+
+**Duplicate** (**Ctrl+D**) copia um modelo de câmera ou um canal virtual com todos os seus
+filhos.
+
+# Validação e o painel Problems
+
+Toda alteração é verificada na hora, mas o Vision Studio só mostra uma mensagem quando ela é
+útil:
+
+* Um campo mostra o seu erro depois que você o editou ou saiu dele.
+* **Validate** (**F5**), **Save** e a abertura de um arquivo mostram todos os problemas
+  restantes.
+* A barra de status sempre mostra o número real de erros e avisos.
+
+![Um erro no campo e no painel Problems](images/10_validation_problems.png)
+
+Os problemas aparecem ao lado do campo, em vermelho na árvore e no painel **Problems**. Clique
+em um problema para ir direto ao campo ou à célula da tabela. O painel **Details** explica o
+formato esperado e sugere uma correção.
+
+**Erros** (vermelho) precisam ser corrigidos. **Avisos** (âmbar) indicam valores permitidos,
+mas incomuns, por exemplo um valor que não está na lista de Settings.
+
+# Salvar e abrir
+
+**Save** (**Ctrl+S**) nunca pergunta o nome do arquivo. Ele grava
+`<Project Name>_v<version>.json` na pasta de projetos. Um projeto `sample` com versão
+`V.1.0.0` é salvo como `sample_v1.0.0.json`.
+
+* Salvar novamente substitui o arquivo aberto sem perguntar.
+* Se você mudar o nome ou a versão, o próximo Save grava um arquivo **novo** e mantém o
+  antigo. Até lá, o nome do arquivo na barra de ferramentas mostra `antigo → novo`.
+* Se a pasta já tiver outro arquivo com o mesmo nome, o Vision Studio pergunta antes de
+  substituí-lo.
+* **File › Open** lista as configurações da pasta, das mais recentes para as mais antigas, com
+  um filtro. **Browse…** abre um arquivo de qualquer outro lugar.
+* Você também pode arrastar um arquivo `.json` para a janela para abri-lo.
+* O trabalho não salvo é mantido como rascunho de recuperação. Na próxima inicialização, o
+  Vision Studio oferece restaurá-lo.
+
+# Configurações
+
+**File › Settings…** (**Ctrl+,**) gerencia as listas por trás das listas suspensas do editor:
+
+| Seção | Usada por |
+| --- | --- |
+| Mode features | Project Modes › Features |
+| Imagers | Camera Model › Imager |
+| Camera serializers | Camera Model › Serializer IC |
+| Hardware | Capture e Passthrough Hardware: fabricante, modelo, CIs serializador e desserializador |
+| Image formats | Camera Model › Packet Format e Frame Outputs › Format |
+| Data types | Frame Outputs › Data ID |
+| Device modes | Modelo de câmera do tester › Device Mode |
+| FPGA board defaults | Modelo de câmera do tester › FPGA Board Defaults |
+| Debayer configurations | Canal virtual do tester › Debayer Configuration |
+
+As alterações passam a valer quando você pressiona **Apply**. Toda lista suspensa termina com
+**Edit list in Settings…**, que abre a seção correspondente. Se você renomear um valor usado
+pela configuração aberta, o Vision Studio oferece atualizar todos os usos de uma só vez.
+
+## Padrões da placa FPGA
+
+Uma entrada por placa: **Board Name**, frequência do clock de referência SI e SO (Hz), número de
+frames no DMA, janela de sincronização de frames, tolerância de sincronização (µs), profundidade
+da FIFO LLP e os **Routing Signals** (origem → destino, por exemplo `PXI_Trig1 → Start_Trig`).
+
+![Configurações: padrões da placa FPGA](images/11_settings_fpga.png)
+
+## Configurações de debayer
+
+Cada configuração tem um nome, a largura e a altura da imagem, um **Input Format** e um
+**Output Format** (formato de imagem, parâmetro do formato, tamanho dos dados, profundidade de
+bits por canal, big endian), um parâmetro de conversão, o dispositivo preferido e o alternativo
+(GPU ou CPU) e o tipo de imagem.
+
+![Configurações: configurações de debayer](images/12_settings_debayer.png)
+
+As listas ficam em `ui_config.json`. **Export** e **Import** copiam as listas entre
+instalações, e **Reset to defaults** restaura as listas originais. No modo web, somente o PC
+que executa o Vision Studio pode alterá-las; os outros PCs as veem apenas para leitura.
+
+# Criando uma configuração de tester
+
+1. Escolha **New Tester** na tela inicial ou **File › New › Tester**. Primeiro, o Vision Studio
+   pede a **configuração de projeto** à qual o tester se refere. Escolha-a na lista e
+   pressione **Create tester**.
+
+   ![Escolhendo o projeto de um novo tester](images/13_new_tester_pick_project.png)
+
+2. Preencha o nó do tester: **Application Name**, **Version**, **Author**, **Email Address** e
+   **Date**.
+3. Clique com o botão direito no tester e escolha **Add Mode**. A lista oferece os modos do
+   projeto. Cada modo pode ser adicionado uma vez.
+4. Clique com o botão direito no modo e escolha **Add Camera Model**. Selecione o modelo de
+   câmera do projeto e preencha os dados da bancada: **Device Manufacturer**,
+   **Device Model**, **Device Resource** (por exemplo `PXI1Slot2`), **Bit File**,
+   **Datalogger Configuration** e **FPGA Board Defaults**. O **Device Mode** é definido pelo
+   nome do arquivo de bits.
+
+   ![Um modelo de câmera do tester](images/14_tester_camera.png)
+
+5. Clique com o botão direito no modelo de câmera e escolha **Add Channel**. No PassthroughMode
+   o item é **Add Channel Pair**: um canal de entrada (SI) e o canal de saída (SO) para o qual
+   ele é repassado. Cada canal vem com um **I2C Worker**.
+
+   ![Um par de canais no PassthroughMode](images/15_tester_channel_pair.png)
+
+6. Clique com o botão direito no canal e escolha **Add Virtual Channel**. Cada canal virtual vem
+   com um **Frame Analysis Worker**.
+7. Pressione **F5** para validar e **Ctrl+S** para salvar. O arquivo recebe o nome
+   `<Application Name>_v<version>.json` e é gravado na pasta de testers.
+
+## Duplicando canais
+
+**Duplicate** (**Ctrl+D**) em um canal cria uma cópia com os mesmos valores, o mesmo I2C worker
+e os mesmos canais virtuais. A cópia recebe o próximo canal livre (SI0 → SI1 → SI2 …) e um
+nome numerado (CH0 → CH0 (1) → CH0 (2) …). No PassthroughMode, a saída também recebe o próximo
+canal SO livre. Quando todos os canais estão em uso, o Vision Studio recusa com uma mensagem.
+
+![Duplicando um canal](images/16_channel_menu_duplicate.png)
+
+## O I2C worker
+
+O **I2C Worker Mode** é **Monitoring** ou **Monitoring & Checking**. Com
+**Monitoring & Checking**, o editor mostra a **I2C Checking Config**. Ela é somente leitura e
+vem do I2C Monitoring do modelo de câmera do projeto. Se esse modelo de câmera não tiver
+monitoramento I2C, você recebe um aviso.
+
+![O I2C worker com Monitoring & Checking](images/17_i2c_worker_checking.png)
+
+## Canais virtuais
+
+Um canal virtual do tester seleciona um canal virtual do modelo de câmera do projeto e uma
+**Debayer Configuration** das configurações.
+
+![Um canal virtual do tester](images/18_tester_vc.png)
+
+## O que o Save acrescenta
+
+Um arquivo de tester é autossuficiente. Ao salvar, o Vision Studio também grava os valores que
+já existem em outros lugares: o hardware, o sensor de imagem e as informações de frame do
+projeto; os padrões da placa FPGA e as configurações de debayer das configurações; e os
+caminhos completos do arquivo de bits, do datalogger e dos arquivos I2C. As chaves de um
+arquivo aberto que o Vision Studio não edita são gravadas de volta sem alteração.
+
+# Iniciando uma execução de teste
+
+**Start** fica ao lado de **Validate**. Ele só está ativo enquanto uma configuração de tester
+estiver aberta.
+
+Quando você pressiona **Start**, o Vision Studio:
+
+1. espera até que o projeto e as pastas da bancada do tester sejam carregados;
+2. recusa o início se o projeto não puder ser lido ou se a configuração tiver erros (nesse
+   caso nada é enviado);
+3. envia a configuração completa do tester ao backend como uma requisição NATS no assunto
+   (subject) `vision.loadTesterConfig`. O conteúdo é exatamente o JSON que o Save grava.
+
+A resposta aparece na aba **Backend** do painel inferior, com horário, assunto e tempo de ida e
+volta, e também como uma notificação curta.
+
+![A resposta do backend depois de Start](images/19_started_backend_tab.png)
+
+* Uma resposta JSON com `"status": "error"`, `"failed"` ou `"nok"`, ou com `"ok": false` ou
+  `"success": false`, significa que o backend recusou. A `message` dela é exibida e o editor
+  continua no modo de edição.
+* Qualquer outra resposta significa que a execução começou. **Start** vira **Stop** e a barra
+  de status mostra **Running**.
+* Se nenhum backend responder (nenhum destinatário, tempo esgotado ou servidor inacessível), o
+  Vision Studio informa isso e **Start** continua disponível.
+
+**Stop** encerra a execução. Abrir outra configuração também a encerra.
+
+# Modo Run
+
+Enquanto uma execução estiver ativa, a configuração fica bloqueada:
+
+* O tester, o modo e todos os outros nós aparecem acinzentados. Nada pode ser adicionado,
+  duplicado, excluído, desfeito ou editado. O menu do nó mostra *Locked while running*.
+
+![O nó do tester bloqueado no modo Run](images/20_run_locked_root.png)
+
+## Páginas do modelo de câmera
+
+Um modelo de câmera tem duas páginas, **Configuration** e **Status**. **Configuration** mostra os
+campos bloqueados. **Status** tem estes controles:
+
+* **Connect All** conecta todas as câmeras do modelo de câmera;
+* **Start Logging** / **Stop Logging** e, durante a gravação, **Pause Logging** /
+  **Resume Logging**;
+* **Start Continuous Monitoring** / **Stop Continuous Monitoring**;
+* indicadores de estado para conexão, gravação e monitoramento;
+* uma árvore **Frame information** que mostra o que o backend informa.
+
+![A página Status de um modelo de câmera](images/21_run_camera_status.png)
+
+## Páginas do canal
+
+Um canal também tem as páginas **Configuration** e **Status**. A página **Status** tem:
+
+* um indicador **1st frame time** em milissegundos com o botão **Get 1st Frame Time**;
+* **Send I2C commands**: escolha um arquivo de texto da pasta I2C (o caminho completo é
+  exibido) e pressione **Send**;
+* **Connect** e uma árvore **Camera** com as informações da câmera desse canal.
+
+![A página Status de um canal](images/22_run_channel_status.png)
+
+> **Observação:** Nesta versão, os botões da página Status registram na aba **Backend** o
+> comando que vão enviar. Os indicadores são preenchidos quando o backend informar os valores.
+
+# Atalhos de teclado
+
+No macOS, use **Cmd** em vez de **Ctrl**.
+
+| Teclas | Ação |
+| --- | --- |
+| Ctrl+N (no navegador: Alt+Ctrl+N) | Novo projeto |
+| Ctrl+O | Abrir um projeto ou tester |
+| Ctrl+S | Salvar |
+| Ctrl+Z / Ctrl+Y | Desfazer / Refazer |
+| F5 ou Ctrl+Enter | Validar |
+| Clique direito, Shift+F10 ou Insert | Menu do nó: adicionar, duplicar, excluir |
+| Ctrl+D | Duplicar modelo de câmera, canal virtual ou canal |
+| Del (árvore com foco) | Excluir nó |
+| ↑ ↓ ← → | Percorrer a árvore |
+| F1 | Mostrar ou ocultar o painel de detalhes |
+| Ctrl+, | Configurações |
+
+# Solução de problemas
+
+| Sintoma | O que fazer |
+| --- | --- |
+| **Save** baixa o arquivo em vez de gravá-lo | Você está usando o modo web de outro PC. Salve no PC que executa o Vision Studio. |
+| A barra de status mostra *No folder access* | A página não tem um programa Vision Studio por trás. Inicie o programa e abra o endereço dele. |
+| **Start** está desativado | Abra uma configuração de tester. Start não está disponível para projetos. |
+| *Nothing is listening* ou tempo esgotado depois de **Start** | O backend de visão não está em execução ou `[nats] url` aponta para o servidor errado. Verifique o arquivo INI. |
+| Um arquivo de bits gera um aviso | O arquivo de bits foi gerado para outra placa de captura ou densidade de IO. Escolha o arquivo correspondente. |
+| Um valor de lista suspensa aparece como aviso | O valor não está na lista de Settings. Adicione-o em **Settings** ou escolha outro valor. |
+| A porta web está ocupada na inicialização | Altere `[web] port` no arquivo INI ou feche o programa que usa a porta. |

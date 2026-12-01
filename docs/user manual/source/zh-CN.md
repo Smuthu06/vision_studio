@@ -1,0 +1,341 @@
+---
+title: Vision Studio
+subtitle: 用户手册
+edition: 第 1.0 版 · 2026 年 12 月
+lang: zh-CN
+figure: 图
+contents: 目录
+file: Vision_Studio_User_Manual_ZH-CN.pdf
+description: 为相机测试平台创建项目配置和测试台配置，并在测试台上运行。
+---
+
+# 关于本手册
+
+Vision Studio 是相机测试平台的配置编辑器。使用它可以创建两类文件：
+
+* **项目配置**（project configuration）：描述一个相机项目，包括模式、相机型号、硬件、帧信息、故障注入和 I2C 监控；
+* **测试台配置**（tester configuration）：描述某个项目所用的测试台，包括测试台使用的模式、相机型号、通道和虚拟通道，格式为 Camera Test Platform（CTP）格式。
+
+测试台配置完成后，Vision Studio 会将其发送到视觉后端，并切换到 **运行模式**（Run mode），在该模式下可以控制和观察正在运行的测试台。
+
+本手册面向创建和运行这些配置的测试工程师。按钮、菜单和字段的名称以 **粗体** 显示，与软件中的显示完全一致。软件界面为英文，因此本手册各语言版本中的界面名称均保持英文。
+
+# 安装与启动
+
+## 桌面模式和网页模式
+
+Vision Studio 是同一个程序，可以以两种方式运行：
+
+* **桌面模式**（desktop）：编辑器在独立窗口中打开。
+* **网页模式**（web）：程序向网页浏览器提供编辑器（默认地址 `http://127.0.0.1:8080/`）并自动打开浏览器。托盘图标提供 **Open Vision Studio in browser** 和 **Quit**。
+
+运行模式、文件夹和网络设置来自程序旁边的 INI 文件（Windows 上为 `VisionStudio.ini`，Linux 上为 `vision-studio.ini`）。命令行选项优先于 INI 文件：`--mode web|desktop`、`--port N`、`--host H`、`--no-browser` 和 `--config <path>`。
+
+## INI 文件
+
+| 节和键 | 含义 |
+| --- | --- |
+| `[app] mode` | `desktop` 或 `web` |
+| `[app] ui_config` | 保存 **Settings** 下拉列表的文件（可以位于网络共享上） |
+| `[app] project_dir` | 保存项目配置的文件夹 |
+| `[app] tester_dir` | 保存测试台配置的文件夹 |
+| `[app] bitfile_dir` | 作为 **Bit File** 提供的 FPGA 位文件（`*.lvbitx`） |
+| `[app] datalogger_dir` | 作为 **Datalogger Configuration** 提供的数据记录器文件（`*.json`） |
+| `[app] i2c_dir` | 作为 **I2C Commands File** 提供的 I2C 命令文件（`*.txt`） |
+| `[desktop] width`、`height`、`maximized` | 桌面模式下的窗口大小 |
+| `[web] host`、`port`、`open_browser` | 网页模式地址。`host = 0.0.0.0` 允许其他电脑连接 |
+| `[nats] url` | 视觉后端的 NATS 服务器，例如 `nats://127.0.0.1:4222` |
+| `[nats] timeout_ms` | **Start** 等待后端回复的时间 |
+
+路径相对于 INI 文件所在的文件夹。如果某个值无效，Vision Studio 会在对话框中列出被忽略的行，并对这些行使用默认值。
+
+> **注意：** 只有运行 Vision Studio 的电脑才能保存文件。同事在网页模式下通过网络打开编辑器时可以查看配置，而他们点击 **Save** 会下载文件。
+
+# 启动画面
+
+Vision Studio 启动时不打开任何文件。启动画面提供：
+
+* 用于项目配置的 **New Project** 和 **Open Project…**；
+* 用于测试台配置的 **New Tester** 和 **Open Tester…**；
+* 项目文件夹和测试台文件夹中最近的文件（单击即可打开）；
+* **Open the sample project**：一个完整的示例项目，可用于熟悉软件。
+
+![启动画面](images/01_start_screen.png)
+
+**File › Close** 返回启动画面。在打开配置之前，**Save**、**Validate** 和 **Undo** 保持禁用。
+
+# 主窗口
+
+![打开项目配置后的主窗口](images/02_main_window.png)
+
+窗口分为六个区域：
+
+1. 顶部的 **工具栏**：**File** 菜单、**Save**、**Undo** / **Redo**、**Validate** 和 **Start**。右侧是当前配置的文件名、主题切换按钮和 **Details** 按钮。
+2. 左侧的 **配置树**。配置的每个部分都是一个节点。树下方的 **Build guide** 显示尚缺少的内容。
+3. 中间的 **编辑器**。显示所选节点的输入项。上方的路径导航显示节点所在的位置。
+4. 右侧的 **详细信息窗格**（**F1**）。解释所选节点和当前输入项：含义、类型、允许值、示例以及在保存的 JSON 文件中的键名。
+5. 底部面板，包含 **Problems**、**JSON Preview** 选项卡，测试台配置还有 **Backend** 选项卡。
+6. 底部的 **状态栏**：保存文件夹、错误和警告的数量以及运行状态。
+
+## 使用配置树
+
+只能通过节点菜单添加、复制和删除节点。在节点上 **右键单击** 可打开菜单；当配置树获得键盘焦点时，也可以按 **Shift+F10**、菜单键或 **Insert**。菜单只提供在该位置允许的操作。
+
+![相机型号的节点菜单](images/03_context_menu.png)
+
+* 使用方向键在树中移动，**→** 和 **←** 展开和折叠节点。
+* 空节点会显示一行提示，列出其菜单可以添加的内容。
+* 已存在的条目显示为 *already present*，不能重复添加。
+
+## 撤销、主题和 JSON 预览
+
+* **Undo**（**Ctrl+Z**）和 **Redo**（**Ctrl+Y**）适用于所有更改。在同一字段中连续输入算作一步。
+* 太阳和月亮按钮在浅色主题和深色主题之间切换。
+* 底部面板中的 **JSON Preview** 显示所选节点或整个文件的 JSON，与 **Save** 写入的内容完全一致。
+
+# 创建项目配置
+
+在启动画面上选择 **New Project**，或选择 **File › New › Project**。新项目只包含项目信息。
+
+1. **项目信息。** 填写 **Project Name**、**Version**（格式 `V.x.y.z`，例如 `V.1.0.0`）、**Author**、**Email Address** 和 **Date**。
+2. **项目模式。** 右键单击项目并选择 **Add Project Modes**。然后右键单击 **Project Modes**，添加 **CaptureMode** 和/或 **PassthroughMode**。每个模式都有一个 **Features** 列表，例如 *DataLogger*、*FaultInjection* 或 *EMCfeature*。
+3. **相机型号。** 右键单击项目并选择 **Add Camera Models**，然后选择 **Add Camera Model**。填写其参数：型号、图像传感器、数据包格式、串行器 IC 和工作电压。
+4. **硬件和帧信息。** 每个新的相机型号已自动包含 **Hardware** 和 **Frame Information** 节点。
+5. **可选：** 为相机型号添加 **Fault Injection** 和 **I2C Monitoring**。
+6. 按 **F5** 验证，按 **Ctrl+S** 保存。
+
+![模式及其功能](images/04_mode_features.png)
+
+## EMC 参数
+
+相机型号的五个 EMC 参数（**Imager I2C Address**、**EEPROM Length**、**EEPROM Address(es)**、**Hash Register Address** 和 **Hash Length (bytes)**）仅在某个项目模式启用 **EMCfeature** 时使用。未启用时，该部分显示为灰色，其值保留在文件中但不进行检查。
+
+## 硬件
+
+右键单击 **Hardware**，为每个模式添加一块板卡：
+
+* **Capture Hardware**（CaptureMode）包含制造商、板卡型号和一个 **解串器**（deserializer）IC。
+* **Passthrough Hardware**（PassthroughMode）需要一个 **解串器** 和一个 **串行器**（serializer）IC。其 **GPIO Routing** 表用于连接两者之间的 GPIO 线；**Auto 1:1** 可自动填写该表。
+
+![带 GPIO 路由的直通硬件](images/05_passthrough_hardware.png)
+
+制造商会缩小型号列表的范围，型号会缩小 IC 列表的范围。
+
+## 帧信息
+
+**Frame Information** 包含相机的虚拟通道。右键单击它并选择 **Add Virtual Channel**。为每个虚拟通道输入通道号、名称和帧率限制，并填写其表格：
+
+* **Frame Outputs：** 每个输出一行，包含 **Data ID**、**Format**、**Width** 和 **Height**。
+* **Embedded Lines：** 可选的元数据行，例如帧头。
+* **Line 0 Fields：** 第 0 行中的字段，包含偏移量和长度。
+
+![包含帧输出和嵌入行的虚拟通道](images/06_virtual_channel.png)
+
+## 故障注入
+
+**Fault Injection** 为每个项目模式提供一个子节点。
+
+**Reaction Analysis**（CaptureMode）包含规则。右键单击它即可添加规则。每条规则包括名称、描述、一个 **Trigger**（触发条件）和一个 **Expectation**（预期结果）：
+
+* **Trigger：** 源工作单元（**I2C Worker**、**FM Worker** 或 **GPIO Worker**）、参数名称、运算符（**Equal to**、**Less than**、**Greater than**）、比较值以及触发数据（每行一个 I2C 事务）。
+* **Expectation：** 源工作单元、参数名称、运算符、比较值以及以毫秒为单位的超时时间。
+
+![反应分析规则](images/07_reaction_rule.png)
+
+I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存器写作 `0x90,0x2E,0x0E`，16 位寄存器写作 `0x6C,0x4D,0x25,0x0A`。其他写法会产生警告。
+
+**Passthrough Faults**（PassthroughMode）包含 **Embedded Line Injection** 和 **I2C Injection** 故障。选择一行后，可在表格旁边的抽屉面板中编辑其余设置。
+
+![直通故障](images/08_passthrough_faults.png)
+
+没有故障的相机型号会以空的 `"faultInjection": {}` 保存。
+
+## I2C 监控
+
+**I2C Monitoring** 描述测试期间测试台读取和检查哪些寄存器。其表格为 **Register Monitor**、**Error Counters** 和 **Temperature Monitor**。每个寄存器监控项包含从机地址、寄存器、掩码、预期值、**Link**（**Link A**、**Link B** 或 **None**）和位模式。
+
+![I2C 监控](images/09_i2c_monitoring.png)
+
+## 复制
+
+**Duplicate**（**Ctrl+D**）会复制相机型号或虚拟通道及其全部子节点。
+
+# 验证与问题面板
+
+每次更改都会立即检查，但 Vision Studio 只在消息有用时才显示：
+
+* 编辑过某个字段或离开该字段后，才会显示其错误。
+* **Validate**（**F5**）、**Save** 以及打开文件时会显示所有剩余问题。
+* 状态栏始终显示错误和警告的实际数量。
+
+![字段处和问题面板中的错误](images/10_validation_problems.png)
+
+问题会显示在输入项旁边、在配置树中以红色标出，并列在 **Problems** 面板中。单击问题可跳转到对应的字段或表格单元格。**Details** 窗格会说明预期格式并给出修改建议。
+
+**错误**（红色）必须修复。**警告**（琥珀色）表示允许但不常见的值，例如不在 Settings 列表中的值。
+
+# 保存和打开
+
+**Save**（**Ctrl+S**）从不询问文件名。它会将 `<Project Name>_v<version>.json` 写入项目文件夹。项目 `sample`、版本 `V.1.0.0` 将保存为 `sample_v1.0.0.json`。
+
+* 再次保存会直接覆盖当前打开的文件，不会询问。
+* 如果更改了名称或版本，下次保存会写入一个 **新** 文件并保留旧文件。在此之前，工具栏中的文件名显示为 `旧 → 新`。
+* 如果文件夹中已存在另一个同名文件，Vision Studio 会在覆盖前询问。
+* **File › Open** 按时间从新到旧列出文件夹中的配置，并提供筛选框。**Browse…** 可打开任意其他位置的文件。
+* 也可以将 `.json` 文件拖到窗口上来打开。
+* 未保存的工作会保留为恢复草稿。下次启动时，Vision Studio 会提示恢复。
+
+# 设置
+
+**File › Settings…**（**Ctrl+,**）管理编辑器下拉列表背后的列表：
+
+| 部分 | 用于 |
+| --- | --- |
+| Mode features | Project Modes › Features |
+| Imagers | Camera Model › Imager |
+| Camera serializers | Camera Model › Serializer IC |
+| Hardware | Capture 和 Passthrough Hardware：制造商、型号、串行器和解串器 IC |
+| Image formats | Camera Model › Packet Format 和 Frame Outputs › Format |
+| Data types | Frame Outputs › Data ID |
+| Device modes | 测试台相机型号 › Device Mode |
+| FPGA board defaults | 测试台相机型号 › FPGA Board Defaults |
+| Debayer configurations | 测试台虚拟通道 › Debayer Configuration |
+
+按 **Apply** 后更改生效。每个下拉列表的末尾都有 **Edit list in Settings…**，可打开对应的部分。如果重命名了当前配置正在使用的值，Vision Studio 会提示一步更新所有引用。
+
+## FPGA 板卡默认值
+
+每块板卡一个条目：**Board Name**、SI 和 SO 参考时钟频率（Hz）、DMA 上的帧数、帧同步窗口、帧同步容差（µs）、LLP FIFO 深度，以及 **Routing Signals**（源 → 目标，例如 `PXI_Trig1 → Start_Trig`）。
+
+![设置：FPGA 板卡默认值](images/11_settings_fpga.png)
+
+## 去马赛克配置
+
+每个配置包括名称、图像宽度和高度、一个 **Input Format** 和一个 **Output Format**（图像格式、格式参数、数据大小、每通道位深、大端序）、转换参数、首选设备和备选设备（GPU 或 CPU）以及图像类型。
+
+![设置：去马赛克配置](images/12_settings_debayer.png)
+
+这些列表保存在 `ui_config.json` 中。**Export** 和 **Import** 可在不同安装之间复制列表，**Reset to defaults** 可恢复出厂列表。在网页模式下，只有运行 Vision Studio 的电脑可以修改列表；其他电脑只能查看。
+
+# 创建测试台配置
+
+1. 在启动画面上选择 **New Tester**，或选择 **File › New › Tester**。Vision Studio 首先询问该测试台对应的 **项目配置**。从列表中选择后按 **Create tester**。
+
+   ![为新测试台选择项目](images/13_new_tester_pick_project.png)
+
+2. 填写测试台节点：**Application Name**、**Version**、**Author**、**Email Address** 和 **Date**。
+3. 右键单击测试台节点并选择 **Add Mode**。列表中提供项目的模式，每个模式只能添加一次。
+4. 右键单击模式并选择 **Add Camera Model**。选择项目中的相机型号，并填写测试台信息：**Device Manufacturer**、**Device Model**、**Device Resource**（例如 `PXI1Slot2`）、**Bit File**、**Datalogger Configuration** 和 **FPGA Board Defaults**。**Device Mode** 由位文件名决定。
+
+   ![测试台相机型号](images/14_tester_camera.png)
+
+5. 右键单击相机型号并选择 **Add Channel**。在 PassthroughMode 中该菜单项为 **Add Channel Pair**：一个输入通道（SI）以及其数据被转发到的输出通道（SO）。每个通道都自带一个 **I2C Worker**。
+
+   ![PassthroughMode 中的通道对](images/15_tester_channel_pair.png)
+
+6. 右键单击通道并选择 **Add Virtual Channel**。每个虚拟通道都自带一个 **Frame Analysis Worker**。
+7. 按 **F5** 验证，按 **Ctrl+S** 保存。文件名为 `<Application Name>_v<version>.json`，写入测试台文件夹。
+
+## 复制通道
+
+对通道执行 **Duplicate**（**Ctrl+D**）会创建一个副本，其值、I2C 工作单元和虚拟通道均相同。副本会获得下一个空闲通道（SI0 → SI1 → SI2 …）和带编号的名称（CH0 → CH0 (1) → CH0 (2) …）。在 PassthroughMode 中，输出也会获得下一个空闲的 SO 通道。当所有通道都已占用时，Vision Studio 会显示消息并拒绝复制。
+
+![复制通道](images/16_channel_menu_duplicate.png)
+
+## I2C 工作单元
+
+**I2C Worker Mode** 可以是 **Monitoring** 或 **Monitoring & Checking**。选择 **Monitoring & Checking** 时，编辑器会显示 **I2C Checking Config**。该配置为只读，来自项目相机型号的 I2C Monitoring。如果该相机型号没有 I2C 监控，会显示警告。
+
+![选择 Monitoring & Checking 的 I2C 工作单元](images/17_i2c_worker_checking.png)
+
+## 虚拟通道
+
+测试台虚拟通道选择项目相机型号的一个虚拟通道，以及 Settings 中的一个 **Debayer Configuration**。
+
+![测试台虚拟通道](images/18_tester_vc.png)
+
+## 保存时添加的内容
+
+测试台文件是自包含的。保存时，Vision Studio 还会写入已在其他位置定义的值：来自项目的硬件、图像传感器和帧信息；来自 Settings 的 FPGA 板卡默认值和去马赛克配置；以及位文件、数据记录器文件和 I2C 文件的完整路径。对于打开的文件中 Vision Studio 不编辑的键，会原样写回。
+
+# 启动测试运行
+
+**Start** 位于 **Validate** 旁边，只有在打开测试台配置时才可用。
+
+按下 **Start** 后，Vision Studio 会：
+
+1. 等待测试台的项目和测试台文件夹加载完成；
+2. 如果无法读取项目或配置中存在错误，则拒绝启动（此时不发送任何内容）；
+3. 以 NATS 请求的形式，将完整的测试台配置发送到后端，主题（subject）为 `vision.loadTesterConfig`。负载与 Save 写入的 JSON 完全相同。
+
+回复显示在底部面板的 **Backend** 选项卡中（包括时间、主题和往返时间），并以简短通知的形式显示。
+
+![Start 之后后端的回复](images/19_started_backend_tab.png)
+
+* 如果 JSON 回复包含 `"status": "error"`、`"failed"` 或 `"nok"`，或包含 `"ok": false` 或 `"success": false`，表示后端拒绝。界面会显示其 `message`，编辑器保持编辑模式。
+* 其他任何回复都表示运行已启动。**Start** 变为 **Stop**，状态栏显示 **Running**。
+* 如果没有后端应答（无响应方、超时或服务器不可达），Vision Studio 会给出提示，**Start** 仍然可用。
+
+**Stop** 结束运行。打开另一个配置也会结束运行。
+
+# 运行模式
+
+运行期间配置处于锁定状态：
+
+* 测试台、模式和其他所有节点均显示为灰色。不能添加、复制、删除、撤销或编辑任何内容。节点菜单显示 *Locked while running*。
+
+![运行模式下锁定的测试台节点](images/20_run_locked_root.png)
+
+## 相机型号页面
+
+相机型号有两个页面：**Configuration** 和 **Status**。**Configuration** 显示已锁定的输入项。**Status** 包含以下控件：
+
+* **Connect All**：连接该相机型号的所有相机；
+* **Start Logging** / **Stop Logging**，记录期间还有 **Pause Logging** / **Resume Logging**；
+* **Start Continuous Monitoring** / **Stop Continuous Monitoring**；
+* 连接、记录和监控的状态标记；
+* **Frame information** 树，显示后端报告的信息。
+
+![相机型号的 Status 页面](images/21_run_camera_status.png)
+
+## 通道页面
+
+通道同样有 **Configuration** 和 **Status** 页面。**Status** 页面包含：
+
+* 以毫秒为单位的 **1st frame time**（首帧时间）指示器，以及 **Get 1st Frame Time** 按钮；
+* **Send I2C commands**：从 I2C 文件夹中选择一个文本文件（显示完整路径），然后按 **Send**；
+* **Connect** 按钮和 **Camera** 树，显示该通道上相机的信息。
+
+![通道的 Status 页面](images/22_run_channel_status.png)
+
+> **注意：** 在本版本中，Status 页面上的按钮会在 **Backend** 选项卡中记录它们将要发送的命令。当后端报告数值后，指示器才会被填充。
+
+# 键盘快捷键
+
+在 macOS 上使用 **Cmd** 代替 **Ctrl**。
+
+| 按键 | 操作 |
+| --- | --- |
+| Ctrl+N（在浏览器中：Alt+Ctrl+N） | 新建项目 |
+| Ctrl+O | 打开项目或测试台配置 |
+| Ctrl+S | 保存 |
+| Ctrl+Z / Ctrl+Y | 撤销 / 重做 |
+| F5 或 Ctrl+Enter | 验证 |
+| 右键单击、Shift+F10 或 Insert | 节点菜单：添加、复制、删除 |
+| Ctrl+D | 复制相机型号、虚拟通道或通道 |
+| Del（配置树获得焦点时） | 删除节点 |
+| ↑ ↓ ← → | 在配置树中移动 |
+| F1 | 显示或隐藏详细信息窗格 |
+| Ctrl+, | 设置 |
+
+# 故障排除
+
+| 现象 | 处理方法 |
+| --- | --- |
+| **Save** 下载了文件而不是写入文件 | 您正在另一台电脑上使用网页模式。请在运行 Vision Studio 的电脑上保存。 |
+| 状态栏显示 *No folder access* | 页面背后没有运行 Vision Studio 程序。请启动程序并打开其地址。 |
+| **Start** 不可用 | 请打开测试台配置。项目配置不支持 Start。 |
+| 按下 **Start** 后显示 *Nothing is listening* 或超时 | 视觉后端未运行，或 `[nats] url` 指向了错误的服务器。请检查 INI 文件。 |
+| 位文件产生警告 | 该位文件是为其他采集卡或 IO 密度构建的。请选择匹配的文件。 |
+| 下拉列表中的值显示为警告 | 该值不在 Settings 列表中。请在 **Settings** 中添加该值，或选择其他值。 |
+| 启动时网页端口被占用 | 修改 INI 文件中的 `[web] port`，或关闭占用该端口的程序。 |
