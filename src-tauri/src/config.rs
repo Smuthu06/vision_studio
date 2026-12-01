@@ -35,6 +35,10 @@ pub struct Config {
     pub bitfile_dir: String,
     pub datalogger_dir: String,
     pub i2c_dir: String,
+    /// NATS server the Start button sends the tester configuration to ([nats] url).
+    pub nats_url: String,
+    /// How long Start waits for the backend's reply ([nats] timeout_ms).
+    pub nats_timeout_ms: u64,
     /// The INI file that was used (None = built-in defaults).
     pub source: Option<PathBuf>,
     /// Problems found while reading the file / arguments (shown to the user).
@@ -46,6 +50,8 @@ pub const DEFAULT_TESTER_DIR: &str = "../../configurations/tester_configuration"
 pub const DEFAULT_BITFILE_DIR: &str = "../../fpga_bitfile";
 pub const DEFAULT_DATALOGGER_DIR: &str = "../../datalogger_configuration";
 pub const DEFAULT_I2C_DIR: &str = "../../configurations/i2c_configuration";
+pub const DEFAULT_NATS_URL: &str = "nats://127.0.0.1:4222";
+pub const DEFAULT_NATS_TIMEOUT_MS: u64 = 5000;
 pub const MIN_WIDTH: f64 = 980.0;
 pub const MIN_HEIGHT: f64 = 620.0;
 
@@ -65,6 +71,8 @@ impl Default for Config {
             bitfile_dir: DEFAULT_BITFILE_DIR.into(),
             datalogger_dir: DEFAULT_DATALOGGER_DIR.into(),
             i2c_dir: DEFAULT_I2C_DIR.into(),
+            nats_url: DEFAULT_NATS_URL.into(),
+            nats_timeout_ms: DEFAULT_NATS_TIMEOUT_MS,
             source: None,
             warnings: Vec::new(),
         }
@@ -147,6 +155,17 @@ impl Config {
                     match key { "project_dir" => self.project_dir = v, "tester_dir" => self.tester_dir = v, "bitfile_dir" => self.bitfile_dir = v, "i2c_dir" => self.i2c_dir = v, _ => self.datalogger_dir = v }
                 }
             }
+            ("nats", "url") => {
+                if value.is_empty() || value.contains(char::is_whitespace) {
+                    self.warnings.push(format!("{} – e.g. nats://127.0.0.1:4222", bad("NATS url")));
+                } else {
+                    self.nats_url = value.to_string();
+                }
+            }
+            ("nats", "timeout_ms") => match value.parse::<u64>() {
+                Ok(t) if (100..=600_000).contains(&t) => self.nats_timeout_ms = t,
+                _ => self.warnings.push(format!("{} – use 100 to 600000 ms", bad("NATS timeout"))),
+            },
             ("desktop", "width") => match value.parse::<f64>() {
                 Ok(w) if w.is_finite() && w > 0.0 => self.width = w.max(MIN_WIDTH),
                 _ => self.warnings.push(bad("width")),
@@ -325,6 +344,19 @@ mod tests {
         assert_eq!((c.host.as_str(), c.port, c.open_browser), ("127.0.0.1", 8080, true));
         assert_eq!(c.ui_config, "ui_config.json");
         assert_eq!(c.project_dir, DEFAULT_PROJECT_DIR);
+    }
+
+    #[test]
+    fn reads_the_nats_section() {
+        let mut c = Config::default();
+        assert_eq!((c.nats_url.as_str(), c.nats_timeout_ms), (DEFAULT_NATS_URL, DEFAULT_NATS_TIMEOUT_MS));
+        c.apply_ini("[nats]\r\nurl = nats://bench-pc:4222,nats://backup:4222\r\ntimeout_ms = 12000\r\n", "t.ini");
+        assert_eq!(c.nats_url, "nats://bench-pc:4222,nats://backup:4222");
+        assert_eq!(c.nats_timeout_ms, 12000);
+        assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+        c.apply_ini("[nats]\nurl = \ntimeout_ms = 5\n", "t.ini");
+        assert_eq!((c.nats_url.as_str(), c.nats_timeout_ms), ("nats://bench-pc:4222,nats://backup:4222", 12000));
+        assert_eq!(c.warnings.len(), 2, "{:?}", c.warnings);
     }
 
     #[test]

@@ -1,0 +1,377 @@
+{
+  "cameraTester": {
+    "author": "engineer",
+    "emailAddress": "engineer@company.com",
+    "date": "30/11/2026",
+    "applicationName": "Backend_Bench",
+    "version": "V.1.0.0",
+    "serviceName": "Backend_Bench",
+    "project": {
+      "name": "sample",
+      "version": "V.1.0.0"
+    },
+    "testModes": [
+      {
+        "mode": "CaptureMode",
+        "features": [
+          "DataLogger",
+          "EMCFeatures"
+        ],
+        "multiple_display": false,
+        "hardwareInfo": [
+          {
+            "manufacture": "NationalInstruments",
+            "model": "NI1487",
+            "deserializer": "DES_IC_PART_B"
+          }
+        ],
+        "cameraModels": [
+          {
+            "name": "Capture_Camera",
+            "cameraModel": "ADAS_Camera_Model_A",
+            "deviceResource": "PXI1Slot2",
+            "deviceModel": "NI1487",
+            "manufacturer": "NationalInstruments",
+            "fpgaBoardName": "board1",
+            "deviceMode": "4in/4out",
+            "operatingVoltage": 12,
+            "imager": "SENSOR_MODEL_X",
+            "packetFromat": "raw16",
+            "serializer": "SER_IC_PART_A",
+            "fpgaBitFile": "fpga_bitfile/FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx",
+            "dataloggerCommands": "datalogger_configuration/front_logger.json",
+            "fifoCommands": {},
+            "fpgaDefaults": {
+              "SI_Ref_Clk_Freq_(Hz)": 25000000,
+              "SO_Ref_Clk_Freq_(Hz)": 25000000,
+              "Frames_on_DMA_Buffer": 20,
+              "Frame_Sync_Window_(# of Frames)": 30,
+              "Frame_Sync_Tolerance_(us)": 650,
+              "LLP_FIFO_Depth": 200000000,
+              "Routing_signals": [
+                {
+                  "Source": "PXI_Trig1",
+                  "Destination": "Start_Trig"
+                },
+                {
+                  "Source": "PXI_Trig4",
+                  "Destination": "BackPlane_CAM_Trig"
+                }
+              ]
+            },
+            "channelInfo": [
+              {
+                "Channel": "SI0",
+                "Name": "Front"
+              }
+            ],
+            "channelConfiguration": [
+              {
+                "channel": "SI0",
+                "channelName": "Front",
+                "pocMode": "Internal",
+                "streamingMode": "Single",
+                "i2cCommands": "i2c_configuration/front_init.txt",
+                "vcConfiguration": [
+                  {
+                    "virtualChannel": "VC0",
+                    "name": "Front",
+                    "frameInfo": {
+                      "virtualChannelNumber": 0,
+                      "virtualChannelName": "Front",
+                      "fps": {
+                        "max": 30.1,
+                        "min": 29.9
+                      },
+                      "frameOutput": [
+                        {
+                          "name": "Image",
+                          "dataIdentifier": "0x2A",
+                          "dataFormat": "raw16",
+                          "xSize": 1824,
+                          "ySize": 1536
+                        },
+                        {
+                          "name": "Header",
+                          "dataIdentifier": "0x12",
+                          "dataFormat": "raw16",
+                          "xSize": 1824,
+                          "ySize": 2,
+                          "embeddedLine": [
+                            {
+                              "lineNumber": 0,
+                              "tag_included": false,
+                              "byte_order": "Little Indian",
+                              "info": [
+                                {
+                                  "name": "Frame Counter",
+                                  "offset": 60,
+                                  "length": 8,
+                                  "Formula": ""
+                                },
+                                {
+                                  "name": "Sensor Temperature",
+                                  "offset": 6,
+                                  "length": 1,
+                                  "Formula": "x - 50"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "cameraDebayer": "RAW_RGGB_to_RGB",
+                    "debayerConfiguration": {
+                      "imageSize": {
+                        "width": 1632,
+                        "height": 1290
+                      },
+                      "inputFormat": {
+                        "dataSize": 2,
+                        "bitDepthPerChannel": 12,
+                        "useBigEndian": 1,
+                        "ImageFormat": "IMAGE_FORMAT_RAW",
+                        "Image Format Settings": {
+                          "Format_Parameter_1": 3
+                        }
+                      },
+                      "outputFormat": {
+                        "dataSize": 1,
+                        "bitDepthPerChannel": 8,
+                        "useBigEndian": 0,
+                        "ImageFormat": "IMAGE_FORMAT_RGB",
+                        "Image Format Settings": {
+                          "Format_Parameter_1": 3
+                        }
+                      },
+                      "conversionParams": {
+                        "Conv_Param_1": 0
+                      },
+                      "deviceList": {
+                        "preferred": "DEVICE_TYPE_GPU",
+                        "alternative": "DEVICE_TYPE_CPU"
+                      }
+                    },
+                    "frameAnalysisWorker": [
+                      "Frame Verification"
+                    ]
+                  }
+                ],
+                "i2cWorker": {
+                  "i2cWorkerMode": "Monitoring",
+                  "pauseTime": 100,
+                  "i2cCheckingConfig": null
+                },
+                "cybersecurity": {
+                  "enable": false,
+                  "lvClass": ""
+                }
+              }
+            ],
+            "eeprom": {
+              "Lenght": 0,
+              "Address": []
+            },
+            "imagerAddress": 0,
+            "eepromHashRegAddress": 0,
+            "lenghtHash": 0
+          }
+        ]
+      },
+      {
+        "mode": "PassthroughMode",
+        "features": [
+          "DataLogger",
+          "FaultInjection"
+        ],
+        "multiple_display": false,
+        "hardwareInfo": [
+          {
+            "manufacture": "NationalInstruments",
+            "model": "NI1487",
+            "deserializer": "DES_IC_PART_B"
+          }
+        ],
+        "cameraModels": [
+          {
+            "name": "Pass_Camera",
+            "cameraModel": "ADAS_Camera_Model_A",
+            "deviceResource": "PXI1Slot2",
+            "deviceModel": "NI1487",
+            "manufacturer": "NationalInstruments",
+            "fpgaBoardName": "board1",
+            "deviceMode": "4in/4out",
+            "operatingVoltage": 12,
+            "imager": "SENSOR_MODEL_X",
+            "packetFromat": "raw16",
+            "serializer": "SER_IC_PART_A",
+            "fpgaBitFile": "fpga_bitfile/FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx",
+            "dataloggerCommands": "datalogger_configuration/front_logger.json",
+            "fifoCommands": {},
+            "fpgaDefaults": {
+              "SI_Ref_Clk_Freq_(Hz)": 25000000,
+              "SO_Ref_Clk_Freq_(Hz)": 25000000,
+              "Frames_on_DMA_Buffer": 20,
+              "Frame_Sync_Window_(# of Frames)": 30,
+              "Frame_Sync_Tolerance_(us)": 650,
+              "LLP_FIFO_Depth": 200000000,
+              "Routing_signals": [
+                {
+                  "Source": "PXI_Trig1",
+                  "Destination": "Start_Trig"
+                },
+                {
+                  "Source": "PXI_Trig4",
+                  "Destination": "BackPlane_CAM_Trig"
+                }
+              ]
+            },
+            "channelInfo": [
+              {
+                "inputChannel": "SI0",
+                "outputChannel": "SO0",
+                "name": "Front"
+              }
+            ],
+            "channelConfiguration": [
+              {
+                "input": {
+                  "channel": "SI0",
+                  "channelName": "Front",
+                  "pocMode": "Internal",
+                  "streamingMode": "Single",
+                  "i2cCommands": "i2c_configuration/front_init.txt",
+                  "vcConfiguration": [
+                    {
+                      "virtualChannel": "VC0",
+                      "name": "Front",
+                      "frameInfo": {
+                        "virtualChannelNumber": 0,
+                        "virtualChannelName": "Front",
+                        "fps": {
+                          "max": 30.1,
+                          "min": 29.9
+                        },
+                        "frameOutput": [
+                          {
+                            "name": "Image",
+                            "dataIdentifier": "0x2A",
+                            "dataFormat": "raw16",
+                            "xSize": 1824,
+                            "ySize": 1536
+                          },
+                          {
+                            "name": "Header",
+                            "dataIdentifier": "0x12",
+                            "dataFormat": "raw16",
+                            "xSize": 1824,
+                            "ySize": 2,
+                            "embeddedLine": [
+                              {
+                                "lineNumber": 0,
+                                "tag_included": false,
+                                "byte_order": "Little Indian",
+                                "info": [
+                                  {
+                                    "name": "Frame Counter",
+                                    "offset": 60,
+                                    "length": 8,
+                                    "Formula": ""
+                                  },
+                                  {
+                                    "name": "Sensor Temperature",
+                                    "offset": 6,
+                                    "length": 1,
+                                    "Formula": "x - 50"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "cameraDebayer": "RAW_RGGB_to_RGB",
+                      "debayerConfiguration": {
+                        "imageSize": {
+                          "width": 1632,
+                          "height": 1290
+                        },
+                        "inputFormat": {
+                          "dataSize": 2,
+                          "bitDepthPerChannel": 12,
+                          "useBigEndian": 1,
+                          "ImageFormat": "IMAGE_FORMAT_RAW",
+                          "Image Format Settings": {
+                            "Format_Parameter_1": 3
+                          }
+                        },
+                        "outputFormat": {
+                          "dataSize": 1,
+                          "bitDepthPerChannel": 8,
+                          "useBigEndian": 0,
+                          "ImageFormat": "IMAGE_FORMAT_RGB",
+                          "Image Format Settings": {
+                            "Format_Parameter_1": 3
+                          }
+                        },
+                        "conversionParams": {
+                          "Conv_Param_1": 0
+                        },
+                        "deviceList": {
+                          "preferred": "DEVICE_TYPE_GPU",
+                          "alternative": "DEVICE_TYPE_CPU"
+                        }
+                      },
+                      "frameAnalysisWorker": [
+                        "Frame Verification"
+                      ]
+                    }
+                  ],
+                  "i2cWorker": {
+                    "i2cWorkerMode": "Monitoring",
+                    "pauseTime": 100,
+                    "i2cCheckingConfig": null
+                  }
+                },
+                "output": {
+                  "channel": "SO0",
+                  "channelName": "Front_Out",
+                  "i2cCommands": "",
+                  "pocMode": "Auxiliary",
+                  "soCsiDataLane": "4 Lane",
+                  "SoCsiDatarate": 1300000000
+                },
+                "cybersecurity": {
+                  "enable": false,
+                  "lvClass": ""
+                }
+              }
+            ],
+            "gpioRouting": [
+              {
+                "direction": "SO to SI",
+                "serialChannel": 0,
+                "source": "GPIO 0",
+                "destination": "GPIO 0"
+              },
+              {
+                "direction": "SO to SI",
+                "serialChannel": 0,
+                "source": "GPIO 1",
+                "destination": "GPIO 1"
+              }
+            ],
+            "eeprom": {
+              "Lenght": 0,
+              "Address": []
+            },
+            "imagerAddress": 0,
+            "eepromHashRegAddress": 0,
+            "lenghtHash": 0
+          }
+        ]
+      }
+    ]
+  }
+}

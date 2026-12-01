@@ -8,14 +8,15 @@ import { RANK, type Severity } from "./core/schema";
 import {
   browseFile, downloadJson, guardClose, isDesktop, isProjectHandle, listFolder, loadUiConfig, platformName, ProjectFileError,
   readProject, saveProject, saveUiConfig, setWindowTitle, storage, type FolderKind, type ProjectEntry, type ProjectListing,
-  UiConfigConflict, type UiConfigState,
+  UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, natsInfo, natsRequest, type NatsInfo,
 } from "./platform";
 import { initialState, useAppStore } from "./state/store";
 import { StartScreen } from "./ui/StartScreen";
+import { readReply, type BackendEntry } from "./ui/BackendLog";
 import { Editor, type FocusRequest } from "./ui/Editor";
 import { AppLogo, Icon } from "./ui/icons";
 import { Menu, OverlayProvider, useOverlay, type MenuItem, type MenuState } from "./ui/overlays";
-import { BottomPanel, BuildGuide } from "./ui/Panels";
+import { BottomPanel, BuildGuide, type BottomTab } from "./ui/Panels";
 import { Tree } from "./ui/Tree";
 import { DetailsPane, parseInputId, type ActiveInput } from "./ui/DetailsPane";
 import sample from "./assets/sample.json";
@@ -79,7 +80,7 @@ function Studio() {
     ?? (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark"));
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<MenuState | null>(null);
-  const [bottomTab, setBottomTab] = useState<"problems" | "json" | null>(null);
+  const [bottomTab, setBottomTab] = useState<BottomTab | null>(null);
   const [bottomH, setBottomH] = useState(230);
   const [guideOpen, setGuideOpen] = useState(true);
   const [sidebarW, setSidebarW] = useState(310);
@@ -379,6 +380,70 @@ function Studio() {
     } else toast(nWarn ? `Configuration is valid – ${nWarn} warning(s)` : "Configuration is valid ✓", "success");
   };
 
+  // ---- Start / Stop: send the tester configuration to the vision backend (NATS) ------------------
+  const [run, setRun] = useState<"idle" | "starting" | "running">("idle");
+  const [backendLog, setBackendLog] = useState<BackendEntry[]>([]);
+  const [nats, setNats] = useState<NatsInfo | null>(null);
+  useEffect(() => { void natsInfo().then(setNats); }, []);
+  const logId = useRef(0);
+  const log = (e: Omit<BackendEntry, "id" | "at">) =>
+    setBackendLog((l) => [...l.slice(-49), { ...e, id: ++logId.current, at: Date.now() }]);
+  const canRun = hasDoc && kind === "tester";
+  // another configuration opened / closed: the backend no longer runs this one
+  const runDoc = useRef(root.id);
+  useEffect(() => {
+    if (runDoc.current === root.id) return;
+    runDoc.current = root.id;
+    setRun((r) => {
+      if (r !== "idle") log({ level: "info", title: "Stopped – another configuration was opened" });
+      return "idle";
+    });
+  }, [root.id]);
+
+  const start = async () => {
+    if (!canRun || run !== "idle") return;
+    setRun("starting");
+    const doc = stateRef.current.doc;
+    const cat = await readyCatalog(doc.root);     // the project + bench folders, also right after opening
+    const proj = cat.ctx?.project;
+    if (!proj?.root) {
+      setRun("idle");
+      const why = proj?.error ?? "no project configuration is chosen";
+      log({ level: "error", title: `Not started: the tester's project can't be read (${why})` });
+      toast(`Not started: the tester's project can't be read – ${why}`, "error");
+      return;
+    }
+    const errList = validateTree(doc.root, new TreeIndex(doc.root), cat).filter((i) => i.severity === "error");
+    if (errList.length) {
+      setRun("idle");
+      setRevealAll(true);
+      setBottomTab("problems");
+      gotoIssue(errList[0]);
+      toast(`Fix the ${errList.length} error(s) before starting`, "error");
+      return;
+    }
+    const payload = documentToText(doc, cat);  // the complete tester JSON, exactly as Save writes it
+    setBottomTab("backend");
+    log({ level: "info", title: `Start: sending ${targetName} to the vision backend`, subject: NATS_LOAD_TESTER, server: nats?.url });
+    const r = await natsRequest(NATS_LOAD_TESTER, payload);
+    if (!r.ok) {
+      setRun("idle");
+      log({ level: "error", title: `Not started: ${r.failure.message}`, subject: NATS_LOAD_TESTER, server: r.failure.server });
+      toast(`Not started: ${r.failure.message}`, "error");
+      return;
+    }
+    const reply = readReply(r.reply.payload);
+    log({ level: reply.accepted ? "ok" : "error", title: `Backend: ${reply.message}`, subject: r.reply.subject,
+      server: r.reply.server, elapsedMs: r.reply.elapsedMs, body: reply.pretty });
+    setRun(reply.accepted ? "running" : "idle");
+    toast(`${reply.accepted ? "Started" : "Not started"} – backend: ${reply.message}`, reply.accepted ? "success" : "error");
+  };
+  const stop = () => {
+    if (run === "idle") return;
+    setRun("idle");
+    log({ level: "info", title: "Stopped" });
+  };
+
   // ---- files ------------------------------------------------------------------
   const load = (text: string, name: string | null, handle: unknown) => {
     try {
@@ -440,7 +505,7 @@ function Studio() {
 
   // ---- tester: load the project it refers to and list the bench folders -----------------
   const testerProject = kind === "tester" ? String(root.params.project ?? "") : null;
-  const loadTesterContext = useCallback(async (projectFile: string) => {
+  const loadTesterContext = useCallback(async (projectFile: string): Promise<TesterContext> => {
     const [pl, bl, dl, il] = await Promise.all([refreshFolder("project"), refreshFolder("bitfile"), refreshFolder("datalogger"), refreshFolder("i2c")]);
     const names = (l: ProjectListing | null) => (l ? l.files.map((f) => f.name) : null);
     let project: TesterContext["project"] = null;
@@ -454,11 +519,24 @@ function Studio() {
         }
       } catch (e) { project = { name: projectFile, root: null, error: (e as Error).message }; }
     }
-    setTesterCtx({
+    const ctx: TesterContext = {
       projectFiles: pl ? names(pl) : [SAMPLE_NAME], project, bitfiles: names(bl), dataloggers: names(dl), i2cFiles: names(il),
       dirs: { project: pl?.dir, bitfile: bl?.dir, datalogger: dl?.dir, i2c: il?.dir },
-    });
+    };
+    setTesterCtx(ctx);
+    return ctx;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /**
+   * The catalog to write a document with. A tester needs its project and the bench folders
+   * (full paths, project values); right after opening they may still be loading – wait for them.
+   */
+  const readyCatalog = async (r: CNode): Promise<Catalog> => {
+    const cur = catalogRef.current;
+    if (docKind(r) !== "tester") return cur;
+    const projectFile = String(r.params.project ?? "");
+    if (cur.ctx && (cur.ctx.project?.name ?? "") === projectFile) return cur;
+    return { ...cur, ctx: await loadTesterContext(projectFile) };
+  };
   useEffect(() => {
     if (testerProject === null) { setTesterCtx(null); return; }
     void loadTesterContext(testerProject);
@@ -502,7 +580,8 @@ function Studio() {
   async function save(): Promise<boolean> {
     const st = stateRef.current;
     setRevealAll(true);
-    const errs = validateTree(st.doc.root, new TreeIndex(st.doc.root), catalogRef.current).filter((i) => i.severity === "error").length;
+    const cat = await readyCatalog(st.doc.root);
+    const errs = validateTree(st.doc.root, new TreeIndex(st.doc.root), cat).filter((i) => i.severity === "error").length;
     if (errs) {
       const r = await confirm({ title: "Configuration has errors", confirmLabel: "Save anyway",
         message: `${errs} validation error(s) remain. The file will not conform to the schema until they are fixed.` });
@@ -511,7 +590,7 @@ function Studio() {
     // The name always comes from the configuration: <project|tester>_v<version>.json in its folder.
     const docK = docKind(st.doc.root);
     const name = configFileName(st.doc.root);
-    const text = documentToText(st.doc, catalogRef.current);
+    const text = documentToText(st.doc, cat);
     try {
       const folder = await refreshFolder(docK);
       if (!folder || !folder.canSave) {
@@ -666,6 +745,12 @@ function Studio() {
         </div>
         <div className="tb-group">
           <TB icon="check" label="Validate" kbd="F5" onClick={validate} disabled={!hasDoc} />
+          {run === "idle"
+            ? <TB icon="play" label="Start" onClick={() => void start()} disabled={!canRun} accent={canRun}
+                title={canRun ? `Start: send the tester configuration to the vision backend (${NATS_LOAD_TESTER}${nats ? ` on ${nats.url}` : ""})`
+                  : "Start is available for tester configurations"} />
+            : <TB icon={run === "starting" ? "spinner" : "stop"} label={run === "starting" ? "Starting…" : "Stop"} onClick={stop}
+                disabled={run === "starting"} danger={run === "running"} title="Stop" />}
         </div>
         <span className="spacer" />
         {hasDoc && <div className="file-chip" title={renamed
@@ -730,11 +815,14 @@ function Studio() {
       </div>
 
       <BottomPanel tab={bottomTab} setTab={setBottomTab} height={bottomH} setHeight={setBottomH} issues={issues} idx={idx}
-        onIssue={gotoIssue} previewNode={previewNode} wholeDoc={wholeDoc} docJson={docJson} quiet={!revealAll} />
+        onIssue={gotoIssue} previewNode={previewNode} wholeDoc={wholeDoc} docJson={docJson} quiet={!revealAll}
+        backend={kind === "tester" ? { entries: backendLog, server: nats?.url ?? null, onClear: () => setBackendLog([]) } : undefined} />
       </>}
 
       <footer className="statusbar">
         <span className="status-item"><Icon name={isDesktop ? "desktop" : "globe"} size={13} />{platformName}</span>
+        {run !== "idle" && <span className={`status-item status-run run-${run}`} title={nats?.url}>
+          <span className="run-dot" />{run === "starting" ? "Starting…" : "Running"}</span>}
         {!hasDoc ? <span className="status-item">No configuration open</span> : <>
         <span className="status-item">{kind === "tester" ? `Tester · ${String(root.params.project || "no project")}` : `Schema ${String(root.params.schemaVersion ?? "")}`}</span>
         <span className="status-item">{state.dirty ? "Unsaved changes" : state.fileName ? "Saved" : "Not saved yet"}</span>
