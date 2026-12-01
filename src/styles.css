@@ -787,7 +787,7 @@ fieldset.run-locked { border: 0; margin: 0; padding: 0; min-width: 0; opacity: 0
 fieldset.run-locked * { cursor: default !important; }
 .run-status { display: flex; flex-direction: column; }
 .run-controls { display: flex; flex-wrap: wrap; gap: 8px; }
-.run-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.run-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .run-badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .run-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: 12px;
   border: 1px solid var(--border); color: var(--text-2); }
@@ -822,7 +822,19 @@ fieldset.run-locked * { cursor: default !important; }
 .run-field.wide { flex: 1 1 100%; grid-column: 1 / -1; }
 .run-field-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
 .run-row .run-field.wide { flex: 1 1 300px; }
-.run-row + .run-row, .run-row + .run-field, .path-full + .run-row { margin-top: 10px; }
+.run-row + .run-row, .run-row + .run-field, .path-full + .run-row { margin-top: 12px; }
+/* rows of labelled controls: everything sits on the bottom line, one control height,
+   the command buttons in a right-hand column of equal width */
+.run-card .run-row { align-items: flex-end; flex-wrap: nowrap; }
+.run-field.grow { flex: 1 1 auto; }
+.run-field.center { align-items: center; }
+.run-field.center .led { margin: 7px 0; }
+.run-card .btn, .run-card .run-input:not(textarea), .run-card .path-control, .run-card .indicator, .run-card .run-response:not(.run-text) { height: 36px; box-sizing: border-box; }
+.run-card .indicator { align-items: center; padding-top: 0; padding-bottom: 0; }
+.run-card .indicator-num { font-size: 16px; }
+.run-card .run-response:not(.run-text) { min-height: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.run-exec { margin-left: auto; flex: none; width: 140px; justify-content: center; }
+.run-card-head .btn { height: 32px; }
 .run-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 18px; }
 .run-input { height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-input); color: var(--text); font: inherit; min-width: 0; }
 .run-input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
@@ -841,7 +853,6 @@ textarea.run-input.run-text { height: auto; padding: 8px 10px; resize: vertical;
   color: var(--warn); background: var(--warn-soft); }
 .run-controls-split { justify-content: space-between; margin-top: 16px; }
 .run-controls-end { justify-content: flex-end; margin-top: 16px; }
-.run-measure { display: grid; grid-template-columns: auto auto; gap: 12px 18px; align-items: end; justify-content: start; }
 .indicator.wide { min-width: 220px; }
 .run-badge.bad { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); }
 .run-badge.bad .dot { background: var(--err); opacity: 1; }

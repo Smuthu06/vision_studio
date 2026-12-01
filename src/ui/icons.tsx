@@ -261,6 +261,7 @@ const P: Record<string, ReactNode> = {
   refresh: <><path d="M20 11a8 8 0 0 0-14.3-4.6L3 9" /><path d="M3 4v5h5" /><path d="M4 13a8 8 0 0 0 14.3 4.6L21 15" /><path d="M21 20v-5h-5" /></>,
   power: <><path d="M12 3v9" /><path d="M6.4 6.6a8 8 0 1 0 11.2 0" /></>,
   bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,
+  meter: <><path d="M4 17a8 8 0 1 1 16 0" /><path d="M12 17l4-5" /><circle cx="12" cy="17" r="1.2" /></>,
   board: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 9h4v6H7zM15 9h2M15 12h2M15 15h2" /></>,
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" /></>,
   expand: <path d="M7 15l5 5 5-5M7 9l5-5 5 5" />,

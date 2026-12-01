@@ -127,12 +127,14 @@ export function LockedConfig({ children }: { children: ReactNode }) {
 interface Cmd { onCommand: (c: RunCommand) => void; busy: (c: RunCommand) => boolean }
 
 /** A button that sends a command and shows a spinner until the reply. */
-function CmdButton({ cmd, c, icon, label, primary, danger, disabled, title, testId }: {
+function CmdButton({ cmd, c, icon, label, primary, danger, disabled, title, testId, exec }: {
   cmd: Cmd; c: RunCommand; icon: UiIconName; label: string; primary?: boolean; danger?: boolean; disabled?: boolean; title?: string; testId?: string;
+  /** In the right-hand Execute column of the channel Status page. */
+  exec?: boolean;
 }) {
   const busy = cmd.busy(c);
   return (
-    <button className={`btn ${primary ? "btn-primary" : ""} ${danger ? "btn-danger" : ""}`} disabled={disabled || busy} title={title}
+    <button className={`btn ${primary ? "btn-primary" : ""} ${danger ? "btn-danger" : ""} ${exec ? "run-exec" : ""}`} disabled={disabled || busy} title={title}
       aria-busy={busy} data-testid={testId} onClick={() => cmd.onCommand(c)}>
       <Icon name={busy ? "spinner" : icon} size={15} className={busy ? "spin" : undefined} />{label}
     </button>
@@ -148,8 +150,9 @@ function Card({ title, children, testId, actions }: { title: string; children: R
   );
 }
 
-function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
-  return <label className={`run-field ${wide ? "wide" : ""}`}><span className="run-field-label">{label}</span>{children}</label>;
+/** A labelled control. wide: its own full-width line (grids); grow: takes the free width of a row. */
+function Field({ label, children, wide, grow, center }: { label: string; children: ReactNode; wide?: boolean; grow?: boolean; center?: boolean }) {
+  return <label className={`run-field ${wide ? "wide" : ""} ${grow ? "grow" : ""} ${center ? "center" : ""}`}><span className="run-field-label">{label}</span>{children}</label>;
 }
 
 function Badge({ on, warn, bad, label, testId }: { on: boolean; warn?: boolean; bad?: boolean; label: string; testId?: string }) {
@@ -295,7 +298,7 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
           <Field label="First Frame time (ms)">
             <Indicator value={fmt(state.firstFrameMs)} unit="ms" label="1st frame time in milliseconds" testId="first-frame-time" wide />
           </Field>
-          <CmdButton cmd={cmd} c="firstFrame" icon="clock" label="Execute" title={pendingTitle} />
+          <CmdButton cmd={cmd} c="firstFrame" icon="clock" label="Execute" title={pendingTitle} exec />
         </div>
       </Card>
       <Card title="Camera power">
@@ -306,13 +309,13 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
               <option>Enable</option><option>Disable</option>
             </select>
           </Field>
-          <CmdButton cmd={cmd} c="cameraPower" icon="power" label="Execute" title={pendingTitle} />
+          <Field label="Response" grow><output className="run-response" data-testid="power-response">{state.powerResponse}</output></Field>
+          <CmdButton cmd={cmd} c="cameraPower" icon="power" label="Execute" title={pendingTitle} exec />
         </div>
-        <Field label="Response" wide><output className="run-response" data-testid="power-response">{state.powerResponse}</output></Field>
       </Card>
       <Card title="Send file">
         <div className="run-row">
-          <Field label="I2C File Path" wide>
+          <Field label="I2C File Path" grow>
             <div className="path-control">
               <Icon name="file" size={15} className="muted" />
               <select aria-label="I2C text file" value={state.i2cFile} onChange={(e) => onState({ i2cFile: e.target.value, fileDone: null, fileResponse: "" })}>
@@ -321,23 +324,25 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
               </select>
             </div>
           </Field>
-          <Field label="Completed?">
+          <Field label="Completed?" center>
             <span className={`led ${state.fileDone === true ? "on" : state.fileDone === false ? "bad" : ""}`} data-testid="file-done"
               role="img" aria-label={state.fileDone === null ? "not sent" : state.fileDone ? "completed" : "failed"} />
           </Field>
         </div>
         <div className="path-full muted" title={full || i2cDir}>{full || (i2cDir ? `Folder: ${i2cDir}` : "")}</div>
         <div className="run-row">
-          <Field label="Response" wide><output className="run-response" data-testid="file-response">{state.fileResponse}</output></Field>
-          <CmdButton cmd={cmd} c="sendFile" icon="send" label="Execute" disabled={!state.i2cFile} title={pendingTitle} />
+          <Field label="Response" grow><output className="run-response" data-testid="file-response">{state.fileResponse}</output></Field>
+          <CmdButton cmd={cmd} c="sendFile" icon="send" label="Execute" disabled={!state.i2cFile} title={pendingTitle} exec />
         </div>
       </Card>
       <Card title="Power measurements">
-        <div className="run-measure">
-          <CmdButton cmd={cmd} c="getVoltage" icon="bolt" label="Get Voltage" title={pendingTitle} />
+        <div className="run-row">
           <Field label="Voltage (V)"><Indicator value={fmt(state.voltage)} unit="V" label="Voltage in volts" testId="voltage" /></Field>
-          <CmdButton cmd={cmd} c="getCurrent" icon="gauge" label="Get Current" title={pendingTitle} />
+          <CmdButton cmd={cmd} c="getVoltage" icon="bolt" label="Get Voltage" title={pendingTitle} exec />
+        </div>
+        <div className="run-row">
           <Field label="Current (A)"><Indicator value={fmt(state.current)} unit="A" label="Current in amperes" testId="current" /></Field>
+          <CmdButton cmd={cmd} c="getCurrent" icon="meter" label="Get Current" title={pendingTitle} exec />
         </div>
       </Card>
       <Card title="Streaming status" actions={<div className="run-row">
@@ -400,7 +405,7 @@ export function ChannelI2c({ state, onState, cmd }: { state: ChannelRun; onState
         </div>
         {problems.length > 0 && <div className="run-problems" role="alert"><Icon name="warning" size={14} />{problems.join(" · ")}</div>}
         <div className="run-controls run-controls-end">
-          <CmdButton cmd={cmd} c="i2cExecute" icon="send" label="Execute" primary disabled={problems.length > 0} title={pendingTitle} />
+          <CmdButton cmd={cmd} c="i2cExecute" icon="send" label="Execute" primary disabled={problems.length > 0} title={pendingTitle} exec />
         </div>
       </Card>
     </div>
