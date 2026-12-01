@@ -8,13 +8,20 @@ import { RANK, type Severity } from "./core/schema";
 import {
   browseFile, downloadJson, guardClose, isDesktop, isProjectHandle, listFolder, loadUiConfig, platformName, ProjectFileError,
   readProject, saveProject, saveUiConfig, setWindowTitle, storage, type FolderKind, type ProjectEntry, type ProjectListing,
-  UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, natsInfo, natsRequest, type NatsInfo, openManual,
+  UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, natsInfo, natsRequest, natsSubscribe, type NatsInfo, openManual,
 } from "./platform";
 import { MANUALS } from "./core/manuals";
 import { initialState, useAppStore, type Action, type Recipe } from "./state/store";
 import { StartScreen } from "./ui/StartScreen";
 import { readReply, type BackendEntry } from "./ui/BackendLog";
-import { COMMAND_TITLE, newCameraRun, newChannelRun, type CameraRun, type ChannelRun, type RunCommand, type RunPage } from "./ui/RunPanels";
+import {
+  COMMAND_TITLE, NOT_YET, newCameraRun, newChannelRun, noLive, type CameraRun, type ChannelRun, type LiveFrames, type PulseRun,
+  type RunCommand, type RunPage,
+} from "./ui/RunPanels";
+import {
+  TOPIC, connectPayload, firstFrames, frameInfoSubject, i2cCheckPayload, loggingPayload, parseFrameInfo, pulseConfigPayload,
+  pulsePayload, readCommandReply, subjectToken, type CommandReply,
+} from "./core/vision";
 import { Editor, type FocusRequest } from "./ui/Editor";
 import { AppLogo, Icon } from "./ui/icons";
 import { Menu, OverlayProvider, useOverlay, type MenuItem, type MenuState } from "./ui/overlays";
@@ -467,32 +474,161 @@ function Studio() {
     log({ level: "info", title: "Stopped" });
   };
 
-  // ---- Run mode: Status pages of camera models and channels --------------------------------
+  // ---- Run mode: pages of camera models and channels, commands to the vision backend -------------
   const runMode = run === "running";
   lockedRef.current = runMode;
   lockedNotice.current = () => toast("The configuration is locked while running – Stop to edit it", "info");
-  const [runPage, setRunPage] = useState<RunPage>("status");
+  const [runPages, setRunPages] = useState<Record<"testerCamera" | "testerChannel", RunPage>>({ testerCamera: "status", testerChannel: "status" });
   const [cameraRuns, setCameraRuns] = useState<Record<string, CameraRun>>({});
   const [channelRuns, setChannelRuns] = useState<Record<string, ChannelRun>>({});
-  useEffect(() => { if (run === "running") { setCameraRuns({}); setChannelRuns({}); setRunPage("status"); } }, [run]);
+  const [live, setLive] = useState<Record<string, LiveFrames>>({});
+  const [busy, setBusy] = useState<Set<string>>(new Set());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (run === "running") {
+      setCameraRuns({}); setChannelRuns({}); setLive({}); setBusy(new Set());
+      setRunPages({ testerCamera: "status", testerChannel: "status" });
+    }
+  }, [run]);
   const cameraRun = (id: string) => cameraRuns[id] ?? newCameraRun();
   const channelRun = (id: string) => channelRuns[id] ?? newChannelRun();
   const onChannel = (id: string, patch: Partial<ChannelRun>) => setChannelRuns((m) => ({ ...m, [id]: { ...(m[id] ?? newChannelRun()), ...patch } }));
   const onCamera = (id: string, patch: Partial<CameraRun>) => setCameraRuns((m) => ({ ...m, [id]: { ...(m[id] ?? newCameraRun()), ...patch } }));
-  /** A Status-page command. The backend commands follow in the next step: for now it is logged. */
-  const runCommand = (node: CNode, cmd: RunCommand) => {
+  const onPulse = (id: string, patch: Partial<PulseRun>) =>
+    setCameraRuns((m) => { const c = m[id] ?? newCameraRun(); return { ...m, [id]: { ...c, pulse: { ...c.pulse, ...patch } } }; });
+
+  // camera models of the running tester: live frame information on vision.frameInfo.<name>.*
+  const testerCams = useMemo(() => {
+    const out: CNode[] = [];
+    const walk = (n: CNode) => { if (n.type === "testerCamera") out.push(n); else n.children.forEach(walk); };
+    walk(root);
+    return out;
+  }, [root]);
+  const camKey = testerCams.map((c) => `${c.id}=${String(c.params.name ?? "")}`).join("|");
+  useEffect(() => {
+    if (!runMode) return;
+    const stops = testerCams.map((cam) => {
+      const name = String(cam.params.name ?? "");
+      const subject = frameInfoSubject(name);
+      const patch = (p: Partial<LiveFrames>) => setLive((m) => ({ ...m, [cam.id]: { ...(m[cam.id] ?? noLive(subject)), ...p } }));
+      if (!subjectToken(name)) {
+        patch({ state: "error", message: `Camera Model Name '${name}' can't be part of a NATS subject (no spaces, dots, * or >)` });
+        return () => undefined;
+      }
+      patch({ state: "connecting", subject });
+      return natsSubscribe(subject, (e) => {
+        if (e.type === "listening") patch({ state: "listening", message: undefined });
+        else if (e.type === "error") patch({ state: "error", message: e.message });
+        else {
+          const at = Date.now();
+          setLive((m) => {
+            const cur = m[cam.id] ?? noLive(subject);
+            const channels = { ...cur.channels };
+            for (const msg of e.messages) {
+              const f = parseFrameInfo(msg.payload, msg.subject);
+              if (f && f.channel) channels[f.channel] = { at, frames: f.frames };
+            }
+            return { ...m, [cam.id]: { ...cur, state: "listening", message: undefined, channels } };
+          });
+        }
+      });
+    });
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => { stops.forEach((s) => s()); clearInterval(tick); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runMode, camKey]);
+
+  const busyKey = (node: CNode, cmd: RunCommand) => `${node.id}:${cmd}`;
+  /** Sends one command and logs request and reply. Returns the reply, or null when it didn't get one. */
+  const command = async (title: string, subject: string, payload: unknown): Promise<CommandReply | null> => {
+    const text = JSON.stringify(payload);
+    const r = await natsRequest(subject, text);
+    if (!r.ok) {
+      log({ level: "error", title: `${title}: ${r.failure.message}`, subject, server: r.failure.server, body: `Request\n${JSON.stringify(payload, null, 2)}` });
+      toast(`${title}: ${r.failure.message}`, "error");
+      return null;
+    }
+    const reply = readCommandReply(r.reply.payload);
+    log({ level: reply.ok ? "ok" : "error", title: `${title}: ${reply.message}`, subject, server: r.reply.server, elapsedMs: r.reply.elapsedMs,
+      body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply\n${reply.pretty}` });
+    if (!reply.ok) toast(`${title}: ${reply.message}`, "error");
+    return reply;
+  };
+
+  /** A command of the run pages: sent to the vision backend over NATS (request/reply). */
+  const runCommand = async (node: CNode, cmd: RunCommand) => {
     const cam = node.type === "testerCamera" ? node : idx.ancestor(node, "testerCamera");
-    const where = node.type === "testerChannel"
-      ? `${String(cam?.params.name ?? "")} › ${String(node.params.channel ?? "")}${node.params.channelName ? ` – ${node.params.channelName}` : ""}`
-      : String(node.params.name ?? nodeLabel(node));
-    const arg = cmd === "sendI2c" ? ` ${channelRun(node.id).i2cFile}` : "";
-    if (cmd === "startLogging") onCamera(node.id, { logging: "on" });
-    if (cmd === "stopLogging") onCamera(node.id, { logging: "off" });
-    if (cmd === "pauseLogging") onCamera(node.id, { logging: "paused" });
-    if (cmd === "resumeLogging") onCamera(node.id, { logging: "on" });
-    if (cmd === "startMonitoring") onCamera(node.id, { monitoring: true });
-    if (cmd === "stopMonitoring") onCamera(node.id, { monitoring: false });
-    log({ level: "info", title: `${COMMAND_TITLE[cmd]}${arg} – ${where} (not sent: the backend command follows in the next step)` });
+    if (!cam) return;
+    const camName = String(cam.params.name ?? "");
+    const channels = cam.children.filter((c) => c.type === "testerChannel");
+    const chName = (c: CNode) => String(c.params.channelName ?? "");
+    const where = node.type === "testerChannel" ? `${camName} › ${chName(node)}` : camName;
+    const title = `${COMMAND_TITLE[cmd]} – ${where}`;
+    if (NOT_YET.has(cmd)) {
+      log({ level: "info", title: `${title} (not sent: the NATS topic of this command follows)` });
+      toast(`${COMMAND_TITLE[cmd]}: the NATS topic of this command follows – written to the Backend log`, "info");
+      return;
+    }
+    const key = busyKey(node, cmd);
+    if (busy.has(key)) return;
+    setBusy((b) => new Set(b).add(key));
+    try {
+      switch (cmd) {
+        case "connectAll":
+        case "connect": {
+          const targets = cmd === "connect" ? [node] : channels;
+          const names = targets.map(chName);
+          const reply = await command(title, TOPIC.connect, connectPayload(camName, names));
+          if (!reply?.ok) break;
+          const times = firstFrames(reply, names);
+          setChannelRuns((m) => {
+            const next = { ...m };
+            for (const t of targets) next[t.id] = { ...(next[t.id] ?? newChannelRun()), connected: true,
+              ...(times[chName(t)] !== undefined ? { firstFrameMs: times[chName(t)] } : {}) };
+            return next;
+          });
+          if (cmd === "connectAll") onCamera(cam.id, { connected: true });
+          break;
+        }
+        case "startLogging": case "stopLogging": case "pauseLogging": case "resumeLogging": {
+          const action = ({ startLogging: "start", stopLogging: "stop", pauseLogging: "pause", resumeLogging: "resume" } as const)[cmd];
+          const reply = await command(title, action === "start" || action === "stop" ? TOPIC.loggingStartStop : TOPIC.loggingPauseResume,
+            loggingPayload(camName, action));
+          if (reply?.ok) onCamera(cam.id, { logging: action === "stop" ? "off" : action === "pause" ? "paused" : "on" });
+          break;
+        }
+        case "startMonitoring": case "stopMonitoring": {
+          const state = cmd === "startMonitoring";
+          const replies = await Promise.all(channels.map((c) =>
+            command(`${COMMAND_TITLE[cmd]} – ${camName} › ${chName(c)}`, TOPIC.i2cCheck, i2cCheckPayload(camName, chName(c), state))));
+          const failed = replies.filter((r) => !r?.ok).length;
+          if (!failed) onCamera(cam.id, { monitoring: state });
+          else if (state && failed < replies.length) {
+            onCamera(cam.id, { monitoring: true });
+            toast(`Continuous monitoring runs on ${replies.length - failed} of ${replies.length} channels`, "error");
+          }
+          break;
+        }
+        case "pulseStart": case "pulseStop": case "pulseUpdate": {
+          const p = cameraRun(cam.id).pulse;
+          const ch = channels.find((c) => c.id === p.channelId) ?? channels[0];
+          if (!ch) break;
+          const t = `${COMMAND_TITLE[cmd]} – ${camName} › ${chName(ch)}`;
+          if (cmd === "pulseUpdate") {
+            const reply = await command(t, TOPIC.pulseConfig, pulseConfigPayload(camName, chName(ch), p.config));
+            if (reply) onPulse(cam.id, { valid: reply.ok, message: reply.ok ? "" : reply.message });
+          } else {
+            const reply = await command(t, cmd === "pulseStart" ? TOPIC.pulseStart : TOPIC.pulseStop, pulsePayload(camName, chName(ch)));
+            if (reply?.ok) onPulse(cam.id, { running: cmd === "pulseStart" });
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    } finally {
+      setBusy((b) => { const n = new Set(b); n.delete(key); return n; });
+    }
   };
 
   // ---- files ------------------------------------------------------------------
@@ -881,7 +1017,9 @@ function Studio() {
           onBlurCapture={(e) => markTouched((e.target as HTMLElement).id ?? "")}>
           <Editor node={selected} idx={idx} issues={byNode.get(selected.id) ?? []} mutate={mutate} onNodeMenu={(n, x, y) => openContext(n, x, y)}
             onSelect={select} focus={focus} toast={toast} detailsOpen={detailsOpen} catalog={catalog}
-            run={runMode ? { page: runPage, onPage: setRunPage, camera: cameraRun, channel: channelRun, onChannel, onCommand: runCommand,
+            run={runMode ? { page: (t) => runPages[t], onPage: (t, p) => setRunPages((m) => ({ ...m, [t]: p })),
+              camera: cameraRun, channel: channelRun, live: (id) => live[id] ?? noLive(), now, onChannel, onPulse,
+              onCommand: (n, c) => void runCommand(n, c), busy: (n, c) => busy.has(busyKey(n, c)),
               i2cFiles: testerCtx?.i2cFiles ?? null, i2cDir: testerCtx?.dirs.i2c } : undefined} />
         </main>
         {detailsOpen && (

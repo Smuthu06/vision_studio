@@ -10,6 +10,7 @@
  *   PUT  /api/files/<kind>/<name>[?overwrite=1]  {text}      project / tester only, this PC only
  *   GET  /api/nats                          NATS server + timeout ([nats] in the INI)
  *   POST /api/nats/request   {subject, payload}  request/reply (vision.loadTesterConfig), this PC only
+ *   GET  /api/nats/subscribe?subject=vision.frameInfo.<cm>.<ch|*>  server-sent events, this PC only
  *   GET  /api/manual/<code>                 user manual PDF ([app] manual_dir; falls back to docs/user manual)
  *
  * Folders come from the INI ([app] *_dir), resolved against the INI's folder:
@@ -24,6 +25,7 @@ import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import { manualFor } from "../src/core/manuals";
+import { REQUEST_SUBJECTS } from "../src/core/vision";
 
 type Kind = "project" | "tester" | "bitfile" | "datalogger" | "i2c";
 interface Folder { dir: string; ext: string; writable: boolean }
@@ -120,7 +122,7 @@ function jsonError(text: string): string | null {
 let natsConn: NatsConnection | null = null;
 async function natsRequest(n: { url: string; timeoutMs: number }, subject: string, payload: string) {
   const server = n.url;
-  if (subject !== "vision.loadTesterConfig") return { ok: false as const, failure: { kind: "subject", message: `subject '${subject}' is not allowed`, server } };
+  if (!REQUEST_SUBJECTS.includes(subject)) return { ok: false as const, failure: { kind: "subject", message: `subject '${subject}' is not allowed`, server } };
   try {
     if (!natsConn || natsConn.isClosed()) natsConn = await connect({ servers: n.url.split(","), timeout: n.timeoutMs, name: "Vision Studio (dev)" });
   } catch (e) {
@@ -136,6 +138,44 @@ async function natsRequest(n: { url: string; timeoutMs: number }, subject: strin
     if (code === ErrorCode.Timeout) return { ok: false as const, failure: { kind: "timeout", message: `no reply on ${subject} within ${n.timeoutMs} ms`, server } };
     natsConn = null;
     return { ok: false as const, failure: { kind: "request", message: `request on ${subject} failed: ${(e as Error).message}`, server } };
+  }
+}
+
+/** Same rule as subscription_allowed in src-tauri/src/nats.rs. */
+const subscriptionAllowed = (s: string) => {
+  const t = s.split(".");
+  return t.length === 4 && t[0] === "vision" && t[1] === "frameInfo" && t.slice(2).every((x) => x && !/[\s>]/.test(x)) && !t[2].includes("*");
+};
+
+/** Frame info as server-sent events: latest message per subject, at most every 100 ms (like nats.rs). */
+async function natsSubscribe(n: { url: string; timeoutMs: number }, subject: string, res: ServerResponse) {
+  res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache", Connection: "close" });
+  const emit = (e: object) => res.write(`data: ${JSON.stringify(e)}\n\n`);
+  let closed = false;
+  res.on("close", () => { closed = true; });
+  while (!closed) {
+    try {
+      if (!natsConn || natsConn.isClosed()) natsConn = await connect({ servers: n.url.split(","), timeout: n.timeoutMs, name: "Vision Studio (dev)" });
+      const sub = natsConn.subscribe(subject);
+      emit({ type: "listening" });
+      const latest = new Map<string, string>();
+      const timer = setInterval(() => {
+        if (closed) { sub.unsubscribe(); clearInterval(timer); return; }
+        if (latest.size) {
+          emit({ type: "messages", messages: [...latest].map(([subject, payload]) => ({ subject, payload })) });
+          latest.clear();
+        }
+      }, 100);
+      for await (const m of sub) latest.set(m.subject, new TextDecoder().decode(m.data));
+      clearInterval(timer);
+      if (closed) return;
+      emit({ type: "error", message: "the connection to the NATS server was closed" });
+    } catch (e) {
+      natsConn = null;
+      if (closed) return;
+      emit({ type: "error", message: `can't connect to the NATS server at ${n.url}: ${(e as Error).message}` });
+    }
+    await new Promise((r) => setTimeout(r, 2000));
   }
 }
 
@@ -181,6 +221,13 @@ export function benchApi(root: string): Plugin {
             + "</p>", "text/html; charset=utf-8");
         res.setHeader("Content-Disposition", `inline; filename="${manual.file}"`);
         return send(res, 200, req.method === "HEAD" ? Buffer.alloc(0) : fs.readFileSync(file), "application/pdf");
+      }
+      if (p === "/api/nats/subscribe") {
+        const subject = new URL(req.url ?? "", "http://x").searchParams.get("subject") ?? "";
+        if (req.method !== "GET") return send(res, 405, { kind: "request", message: "Method not allowed" });
+        if (!local) return send(res, 403, { kind: "forbidden", message: "Live data is shown only on the PC running Vision Studio" });
+        if (!subscriptionAllowed(subject)) return send(res, 400, { kind: "subject", message: `subject '${subject}' is not allowed` });
+        return void natsSubscribe(cfg.nats, subject, res);
       }
       if (p === "/api/nats/request") {
         if (req.method !== "POST") return send(res, 405, { kind: "request", message: "Method not allowed" });

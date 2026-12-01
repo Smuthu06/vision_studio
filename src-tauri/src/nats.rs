@@ -1,16 +1,67 @@
-//! NATS request/reply towards the vision backend.
+//! NATS towards the vision backend.
 //!
-//! Start (tester configurations) sends the complete tester JSON as a request on
-//! `vision.loadTesterConfig` and shows the reply. The connection is opened on the first request
-//! and reused; after a failure the next request connects again. Used by the desktop window
-//! (Tauri command `nats_request`) and the web mode (`POST /api/nats/request`, local only).
+//! * Request/reply: Start sends the complete tester JSON on `vision.loadTesterConfig`; the Run
+//!   mode controls send their commands (connect, logging, monitoring, pulse). Desktop: Tauri
+//!   command `nats_request`; web mode: `POST /api/nats/request` (local only).
+//! * Subscriptions: the frame information on `vision.frameInfo.<cameraModel>.<channel>`. The
+//!   backend publishes it for every frame; a subscription keeps the latest message per subject
+//!   and hands them over at most every 100 ms, so the editor redraws ≤ 10 times a second however
+//!   fast the cameras run. Desktop: `nats_subscribe` + `nats-messages` events; web mode:
+//!   `GET /api/nats/subscribe?subject=…` (server-sent events, local only).
+//!
+//! The connection is opened on first use and reused; after a failure it is opened again.
 
+use futures_util::StreamExt;
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
-/// Subjects the editor may send to (the web endpoint accepts nothing else).
-pub const ALLOWED_SUBJECTS: &[&str] = &["vision.loadTesterConfig"];
+/// Subjects the editor may send requests to (anything else is refused).
+/// Keep in step with TOPIC in src/core/vision.ts (unit-tested there).
+pub const ALLOWED_SUBJECTS: &[&str] = &[
+    "vision.loadTesterConfig",
+    "vision.channel.connect",
+    "vision.logging.startStop",
+    "vision.logging.pauseResume",
+    "vision.channel.i2cCheck",
+    "vision.start.pulse",
+    "vision.stop.pulse",
+    "vision.set.pulse.configuration",
+];
+
+/// Subscriptions are allowed on vision.frameInfo.<cameraModel>.<channel or *> only.
+pub fn subscription_allowed(subject: &str) -> bool {
+    let t: Vec<&str> = subject.split('.').collect();
+    t.len() == 4
+        && t[0] == "vision"
+        && t[1] == "frameInfo"
+        && t[2..].iter().all(|x| !x.is_empty() && !x.contains(|c: char| c.is_whitespace() || c == '>'))
+        && !t[2].contains('*')
+}
+
+/// A received message (payload as UTF-8 text, lossy).
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct Msg {
+    pub subject: String,
+    pub payload: String,
+}
+
+/// What a subscription reports.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum SubEvent {
+    /// Subscribed (again, after a reconnect).
+    Listening,
+    /// Can't subscribe right now; tries again every 2 s.
+    Error { message: String },
+    /// The latest message of each subject since the last batch.
+    Messages { messages: Vec<Msg> },
+    /// Nothing happened for 15 s (lets web mode notice a closed browser tab).
+    Ping,
+}
+
+pub const BATCH_EVERY: Duration = Duration::from_millis(100);
 
 #[derive(Serialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -112,6 +163,67 @@ impl Nats {
     }
 }
 
+impl Nats {
+    /// Runs a subscription until `sink` returns false (the receiver is gone).
+    pub async fn subscribe_loop(&self, subject: &str, mut sink: impl FnMut(SubEvent) -> bool) {
+        if !subscription_allowed(subject) {
+            sink(SubEvent::Error { message: format!("subject '{subject}' is not allowed") });
+            return;
+        }
+        loop {
+            let sub = match self.connect().await {
+                Err(f) => Err(f.message),
+                Ok(client) => client.subscribe(subject.to_string()).await
+                    .map_err(|e| format!("can't subscribe to {subject}: {e}")),
+            };
+            let mut sub = match sub {
+                Err(message) => {
+                    if !sink(SubEvent::Error { message }) {
+                        return;
+                    }
+                    *self.client.lock().await = None;
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    continue;
+                }
+                Ok(s) => s,
+            };
+            if !sink(SubEvent::Listening) {
+                return;
+            }
+            let mut latest: BTreeMap<String, String> = BTreeMap::new();
+            let mut tick = tokio::time::interval(BATCH_EVERY);
+            let mut quiet = 0u32;
+            loop {
+                tokio::select! {
+                    m = sub.next() => match m {
+                        Some(m) => { latest.insert(m.subject.to_string(), String::from_utf8_lossy(&m.payload).into_owned()); }
+                        None => break, // connection closed for good: subscribe again
+                    },
+                    _ = tick.tick() => {
+                        let event = if !latest.is_empty() {
+                            quiet = 0;
+                            let messages = std::mem::take(&mut latest).into_iter().map(|(subject, payload)| Msg { subject, payload }).collect();
+                            Some(SubEvent::Messages { messages })
+                        } else {
+                            quiet += 1;
+                            (quiet % 150 == 0).then_some(SubEvent::Ping)
+                        };
+                        if let Some(e) = event {
+                            if !sink(e) {
+                                let _ = sub.unsubscribe().await;
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+            if !sink(SubEvent::Error { message: "the connection to the NATS server was closed".into() }) {
+                return;
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,6 +233,28 @@ mod tests {
         let n = Nats::new("nats://127.0.0.1:1", 200);
         let r = tauri::async_runtime::block_on(n.request("vision.other", b"{}".to_vec()));
         assert_eq!(r.unwrap_err().kind, "subject");
+    }
+
+    #[test]
+    fn allows_frame_info_subscriptions_only() {
+        assert!(subscription_allowed("vision.frameInfo.sample.*"));
+        assert!(subscription_allowed("vision.frameInfo.sample.front"));
+        assert!(!subscription_allowed("vision.frameInfo.*.*"));
+        assert!(!subscription_allowed("vision.frameInfo.>"));
+        assert!(!subscription_allowed("vision.frameInfo.sample.front.extra"));
+        assert!(!subscription_allowed("vision.channel.connect"));
+        assert!(!subscription_allowed("vision.frameInfo.my camera.*"));
+    }
+
+    #[test]
+    fn a_subscription_reports_an_unreachable_server_and_stops_when_asked() {
+        let n = Nats::new("nats://127.0.0.1:1", 300);
+        let mut seen = Vec::new();
+        tauri::async_runtime::block_on(n.subscribe_loop("vision.frameInfo.sample.*", |e| { seen.push(e); false }));
+        assert!(matches!(&seen[..], [SubEvent::Error { message }] if message.contains("127.0.0.1:1")), "{seen:?}");
+        let mut seen = Vec::new();
+        tauri::async_runtime::block_on(n.subscribe_loop("vision.other.x.y", |e| { seen.push(e); true }));
+        assert!(matches!(&seen[..], [SubEvent::Error { message }] if message.contains("not allowed")), "{seen:?}");
     }
 
     #[test]

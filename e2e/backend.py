@@ -1,4 +1,5 @@
-"""End-to-end: Start / Stop sends the tester configuration to the vision backend over NATS.
+"""End-to-end: Start / Stop sends the tester configuration to the vision backend over NATS, and
+the Run mode pages send their commands and show the live frame information.
 
 Runs against the real binary in web mode, with e2e/fake_nats.py as NATS server + backend.
 
@@ -22,6 +23,14 @@ def set_mode(m):
 
 def requests():
     return sorted(glob.glob(os.path.join(RECORD, "request_*.json")), key=lambda p: int(p.rsplit("_", 1)[1].split(".")[0]))
+
+
+def commands():
+    try:
+        with open(os.path.join(RECORD, "commands.jsonl"), encoding="utf-8") as f:
+            return [json.loads(l) for l in f if l.strip()]
+    except FileNotFoundError:
+        return []
 
 
 def start_btn(page):
@@ -116,44 +125,108 @@ with sync_playwright() as p:
     assert page.locator("fieldset.run-locked").count() == 1 and page.locator(".run-pages").count() == 0
     node("Capture_Camera")
     assert page.locator(".run-page.on").inner_text().strip() == "Status"
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Status", "Pulse"]
     cs = page.locator("[data-testid=camera-status]")
     for t in ["Connect All", "Start Logging", "Pause Logging", "Start Continuous Monitoring"]:
         assert cs.locator(".btn", has_text=t).count() == 1, t
     assert cs.locator(".btn", has_text="Pause Logging").is_disabled(), "pause needs logging"
-    assert page.locator("[data-testid=frame-info]").count() == 1
-    cs.locator(".btn", has_text="Start Logging").click()
-    cs.locator(".btn", has_text="Pause Logging").click()
-    assert cs.locator(".btn", has_text="Resume Logging").count() == 1 and "Logging paused" in cs.inner_text()
-    cs.locator(".btn", has_text="Resume Logging").click()
-    cs.locator(".btn", has_text="Stop Logging").click()
-    cs.locator(".btn", has_text="Start Continuous Monitoring").click()
-    assert cs.locator(".btn", has_text="Stop Continuous Monitoring").count() == 1
+    # subscribed to vision.frameInfo.Capture_Camera.* – no frames before Connect
+    page.wait_for_selector("[data-testid=live-state].live-listening")
+    assert "vision.frameInfo.Capture_Camera.*" in cs.locator("[data-testid=live-state]").inner_text()
+    assert "No frame information yet" in page.locator("[data-testid=frame-info]").inner_text()
+    # Connect All → vision.channel.connect; the malformed reply of the specification is understood
     cs.locator(".btn", has_text="Connect All").click()
+    page.wait_for_selector("[data-testid=badge-connected].on")
+    assert commands()[-1] == {"subject": "vision.channel.connect", "payload": {"cameraModels": "Capture_Camera", "channelNames": ["Front"]}}
+    # frames stream in (fake backend: 30 per second), the tree shows the latest values
+    page.wait_for_function("() => { const t = document.querySelector('[data-testid=frame-info]'); return t && t.innerText.includes('Frame_Counter') && t.innerText.includes('streaming'); }", timeout=10000)
+    tree = page.locator("[data-testid=frame-info]")
+    c1 = int(tree.locator("[data-field=Frame_Counter] .ti-val").inner_text())
+    page.wait_for_timeout(700)
+    c2 = int(tree.locator("[data-field=Frame_Counter] .ti-val").inner_text())
+    assert c2 > c1, ("frame counter updates", c1, c2)
+    assert tree.locator("[data-field=Width] .ti-val").inner_text() == "1920" and "VC_0" in tree.inner_text()
+    # logging: start / pause / resume / stop with their topics
+    for btn, badge in [("Start Logging", ".on"), ("Pause Logging", ".warn"), ("Resume Logging", ".on"), ("Stop Logging", ":not(.on)")]:
+        cs.locator(".btn", has_text=btn).click()
+        page.wait_for_selector(f"[data-testid=badge-logging]{badge}")
+    assert [c["payload"]["Action"] for c in commands()[-4:]] == ["start", "pause", "resume", "stop"]
+    assert [c["subject"] for c in commands()[-4:]] == ["vision.logging.startStop", "vision.logging.pauseResume",
+                                                       "vision.logging.pauseResume", "vision.logging.startStop"]
+    # continuous monitoring: vision.channel.i2cCheck for every channel
+    cs.locator(".btn", has_text="Start Continuous Monitoring").click()
+    page.wait_for_selector("[data-testid=badge-monitoring].on")
+    assert commands()[-1] == {"subject": "vision.channel.i2cCheck", "payload": {"cameraModel": "Capture_Camera", "channel": "Front", "state": True}}
+    cs.locator(".btn", has_text="Stop Continuous Monitoring").click()
+    page.wait_for_selector("[data-testid=badge-monitoring]:not(.on)")
+    assert commands()[-1]["payload"]["state"] is False
+    page.screenshot(path=f"{OUT}/run_camera_status.png")
+    # Pulse tab: Update / Start / Stop
+    page.locator(".run-page", has_text="Pulse").click()
+    pulse = page.locator("[data-testid=camera-pulse]")
+    pulse.locator("select[aria-label='Pulse mode']").select_option("Continuous")
+    pulse.locator("label.oe-bit", has_text="11").click()
+    pulse.get_by_test_id("pulse-update").click()
+    page.wait_for_selector("[data-testid=badge-pulse-config].on")
+    sent = commands()[-1]
+    assert sent["subject"] == "vision.set.pulse.configuration", sent
+    assert sent["payload"] == {"Pulse Configuration Cluster": {"T_High_0.1us": 10000, "T_Low_0.1us": 32330,
+        "GPIO_Settings": {"SERDES_ID": "None", "GPIO": 0, "Output_Enable": [False] * 11 + [True]}, "Pulse_Mode": "Continuous"},
+        "Cluster": {"cameraModel": "Capture_Camera", "channelName": "Front"}}, sent
+    pulse.get_by_test_id("pulse-start").click(); page.wait_for_selector("[data-testid=badge-pulse].on")
+    assert commands()[-1] == {"subject": "vision.start.pulse", "payload": {"cameraModel": "Capture_Camera", "channelName": "Front"}}
+    pulse.get_by_test_id("pulse-stop").click(); page.wait_for_selector("[data-testid=badge-pulse]:not(.on)")
+    assert commands()[-1]["subject"] == "vision.stop.pulse"
+    pulse.locator("input[aria-label='T High in 0.1 µs']").fill("0")
+    assert pulse.get_by_test_id("pulse-update").is_disabled() and "T High" in pulse.locator(".run-problems").inner_text()
+    pulse.locator("input[aria-label='T High in 0.1 µs']").fill("10000")
+    page.screenshot(path=f"{OUT}/run_camera_pulse.png")
     page.locator(".run-page", has_text="Configuration").click()
     assert page.locator("fieldset.run-locked").count() == 1 and field_input("Device Resource").is_disabled()
     page.locator(".run-page", has_text="Status").click()
+    # channel: Status · I2C Transaction · Utilities · FTTI I2C
     node("SI0 – Front")
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Status", "I2C Transaction", "Utilities", "FTTI I2C"]
     chs = page.locator("[data-testid=channel-status]")
-    assert page.locator("[data-testid=first-frame-time]").inner_text().startswith("—")
-    chs.locator(".btn", has_text="Get 1st Frame Time").click()
-    send = chs.locator(".btn", has_text="Send")
-    assert send.is_disabled(), "choose a file first"
+    assert page.locator("[data-testid=first-frame-time]").inner_text().startswith("123.940"), "1st frame time from the connect reply"
+    assert "streaming" in page.locator("[data-testid=camera-info]").inner_text()
+    n = len(commands())
+    chs.locator(".btn", has_text="Connect").click()
+    page.wait_for_timeout(300)
+    assert commands()[-1]["payload"] == {"cameraModels": "Capture_Camera", "channelNames": ["Front"]} and len(commands()) == n + 1
+    # commands without a topic yet: written to the log, nothing sent
     chs.locator("select[aria-label='I2C text file']").select_option("front_init.txt")
     assert chs.locator(".path-full").inner_text().replace("\\", "/").endswith("configurations/i2c_configuration/front_init.txt")
-    send.click()
-    chs.locator(".btn", has_text="Connect").click()
-    assert page.locator("[data-testid=camera-info]").count() == 1
+    for t in ["Get Voltage", "Get Current"]:
+        chs.locator(".btn", has_text=t).click()
+    page.locator(".run-page", has_text="I2C Transaction").click()
+    i2c = page.locator("[data-testid=channel-i2c]")
+    i2c.locator("input[aria-label='Slave address (hex)']").fill("zz")
+    assert i2c.locator(".btn", has_text="Execute").is_disabled()
+    i2c.locator("input[aria-label='Slave address (hex)']").fill("50")
+    i2c.locator(".btn", has_text="Execute").click()
+    page.locator(".run-page", has_text="Utilities").click()
+    assert page.locator("[data-testid=channel-utilities]").count() == 1
+    page.locator(".run-page", has_text="Status").click()
+    assert len(commands()) == n + 1, "nothing sent for commands without a topic"
     node("I2C Worker")
     assert page.locator("fieldset.run-locked").count() == 1 and page.locator(".run-pages").count() == 0
-    # the commands are logged (sent to the backend in the next step)
-    page.locator(".bottom-tabs .tab", has_text="Backend").click() if page.locator(".backend-log").count() == 0 else None
+    if page.locator(".backend-log").count() == 0:
+        page.locator(".bottom-tabs .tab", has_text="Backend").click()
     logtext = page.locator(".backend-log").inner_text()
-    for t in ["Start logging – Capture_Camera", "Pause logging", "Resume logging", "Stop logging", "Start continuous monitoring",
-              "Connect all – Capture_Camera", "Get 1st frame time – Capture_Camera › SI0 – Front",
-              "Send I2C file front_init.txt – Capture_Camera › SI0 – Front", "Connect – Capture_Camera › SI0 – Front"]:
+    for t in ["Connect all – Capture_Camera: connected", "Start logging – Capture_Camera: Done", "Set pulse configuration – Capture_Camera › Front: valid configuration",
+              "Get voltage – Capture_Camera › Front (not sent", "I2C transaction – Capture_Camera › Front (not sent"]:
         assert t in logtext, (t, logtext)
+    # the backend refuses a command → state unchanged, its message shown
+    set_mode("error")
+    node("Pass_Camera")
+    page.locator("[data-testid=camera-status] .btn", has_text="Connect All").click()
+    page.wait_for_selector(".toast:has-text('camera not found')")
+    assert page.locator("[data-testid=badge-connected]:not(.on)").count() == 1
+    set_mode("ok")
     # structural edits are refused: Delete key, Ctrl+D, Ctrl+Z, right-click menu
     rows = page.locator(".tree-row").count()
+    node("Capture_Camera")
     node("VC0 – Front")
     page.locator(".tree").press("Delete"); page.locator(".tree").press("Control+d"); page.locator(".tree").press("Control+z")
     page.wait_for_timeout(200)

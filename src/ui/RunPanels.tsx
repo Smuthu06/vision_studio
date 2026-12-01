@@ -1,50 +1,112 @@
 /**
- * Run mode (after Start): the Status pages of camera models and channels, with the controls
- * that talk to the vision backend and the indicators that show what it reports.
+ * Run mode (after Start): the pages of camera models and channels, with the controls that talk
+ * to the vision backend and the indicators that show what it reports.
+ *
+ *   Camera model: Configuration · Status · Pulse
+ *   Channel:      Configuration · Status · I2C Transaction · Utilities · FTTI I2C
  */
 import { useState, type ReactNode } from "react";
 import type { CNode } from "../core/model";
-import type { Json } from "../core/schema";
-import { Icon } from "./icons";
+import {
+  OUTPUT_ENABLE_COUNT, PULSE_MODES, SERDES_IDS, defaultPulseConfig, pulseConfigProblems, type FrameRow, type PulseConfig,
+} from "../core/vision";
+import { Icon, type UiIconName } from "./icons";
 
+// ------------------------------------------------------------------------------------ state
+export interface PulseRun {
+  channelId: string;               // channel the pulse commands are for ("" = first channel)
+  config: PulseConfig;
+  running: boolean;
+  valid: boolean | null;           // reply of the last Update
+  message: string;
+}
 /** What the run knows about a camera model (per tester node id). */
 export interface CameraRun {
   connected: boolean;
   logging: "off" | "on" | "paused";
   monitoring: boolean;
-  frameInfo: Json | null;          // tree indicator: frame information reported by the backend
+  pulse: PulseRun;
+}
+
+export interface I2cTransaction {
+  slave: string;                   // hex, without 0x
+  mode: "8 Bit" | "16 Bit";
+  operation: "Read" | "Write";
+  bytes: number;                   // number of bytes to read
+  input: string;                   // data to write (hex bytes)
+  response: string;
 }
 /** What the run knows about a channel. */
 export interface ChannelRun {
   connected: boolean;
-  firstFrameMs: number | null;     // 1st frame time (floating point indicator)
+  firstFrameMs: number | null;
+  power: "Enable" | "Disable";
+  powerResponse: string;
   i2cFile: string;                 // chosen I2C text file (name in the I2C folder)
-  cameraInfo: Json | null;         // tree indicator: information of the camera on this channel
+  fileDone: boolean | null;        // Completed? LED
+  fileResponse: string;
+  voltage: number | null;
+  current: number | null;
+  i2c: I2cTransaction;
 }
-export const newCameraRun = (): CameraRun => ({ connected: false, logging: "off", monitoring: false, frameInfo: null });
-export const newChannelRun = (): ChannelRun => ({ connected: false, firstFrameMs: null, i2cFile: "", cameraInfo: null });
 
-/** Commands of the Status pages (sent to the backend in the next step). */
+/** Live frame information of a camera model, from vision.frameInfo.<cameraModel>.*. */
+export interface LiveFrames {
+  state: "off" | "connecting" | "listening" | "error";
+  subject: string;
+  message?: string;
+  /** By channel name: the latest frames and when they arrived (ms since epoch). */
+  channels: Record<string, { at: number; frames: FrameRow[] }>;
+}
+
+export const newCameraRun = (): CameraRun => ({
+  connected: false, logging: "off", monitoring: false,
+  pulse: { channelId: "", config: defaultPulseConfig(), running: false, valid: null, message: "" },
+});
+export const newChannelRun = (): ChannelRun => ({
+  connected: false, firstFrameMs: null, power: "Enable", powerResponse: "", i2cFile: "", fileDone: null, fileResponse: "",
+  voltage: null, current: null,
+  i2c: { slave: "50", mode: "16 Bit", operation: "Read", bytes: 1, input: "", response: "" },
+});
+export const noLive = (subject = ""): LiveFrames => ({ state: "off", subject, channels: {} });
+
+/** Commands of the run pages. */
 export type RunCommand =
   | "connectAll" | "startLogging" | "stopLogging" | "pauseLogging" | "resumeLogging" | "startMonitoring" | "stopMonitoring"
-  | "getFirstFrameTime" | "sendI2c" | "connect";
+  | "pulseStart" | "pulseStop" | "pulseUpdate"
+  | "connect" | "firstFrame" | "cameraPower" | "sendFile" | "getVoltage" | "getCurrent" | "i2cExecute";
 
 export const COMMAND_TITLE: Record<RunCommand, string> = {
   connectAll: "Connect all", startLogging: "Start logging", stopLogging: "Stop logging", pauseLogging: "Pause logging",
   resumeLogging: "Resume logging", startMonitoring: "Start continuous monitoring", stopMonitoring: "Stop continuous monitoring",
-  getFirstFrameTime: "Get 1st frame time", sendI2c: "Send I2C file", connect: "Connect",
+  pulseStart: "Start pulse", pulseStop: "Stop pulse", pulseUpdate: "Set pulse configuration",
+  connect: "Connect", firstFrame: "Get 1st frame time", cameraPower: "Camera power", sendFile: "Send I2C file",
+  getVoltage: "Get voltage", getCurrent: "Get current", i2cExecute: "I2C transaction",
 };
 
-// ------------------------------------------------------------------------------------ pages
-export type RunPage = "status" | "config";
+/** A data age after which a channel's frame information counts as stale (no frames). */
+export const STALE_MS = 2000;
 
-/** Configuration | Status switch of camera models and channels in Run mode. */
-export function RunPages({ page, onPage }: { page: RunPage; onPage: (p: RunPage) => void }) {
+// ------------------------------------------------------------------------------------ pages
+export type RunPage = "config" | "status" | "pulse" | "i2c" | "utilities" | "ftti";
+const PAGE: Record<RunPage, { label: string; icon: UiIconName }> = {
+  config: { label: "Configuration", icon: "gear" },
+  status: { label: "Status", icon: "activity" },
+  pulse: { label: "Pulse", icon: "pulse" },
+  i2c: { label: "I2C Transaction", icon: "swap" },
+  utilities: { label: "Utilities", icon: "tool" },
+  ftti: { label: "FTTI I2C", icon: "timer" },
+};
+export const CAMERA_PAGES: RunPage[] = ["config", "status", "pulse"];
+export const CHANNEL_PAGES: RunPage[] = ["config", "status", "i2c", "utilities", "ftti"];
+
+/** The page switch of camera models and channels in Run mode. */
+export function RunPages({ pages, page, onPage }: { pages: RunPage[]; page: RunPage; onPage: (p: RunPage) => void }) {
   return (
     <div className="run-pages" role="tablist" aria-label="Run mode pages">
-      {(["config", "status"] as const).map((p) => (
+      {pages.map((p) => (
         <button key={p} role="tab" aria-selected={page === p} className={`run-page ${page === p ? "on" : ""}`} onClick={() => onPage(p)}>
-          <Icon name={p === "config" ? "gear" : "activity"} size={15} />{p === "config" ? "Configuration" : "Status"}
+          <Icon name={PAGE[p].icon} size={15} />{PAGE[p].label}
         </button>
       ))}
     </div>
@@ -61,117 +123,363 @@ export function LockedConfig({ children }: { children: ReactNode }) {
   );
 }
 
+/** Props every page gets. */
+interface Cmd { onCommand: (c: RunCommand) => void; busy: (c: RunCommand) => boolean }
+
+/** A button that sends a command and shows a spinner until the reply. */
+function CmdButton({ cmd, c, icon, label, primary, danger, disabled, title, testId }: {
+  cmd: Cmd; c: RunCommand; icon: UiIconName; label: string; primary?: boolean; danger?: boolean; disabled?: boolean; title?: string; testId?: string;
+}) {
+  const busy = cmd.busy(c);
+  return (
+    <button className={`btn ${primary ? "btn-primary" : ""} ${danger ? "btn-danger" : ""}`} disabled={disabled || busy} title={title}
+      aria-busy={busy} data-testid={testId} onClick={() => cmd.onCommand(c)}>
+      <Icon name={busy ? "spinner" : icon} size={15} className={busy ? "spin" : undefined} />{label}
+    </button>
+  );
+}
+
+function Card({ title, children, testId, actions }: { title: string; children: ReactNode; testId?: string; actions?: ReactNode }) {
+  return (
+    <section className="card run-card" data-testid={testId}>
+      <div className="run-card-head"><h3 className="card-title">{title}</h3>{actions}</div>
+      {children}
+    </section>
+  );
+}
+
+function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
+  return <label className={`run-field ${wide ? "wide" : ""}`}><span className="run-field-label">{label}</span>{children}</label>;
+}
+
+function Badge({ on, warn, bad, label, testId }: { on: boolean; warn?: boolean; bad?: boolean; label: string; testId?: string }) {
+  return <span className={`run-badge ${on ? "on" : bad ? "bad" : warn ? "warn" : ""}`} data-testid={testId}><span className="dot" />{label}</span>;
+}
+
+/** A read-only value box (LabVIEW indicator). */
+function Indicator({ value, unit, label, testId, wide }: { value: string; unit?: string; label: string; testId?: string; wide?: boolean }) {
+  return (
+    <output className={`indicator indicator-num ${wide ? "wide" : ""}`} data-testid={testId} aria-label={label}>
+      {value}{unit && <span className="unit">{unit}</span>}
+    </output>
+  );
+}
+
+const fmt = (v: number | null, digits = 3) => (v === null ? "—" : Number.isInteger(v) ? String(v) : v.toFixed(digits));
+
+/** Commands whose NATS topic isn't specified yet: they are logged, not sent. */
+export const NOT_YET: ReadonlySet<RunCommand> = new Set(["firstFrame", "cameraPower", "sendFile", "getVoltage", "getCurrent", "i2cExecute"]);
+const pendingTitle = "The NATS topic of this command follows – for now it is written to the Backend log, not sent";
+
 // ------------------------------------------------------------------------------- camera model
-export function CameraStatus({ node, state, onCommand }: { node: CNode; state: CameraRun; onCommand: (c: RunCommand) => void }) {
+export function CameraStatus({ node, state, live, now, cmd }: {
+  node: CNode; state: CameraRun; live: LiveFrames; now: number; cmd: Cmd;
+}) {
   const logging = state.logging;
+  const channels = node.children.filter((c) => c.type === "testerChannel");
   return (
     <div className="run-status" data-testid="camera-status">
-      <section className="card">
-        <h3 className="card-title">Controls</h3>
+      <Card title="Controls">
         <div className="run-controls">
-          <button className="btn btn-primary" onClick={() => onCommand("connectAll")}><Icon name="link" size={15} />Connect All</button>
-          <button className={`btn ${logging !== "off" ? "btn-danger" : ""}`} onClick={() => onCommand(logging === "off" ? "startLogging" : "stopLogging")}>
-            <Icon name={logging === "off" ? "record" : "stop"} size={15} />{logging === "off" ? "Start Logging" : "Stop Logging"}
-          </button>
-          <button className="btn" disabled={logging === "off"} onClick={() => onCommand(logging === "paused" ? "resumeLogging" : "pauseLogging")}
-            title={logging === "off" ? "Start logging first" : undefined}>
-            <Icon name={logging === "paused" ? "play" : "pause"} size={15} />{logging === "paused" ? "Resume Logging" : "Pause Logging"}
-          </button>
-          <button className={`btn ${state.monitoring ? "btn-danger" : ""}`} onClick={() => onCommand(state.monitoring ? "stopMonitoring" : "startMonitoring")}>
-            <Icon name={state.monitoring ? "stop" : "activity"} size={15} />{state.monitoring ? "Stop Continuous Monitoring" : "Start Continuous Monitoring"}
-          </button>
+          <CmdButton cmd={cmd} c="connectAll" icon="link" label="Connect All" primary disabled={!channels.length}
+            title={channels.length ? `Connect ${channels.length} channel(s)` : "This camera model has no channels"} />
+          <CmdButton cmd={cmd} c={logging === "off" ? "startLogging" : "stopLogging"} icon={logging === "off" ? "record" : "stop"}
+            label={logging === "off" ? "Start Logging" : "Stop Logging"} danger={logging !== "off"} />
+          <CmdButton cmd={cmd} c={logging === "paused" ? "resumeLogging" : "pauseLogging"} icon={logging === "paused" ? "play" : "pause"}
+            label={logging === "paused" ? "Resume Logging" : "Pause Logging"} disabled={logging === "off"}
+            title={logging === "off" ? "Start logging first" : undefined} />
+          <CmdButton cmd={cmd} c={state.monitoring ? "stopMonitoring" : "startMonitoring"} icon={state.monitoring ? "stop" : "activity"}
+            label={state.monitoring ? "Stop Continuous Monitoring" : "Start Continuous Monitoring"} danger={state.monitoring}
+            disabled={!channels.length} />
         </div>
         <div className="run-badges">
-          <Badge on={state.connected} label={state.connected ? "Connected" : "Not connected"} />
-          <Badge on={logging === "on"} warn={logging === "paused"} label={logging === "on" ? "Logging" : logging === "paused" ? "Logging paused" : "Not logging"} />
-          <Badge on={state.monitoring} label={state.monitoring ? "Monitoring" : "Not monitoring"} />
+          <Badge on={state.connected} label={state.connected ? "Connected" : "Not connected"} testId="badge-connected" />
+          <Badge on={logging === "on"} warn={logging === "paused"} label={logging === "on" ? "Logging" : logging === "paused" ? "Logging paused" : "Not logging"} testId="badge-logging" />
+          <Badge on={state.monitoring} label={state.monitoring ? "Monitoring" : "Not monitoring"} testId="badge-monitoring" />
         </div>
-      </section>
-      <section className="card">
-        <h3 className="card-title">Frame information</h3>
-        <TreeIndicator data={state.frameInfo} testId="frame-info"
-          empty={`The frame information of ${String(node.params.name || "this camera model")} appears here when the backend reports it.`} />
-      </section>
+      </Card>
+      <Card title="Streaming status" actions={<LiveState live={live} />}>
+        <StreamingTree board={String(node.params.fpgaBoardName || node.params.name || "Camera model")} live={live} now={now}
+          channels={channels.map((c) => String(c.params.channelName ?? ""))} testId="frame-info" />
+      </Card>
+    </div>
+  );
+}
+
+/** Pulse tab of a camera model: the pulse generation of one of its channels. */
+export function CameraPulse({ node, state, onPulse, cmd }: {
+  node: CNode; state: CameraRun; onPulse: (patch: Partial<PulseRun>) => void; cmd: Cmd;
+}) {
+  const channels = node.children.filter((c) => c.type === "testerChannel");
+  const p = state.pulse;
+  const c = p.config;
+  const set = (patch: Partial<PulseConfig>) => onPulse({ config: { ...c, ...patch }, valid: null, message: "" });
+  const problems = pulseConfigProblems(c);
+  const chId = channels.some((ch) => ch.id === p.channelId) ? p.channelId : channels[0]?.id ?? "";
+  const us = (v: number) => (Number.isFinite(v) ? `= ${(v / 10).toLocaleString(undefined, { maximumFractionDigits: 1 })} µs` : "");
+  const intInput = (v: number, onV: (n: number) => void, label: string, min = 0) => (
+    <input type="number" className="run-input num" aria-label={label} min={min} step={1} value={Number.isFinite(v) ? v : ""}
+      onChange={(e) => onV(e.target.value === "" ? NaN : Number(e.target.value))} />
+  );
+  if (!channels.length)
+    return <div className="run-status"><Card title="Pulse configuration"><p className="muted">This camera model has no channels.</p></Card></div>;
+  return (
+    <div className="run-status" data-testid="camera-pulse">
+      <Card title="Pulse configuration">
+        <div className="run-grid">
+          <Field label="Channel">
+            <select className="run-input" aria-label="Pulse channel" value={chId} onChange={(e) => onPulse({ channelId: e.target.value, valid: null, message: "" })}>
+              {channels.map((ch) => <option key={ch.id} value={ch.id}>{String(ch.params.channelName || ch.params.channel)} ({String(ch.params.channel)})</option>)}
+            </select>
+          </Field>
+          <Field label="Pulse Mode">
+            <select className="run-input" aria-label="Pulse mode" value={c.mode} onChange={(e) => set({ mode: e.target.value })}>
+              {[...new Set([...PULSE_MODES, c.mode])].map((m) => <option key={m}>{m}</option>)}
+            </select>
+          </Field>
+          <Field label="T High (0.1 µs)">
+            <div className="run-inline">{intInput(c.tHigh, (v) => set({ tHigh: v }), "T High in 0.1 µs", 1)}<span className="muted small">{us(c.tHigh)}</span></div>
+          </Field>
+          <Field label="T Low (0.1 µs)">
+            <div className="run-inline">{intInput(c.tLow, (v) => set({ tLow: v }), "T Low in 0.1 µs", 1)}<span className="muted small">{us(c.tLow)}</span></div>
+          </Field>
+          <Field label="SerDes ID">
+            <select className="run-input" aria-label="SerDes ID" value={c.serdesId} onChange={(e) => set({ serdesId: e.target.value })}>
+              {[...new Set([...SERDES_IDS, c.serdesId])].map((m) => <option key={m}>{m}</option>)}
+            </select>
+          </Field>
+          <Field label="GPIO">{intInput(c.gpio, (v) => set({ gpio: v }), "GPIO")}</Field>
+          <Field label="Output Enable" wide>
+            <div className="output-enable" role="group" aria-label="Output enable">
+              {c.outputEnable.slice(0, OUTPUT_ENABLE_COUNT).map((on, i) => (
+                <label key={i} className={`oe-bit ${on ? "on" : ""}`} title={`Output ${i}`}>
+                  <input type="checkbox" checked={on} aria-label={`Output ${i}`}
+                    onChange={(e) => set({ outputEnable: c.outputEnable.map((v, j) => (j === i ? e.target.checked : v)) })} />
+                  <span className="oe-box" /><span className="oe-num">{i}</span>
+                </label>
+              ))}
+            </div>
+          </Field>
+        </div>
+        {problems.length > 0 && <div className="run-problems" role="alert"><Icon name="warning" size={14} />{problems.join(" · ")}</div>}
+        <div className="run-controls run-controls-split">
+          <div className="run-controls">
+            <CmdButton cmd={cmd} c="pulseStart" icon="play" label="Start" primary disabled={p.running} testId="pulse-start" />
+            <CmdButton cmd={cmd} c="pulseStop" icon="stop" label="Stop" danger={p.running} testId="pulse-stop" />
+          </div>
+          <CmdButton cmd={cmd} c="pulseUpdate" icon="refresh" label="Update" disabled={problems.length > 0} testId="pulse-update"
+            title="Send this pulse configuration to the backend" />
+        </div>
+        <div className="run-badges">
+          <Badge on={p.running} label={p.running ? "Pulse running" : "Pulse stopped"} testId="badge-pulse" />
+          <Badge on={p.valid === true} bad={p.valid === false} testId="badge-pulse-config"
+            label={p.valid === null ? "Configuration not sent" : p.valid ? "Valid configuration" : `Invalid configuration${p.message ? ` – ${p.message}` : ""}`} />
+        </div>
+      </Card>
     </div>
   );
 }
 
 // ------------------------------------------------------------------------------------ channel
-export function ChannelStatus({ node, state, i2cFiles, i2cDir, onState, onCommand }: {
-  node: CNode; state: ChannelRun; i2cFiles: string[] | null; i2cDir: string | undefined;
-  onState: (patch: Partial<ChannelRun>) => void; onCommand: (c: RunCommand) => void;
+export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir, onState, cmd }: {
+  node: CNode; camera: CNode | undefined; state: ChannelRun; live: LiveFrames; now: number;
+  i2cFiles: string[] | null; i2cDir: string | undefined; onState: (patch: Partial<ChannelRun>) => void; cmd: Cmd;
 }) {
   const sep = i2cDir?.includes("\\") ? "\\" : "/";
-  const full = state.i2cFile && i2cDir ? `${i2cDir.replace(/[\\/]+$/, "")}${sep}${state.i2cFile}` : state.i2cFile;
-  const ch = `${String(node.params.channel ?? "")}${node.params.channelName ? ` – ${node.params.channelName}` : ""}`;
+  const full = state.i2cFile && i2cDir ? `${i2cDir.replace(/[\\/]+$/, "")}${sep}${state.i2cFile}` : "";
+  const name = String(node.params.channelName ?? "");
   return (
     <div className="run-status" data-testid="channel-status">
-      <section className="card">
-        <h3 className="card-title">1st frame time</h3>
+      <Card title="First valid frame">
         <div className="run-row">
-          <output className="indicator indicator-num" data-testid="first-frame-time" aria-label="1st frame time in milliseconds">
-            {state.firstFrameMs === null ? "—" : state.firstFrameMs.toFixed(3)}<span className="unit">ms</span>
-          </output>
-          <button className="btn" onClick={() => onCommand("getFirstFrameTime")}><Icon name="clock" size={15} />Get 1st Frame Time</button>
+          <Field label="First Frame time (ms)">
+            <Indicator value={fmt(state.firstFrameMs)} unit="ms" label="1st frame time in milliseconds" testId="first-frame-time" wide />
+          </Field>
+          <CmdButton cmd={cmd} c="firstFrame" icon="clock" label="Execute" title={pendingTitle} />
         </div>
-      </section>
-      <section className="card">
-        <h3 className="card-title">Send I2C commands</h3>
+      </Card>
+      <Card title="Camera power">
         <div className="run-row">
-          <div className="path-control">
-            <Icon name="file" size={15} className="muted" />
-            <select aria-label="I2C text file" value={state.i2cFile} onChange={(e) => onState({ i2cFile: e.target.value })}>
-              <option value="">{i2cFiles?.length ? "Choose an I2C text file…" : "No .txt files in the I2C folder"}</option>
-              {(i2cFiles ?? []).map((f) => <option key={f} value={f}>{f}</option>)}
+          <Field label="State">
+            <select className="run-input" aria-label="Camera power state" value={state.power}
+              onChange={(e) => onState({ power: e.target.value as ChannelRun["power"] })}>
+              <option>Enable</option><option>Disable</option>
             </select>
-          </div>
-          <button className="btn btn-primary" disabled={!state.i2cFile} onClick={() => onCommand("sendI2c")}><Icon name="send" size={15} />Send</button>
+          </Field>
+          <CmdButton cmd={cmd} c="cameraPower" icon="power" label="Execute" title={pendingTitle} />
+        </div>
+        <Field label="Response" wide><output className="run-response" data-testid="power-response">{state.powerResponse}</output></Field>
+      </Card>
+      <Card title="Send file">
+        <div className="run-row">
+          <Field label="I2C File Path" wide>
+            <div className="path-control">
+              <Icon name="file" size={15} className="muted" />
+              <select aria-label="I2C text file" value={state.i2cFile} onChange={(e) => onState({ i2cFile: e.target.value, fileDone: null, fileResponse: "" })}>
+                <option value="">{i2cFiles?.length ? "Choose an I2C text file…" : "No .txt files in the I2C folder"}</option>
+                {(i2cFiles ?? []).map((f) => <option key={f} value={f}>{f}</option>)}
+              </select>
+            </div>
+          </Field>
+          <Field label="Completed?">
+            <span className={`led ${state.fileDone === true ? "on" : state.fileDone === false ? "bad" : ""}`} data-testid="file-done"
+              role="img" aria-label={state.fileDone === null ? "not sent" : state.fileDone ? "completed" : "failed"} />
+          </Field>
         </div>
         <div className="path-full muted" title={full || i2cDir}>{full || (i2cDir ? `Folder: ${i2cDir}` : "")}</div>
-      </section>
-      <section className="card">
-        <h3 className="card-title">Camera</h3>
         <div className="run-row">
-          <button className="btn btn-primary" onClick={() => onCommand("connect")}><Icon name="link" size={15} />Connect</button>
-          <Badge on={state.connected} label={state.connected ? "Connected" : "Not connected"} />
+          <Field label="Response" wide><output className="run-response" data-testid="file-response">{state.fileResponse}</output></Field>
+          <CmdButton cmd={cmd} c="sendFile" icon="send" label="Execute" disabled={!state.i2cFile} title={pendingTitle} />
         </div>
-        <TreeIndicator data={state.cameraInfo} testId="camera-info"
-          empty={`The information of the camera on ${ch || "this channel"} appears here after Connect.`} />
-      </section>
+      </Card>
+      <Card title="Power measurements">
+        <div className="run-measure">
+          <CmdButton cmd={cmd} c="getVoltage" icon="bolt" label="Get Voltage" title={pendingTitle} />
+          <Field label="Voltage (V)"><Indicator value={fmt(state.voltage)} unit="V" label="Voltage in volts" testId="voltage" /></Field>
+          <CmdButton cmd={cmd} c="getCurrent" icon="gauge" label="Get Current" title={pendingTitle} />
+          <Field label="Current (A)"><Indicator value={fmt(state.current)} unit="A" label="Current in amperes" testId="current" /></Field>
+        </div>
+      </Card>
+      <Card title="Streaming status" actions={<div className="run-row">
+        <Badge on={state.connected} label={state.connected ? "Connected" : "Not connected"} testId="badge-channel-connected" />
+        <CmdButton cmd={cmd} c="connect" icon="link" label="Connect" primary testId="channel-connect" />
+      </div>}>
+        <StreamingTree board={String(camera?.params.fpgaBoardName || camera?.params.name || "Camera model")} live={live} now={now}
+          channels={[name]} testId="camera-info" />
+        <LiveState live={live} />
+      </Card>
     </div>
   );
 }
 
-function Badge({ on, warn, label }: { on: boolean; warn?: boolean; label: string }) {
-  return <span className={`run-badge ${on ? "on" : warn ? "warn" : ""}`}><span className="dot" />{label}</span>;
-}
-
-// ---------------------------------------------------------------------------- tree indicator
-/** Read-only tree of what the backend reports (objects and arrays fold). */
-export function TreeIndicator({ data, empty, testId }: { data: Json | null; empty: string; testId?: string }) {
-  if (data === null || data === undefined || (typeof data === "object" && !Object.keys(data).length))
-    return <div className="tree-indicator empty muted" data-testid={testId}><Icon name="info" size={15} />{empty}</div>;
+/** I2C Transaction tab of a channel. */
+export function ChannelI2c({ state, onState, cmd }: { state: ChannelRun; onState: (patch: Partial<ChannelRun>) => void; cmd: Cmd }) {
+  const t = state.i2c;
+  const set = (patch: Partial<I2cTransaction>) => onState({ i2c: { ...t, ...patch } });
+  const slaveOk = /^[0-9a-f]{1,2}$/i.test(t.slave) && parseInt(t.slave, 16) <= 0x7f;
+  const bytesOk = Number.isInteger(t.bytes) && t.bytes >= 1 && t.bytes <= 256;
+  const dataOk = t.operation === "Read" || /^\s*(0x)?[0-9a-f]{1,2}([\s,;]+(0x)?[0-9a-f]{1,2})*\s*$/i.test(t.input);
+  const problems = [
+    !slaveOk && "Slave Address must be a hex number 0–7F",
+    t.operation === "Read" && !bytesOk && "Number of Bytes to Read must be 1–256",
+    !dataOk && "Input Data must be hex bytes, e.g. 0x2E 0x0E",
+  ].filter(Boolean) as string[];
   return (
-    <div className="tree-indicator" data-testid={testId} role="tree">
-      {typeof data === "object" ? Object.entries(data).map(([k, v]) => <TreeItem key={k} name={k} value={v} depth={0} />)
-        : <TreeItem name="value" value={data} depth={0} />}
+    <div className="run-status" data-testid="channel-i2c">
+      <Card title="I2C transaction">
+        <div className="run-grid">
+          <Field label="Slave Address">
+            <div className="hex-input"><span className="muted">0x</span>
+              <input className="run-input" aria-label="Slave address (hex)" value={t.slave} maxLength={2} spellCheck={false}
+                onChange={(e) => set({ slave: e.target.value.trim() })} aria-invalid={!slaveOk} />
+            </div>
+          </Field>
+          <Field label="Mode">
+            <select className="run-input" aria-label="Register address mode" value={t.mode} onChange={(e) => set({ mode: e.target.value as I2cTransaction["mode"] })}>
+              <option>8 Bit</option><option>16 Bit</option>
+            </select>
+          </Field>
+          <Field label="Operation">
+            <select className="run-input" aria-label="Operation" value={t.operation} onChange={(e) => set({ operation: e.target.value as I2cTransaction["operation"] })}>
+              <option>Read</option><option>Write</option>
+            </select>
+          </Field>
+          <Field label="Number of Bytes to Read">
+            <input type="number" className="run-input num" aria-label="Number of bytes to read" min={1} max={256} step={1}
+              disabled={t.operation !== "Read"} value={Number.isFinite(t.bytes) ? t.bytes : ""}
+              onChange={(e) => set({ bytes: e.target.value === "" ? NaN : Number(e.target.value) })} />
+          </Field>
+          <Field label="Input Data" wide>
+            <textarea className="run-input run-text" aria-label="Input data" rows={4} spellCheck={false} value={t.input}
+              placeholder={t.operation === "Write" ? "Register address and data, e.g. 0x2E 0x0E" : "Register address, e.g. 0x2E"}
+              onChange={(e) => set({ input: e.target.value })} />
+          </Field>
+          <Field label="Response" wide>
+            <output className="run-response run-text" data-testid="i2c-response">{t.response}</output>
+          </Field>
+        </div>
+        {problems.length > 0 && <div className="run-problems" role="alert"><Icon name="warning" size={14} />{problems.join(" · ")}</div>}
+        <div className="run-controls run-controls-end">
+          <CmdButton cmd={cmd} c="i2cExecute" icon="send" label="Execute" primary disabled={problems.length > 0} title={pendingTitle} />
+        </div>
+      </Card>
     </div>
   );
 }
 
-function TreeItem({ name, value, depth }: { name: string; value: Json; depth: number }) {
-  const [open, setOpen] = useState(depth < 1);
-  const branch = value !== null && typeof value === "object";
-  const entries = branch ? (Array.isArray(value) ? value.map((v, i) => [`[${i}]`, v] as const) : Object.entries(value)) : [];
+/** Tabs whose content is specified later. */
+export function RunPlaceholder({ page }: { page: RunPage }) {
   return (
-    <div role="treeitem" aria-expanded={branch ? open : undefined}>
-      <div className="ti-row" style={{ paddingLeft: 8 + depth * 16 }} onClick={() => branch && setOpen(!open)}>
-        <span className="ti-twisty">{branch && <Icon name={open ? "chevronDown" : "chevronRight"} size={13} />}</span>
-        <span className="ti-key">{name}</span>
-        {branch ? <span className="ti-meta muted">{Array.isArray(value) ? `${value.length} items` : `${entries.length} fields`}</span>
-          : <span className="ti-val">{value === null ? "null" : String(value)}</span>}
-      </div>
-      {branch && open && entries.map(([k, v]) => <TreeItem key={k} name={k} value={v} depth={depth + 1} />)}
+    <div className="run-status" data-testid={`channel-${page}`}>
+      <Card title={PAGE[page].label}>
+        <div className="tree-indicator empty muted"><Icon name="info" size={15} />The {PAGE[page].label} page follows when its requirements are available.</div>
+      </Card>
+    </div>
+  );
+}
+
+// --------------------------------------------------------------------------- live data views
+function LiveState({ live }: { live: LiveFrames }) {
+  const text = live.state === "listening" ? "Live" : live.state === "connecting" ? "Connecting…" : live.state === "error" ? live.message ?? "No live data" : "Not listening";
+  return (
+    <span className={`live-state live-${live.state}`} title={live.subject} data-testid="live-state">
+      <span className="dot" />{text}{live.subject && live.state !== "error" && <code>{live.subject}</code>}
+    </span>
+  );
+}
+
+const FIELDS: Array<[keyof FrameRow, string, number]> = [
+  ["bitRate", "BitRate_Gbps", 4], ["fps", "FPS", 4], ["frameCounter", "Frame_Counter", 0], ["imageHeight", "Height", 0],
+  ["imageWidth", "Width", 0], ["frameDrops", "Frame_Drop_Counter", 0],
+];
+
+/**
+ * The streaming status tree (as on the bench PC): board › channel › VC › values.
+ * A channel without frames for STALE_MS is shown as stale.
+ */
+export function StreamingTree({ board, channels, live, now, testId }: {
+  board: string; channels: string[]; live: LiveFrames; now: number; testId?: string;
+}) {
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  const toggle = (k: string) => setClosed((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const row = (key: string, depth: number, icon: UiIconName, label: string, branch: boolean, extra?: ReactNode, cls = "") => (
+    <div className={`ti-row ${cls}`} style={{ paddingLeft: 8 + depth * 18 }} onClick={() => branch && toggle(key)} role="treeitem"
+      aria-expanded={branch ? !closed.has(key) : undefined}>
+      <span className="ti-twisty">{branch && <Icon name={closed.has(key) ? "chevronRight" : "chevronDown"} size={13} />}</span>
+      <Icon name={icon} size={14} className="ti-icon" />
+      <span className="ti-key">{label}</span>{extra}
+    </div>
+  );
+  return (
+    <div className="tree-indicator streaming" role="tree" data-testid={testId}>
+      <div className="ti-head"><span>Streaming status</span><span>Value</span></div>
+      {row("b", 0, "board", board, true)}
+      {!closed.has("b") && channels.map((ch) => {
+        const data = live.channels[ch];
+        const stale = !data || now - data.at > STALE_MS;
+        const age = data ? `${Math.max(0, Math.round((now - data.at) / 1000))} s ago` : "no frames";
+        return (
+          <div key={ch} data-channel={ch} className={stale ? "stale" : ""}>
+            {row(`c:${ch}`, 1, "stream", ch || "(channel)", true,
+              <span className="ti-meta muted">{stale ? age : "streaming"}</span>)}
+            {!closed.has(`c:${ch}`) && (data?.frames.length ? data.frames.map((f) => {
+              const k = `v:${ch}:${f.vc}`;
+              return (
+                <div key={k}>
+                  {row(k, 2, "vc", `VC_${f.vc}`, true)}
+                  {!closed.has(k) && FIELDS.map(([field, label, digits]) => (
+                    <div key={field} className="ti-row" style={{ paddingLeft: 8 + 3 * 18 }} data-field={label}>
+                      <span className="ti-twisty" /><span className={`led small ${stale ? "" : "on"}`} />
+                      <span className="ti-key">{label}</span>
+                      <span className="ti-val">{fmt(f[field] as number | null, digits)}</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            }) : <div className="ti-row muted" style={{ paddingLeft: 8 + 2 * 18 + 20 }}>No frame information yet</div>)}
+          </div>
+        );
+      })}
     </div>
   );
 }

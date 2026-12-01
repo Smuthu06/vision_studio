@@ -287,29 +287,49 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 ![运行模式下锁定的测试台节点](images/20_run_locked_root.png)
 
-## 相机型号页面
+相机型号和通道会增加额外的页面。其中的命令以 NATS 请求的形式发送到视觉后端。**Backend** 选项卡列出每条命令及其请求和后端的回复。如果后端拒绝或没有应答，通知会说明原因，状态保持不变。
 
-相机型号有两个页面：**Configuration** 和 **Status**。**Configuration** 显示已锁定的输入项。**Status** 包含以下控件：
+> **注意：** **Camera Model Name** 和 **Channel Name** 以 `cameraModel` 和 `channel` 的形式发送，并且是 NATS 主题的一部分。Camera Model Name 不能包含空格、点、`*` 或 `>`。
 
-* **Connect All**：连接该相机型号的所有相机；
-* **Start Logging** / **Stop Logging**，记录期间还有 **Pause Logging** / **Resume Logging**；
-* **Start Continuous Monitoring** / **Stop Continuous Monitoring**；
-* 连接、记录和监控的状态标记；
-* **Frame information** 树，显示后端报告的信息。
+## 相机型号：Status
 
-![相机型号的 Status 页面](images/21_run_camera_status.png)
+* **Connect All** 连接该相机型号的所有通道（`vision.channel.connect`）。回复中还包含每个通道的首帧时间。
+* **Start Logging** / **Stop Logging**（`vision.logging.startStop`），记录期间还有 **Pause Logging** / **Resume Logging**（`vision.logging.pauseResume`）。
+* **Start Continuous Monitoring** / **Stop Continuous Monitoring** 打开或关闭每个通道的 I2C 检查（`vision.channel.i2cCheck`，每个通道一个请求）。
+* 状态标记显示连接、记录和监控状态。
+* **Streaming status** 是一棵实时更新的树：板卡 › 通道 › VC › BitRate_Gbps、FPS、Frame_Counter、Height、Width 和 Frame_Drop_Counter。Vision Studio 监听 `vision.frameInfo.<Camera Model Name>.*`，每秒最多更新十次数值。标题旁的 **Live** 表示正在监听。两秒内没有新帧的通道显示为灰色。
 
-## 通道页面
+![带实时帧信息的相机型号 Status 页面](images/21_run_camera_status.png)
 
-通道同样有 **Configuration** 和 **Status** 页面。**Status** 页面包含：
+## 相机型号：Pulse
 
-* 以毫秒为单位的 **1st frame time**（首帧时间）指示器，以及 **Get 1st Frame Time** 按钮；
-* **Send I2C commands**：从 I2C 文件夹中选择一个文本文件（显示完整路径），然后按 **Send**；
-* **Connect** 按钮和 **Camera** 树，显示该通道上相机的信息。
+**Pulse** 页面用于设置相机型号中某个通道的脉冲生成：
+
+* **Channel**、**Pulse Mode**、以 0.1 µs 为单位的 **T High** 和 **T Low**（10000 = 1 ms；字段旁显示以 µs 为单位的值）、**SerDes ID**、**GPIO** 以及 0–11 共十二个 **Output Enable** 方框。
+* **Update** 发送该配置（`vision.set.pulse.configuration`）。状态标记显示后端是否认为该配置有效。
+* **Start** 和 **Stop** 启动和停止脉冲（`vision.start.pulse`、`vision.stop.pulse`）。
+
+![相机型号的 Pulse 页面](images/23_run_camera_pulse.png)
+
+## 通道：Status
+
+* **First valid frame：** 通道的 **First Frame time (ms)**，由 **Connect** 和 **Connect All** 填入。
+* **Camera power：** **State**（Enable 或 Disable）、**Execute** 以及后端的 **Response**。
+* **Send file：** 从 I2C 文件夹中选择一个文本文件（显示完整路径），然后按 **Execute**。文件发送完成后 **Completed?** 指示灯亮起。
+* **Power measurements：** **Get Voltage** 和 **Get Current**。
+* **Connect** 连接该通道。**Streaming status** 显示其实时帧信息。
 
 ![通道的 Status 页面](images/22_run_channel_status.png)
 
-> **注意：** 在本版本中，Status 页面上的按钮会在 **Backend** 选项卡中记录它们将要发送的命令。当后端报告数值后，指示器才会被填充。
+## 通道：I2C Transaction
+
+在该通道上执行一次 I2C 读或写：**Slave Address**（十六进制）、**Mode**（8 Bit 或 16 Bit 寄存器地址）、**Operation**（Read 或 Write）、**Number of Bytes to Read**、**Input Data**（十六进制字节）和 **Execute**。后端的应答显示在 **Response** 中。
+
+![通道的 I2C Transaction 页面](images/24_run_channel_i2c.png)
+
+**Utilities** 和 **FTTI I2C** 页面预留给以后的功能。
+
+> **注意：** 在本版本中，**First valid frame**、**Camera power**、**Send file**、**Power measurements** 和 **I2C Transaction** 的命令会记录在 **Backend** 选项卡中，但尚未发送。它们的 NATS 主题将在以后的版本中提供。
 
 # 键盘快捷键
 
@@ -340,3 +360,4 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 | 位文件产生警告 | 该位文件是为其他采集卡或 IO 密度构建的。请选择匹配的文件。 |
 | 下拉列表中的值显示为警告 | 该值不在 Settings 列表中。请在 **Settings** 中添加该值，或选择其他值。 |
 | 启动时网页端口被占用 | 修改 INI 文件中的 `[web] port`，或关闭占用该端口的程序。 |
+| **Streaming status** 一直为空 | 请先按 **Connect All**。如果没有显示 **Live**，请检查 `[nats] url`，并确认 Camera Model Name 不含空格或点。 |

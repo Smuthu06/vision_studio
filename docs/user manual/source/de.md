@@ -403,35 +403,74 @@ Während ein Lauf aktiv ist, ist die Konfiguration gesperrt:
 
 ![Der gesperrte Tester-Knoten im Run-Modus](images/20_run_locked_root.png)
 
-## Seiten des Kameramodells
+Kameramodelle und Kanäle erhalten zusätzliche Seiten. Ihre Befehle gehen als NATS-Anfragen an
+das Vision-Backend. Die Registerkarte **Backend** listet jeden Befehl mit Anfrage und Antwort des
+Backends. Lehnt das Backend ab oder antwortet es nicht, nennt eine Benachrichtigung den Grund,
+und der Zustand bleibt unverändert.
 
-Ein Kameramodell hat zwei Seiten, **Configuration** und **Status**. **Configuration** zeigt die
-gesperrten Eingaben. **Status** hat diese Bedienelemente:
+> **Hinweis:** **Camera Model Name** und **Channel Name** werden als `cameraModel` und
+> `channel` gesendet und sind Teil der NATS-Subjects. Der Camera Model Name darf keine
+> Leerzeichen, Punkte, `*` oder `>` enthalten.
 
-* **Connect All** verbindet alle Kameras des Kameramodells;
-* **Start Logging** / **Stop Logging** und, während der Aufzeichnung, **Pause Logging** /
-  **Resume Logging**;
-* **Start Continuous Monitoring** / **Stop Continuous Monitoring**;
-* Statusanzeigen für Verbindung, Aufzeichnung und Überwachung;
-* einen Baum **Frame information**, der zeigt, was das Backend meldet.
+## Kameramodell: Status
 
-![Die Status-Seite eines Kameramodells](images/21_run_camera_status.png)
+* **Connect All** verbindet alle Kanäle des Kameramodells (`vision.channel.connect`). Die
+  Antwort enthält auch die Zeit des ersten Frames jedes Kanals.
+* **Start Logging** / **Stop Logging** (`vision.logging.startStop`) und, während der
+  Aufzeichnung, **Pause Logging** / **Resume Logging** (`vision.logging.pauseResume`).
+* **Start Continuous Monitoring** / **Stop Continuous Monitoring** schalten die I2C-Prüfung
+  jedes Kanals ein oder aus (`vision.channel.i2cCheck`, eine Anfrage pro Kanal).
+* Statusanzeigen zeigen Verbindung, Aufzeichnung und Überwachung.
+* **Streaming status** ist ein Live-Baum: Board › Kanal › VC › BitRate_Gbps, FPS,
+  Frame_Counter, Height, Width und Frame_Drop_Counter. Vision Studio hört auf
+  `vision.frameInfo.<Camera Model Name>.*` und aktualisiert die Werte bis zu zehnmal pro
+  Sekunde. **Live** neben dem Titel zeigt, dass es empfängt. Ein Kanal ohne neue Frames seit
+  zwei Sekunden wird ausgegraut.
 
-## Seiten des Kanals
+![Die Status-Seite eines Kameramodells mit Live-Frame-Informationen](images/21_run_camera_status.png)
 
-Auch ein Kanal hat die Seiten **Configuration** und **Status**. Die Seite **Status** hat:
+## Kameramodell: Pulse
 
-* eine Anzeige **1st frame time** in Millisekunden mit der Schaltfläche
-  **Get 1st Frame Time**;
-* **Send I2C commands**: Wählen Sie eine Textdatei aus dem I2C-Ordner (der vollständige Pfad
-  wird angezeigt) und drücken Sie **Send**;
-* **Connect** und einen Baum **Camera** mit den Informationen der Kamera an diesem Kanal.
+Die Seite **Pulse** stellt die Pulserzeugung eines Kanals des Kameramodells ein:
+
+* **Channel**, **Pulse Mode**, **T High** und **T Low** in Einheiten von 0,1 µs (10000 = 1 ms;
+  der Wert in µs steht neben dem Feld), **SerDes ID**, **GPIO** und die zwölf
+  **Output Enable**-Felder 0–11.
+* **Update** sendet die Konfiguration (`vision.set.pulse.configuration`). Die Anzeige zeigt, ob
+  das Backend sie als gültig angenommen hat.
+* **Start** und **Stop** starten und stoppen den Puls (`vision.start.pulse`,
+  `vision.stop.pulse`).
+
+![Die Pulse-Seite eines Kameramodells](images/23_run_camera_pulse.png)
+
+## Kanal: Status
+
+* **First valid frame:** die **First Frame time (ms)** des Kanals, eingetragen durch
+  **Connect** und **Connect All**.
+* **Camera power:** **State** (Enable oder Disable), **Execute** und die **Response** des
+  Backends.
+* **Send file:** Wählen Sie eine I2C-Textdatei aus dem I2C-Ordner (der vollständige Pfad wird
+  angezeigt) und drücken Sie **Execute**. **Completed?** leuchtet, wenn die Datei gesendet ist.
+* **Power measurements:** **Get Voltage** und **Get Current**.
+* **Connect** verbindet diesen Kanal. **Streaming status** zeigt seine Live-Frame-Informationen.
 
 ![Die Status-Seite eines Kanals](images/22_run_channel_status.png)
 
-> **Hinweis:** In dieser Version protokollieren die Schaltflächen der Status-Seite den Befehl,
-> den sie senden werden, auf der Registerkarte **Backend**. Die Anzeigen werden gefüllt, sobald
-> das Backend Werte meldet.
+## Kanal: I2C Transaction
+
+Ein I2C-Lese- oder -Schreibzugriff auf dem Kanal: **Slave Address** (hex), **Mode** (8 Bit oder
+16 Bit Registeradresse), **Operation** (Read oder Write), **Number of Bytes to Read**,
+**Input Data** (Hex-Bytes) und **Execute**. Die Antwort des Backends erscheint unter
+**Response**.
+
+![Die Seite I2C Transaction eines Kanals](images/24_run_channel_i2c.png)
+
+Die Seiten **Utilities** und **FTTI I2C** sind für spätere Funktionen vorgesehen.
+
+> **Hinweis:** In dieser Version werden die Befehle von **First valid frame**, **Camera power**,
+> **Send file**, **Power measurements** und **I2C Transaction** auf der Registerkarte
+> **Backend** protokolliert, aber noch nicht gesendet. Ihre NATS-Topics folgen in einer
+> späteren Version.
 
 # Tastenkürzel
 
@@ -462,3 +501,4 @@ Unter macOS verwenden Sie **Cmd** statt **Ctrl**.
 | Eine Bitdatei erzeugt eine Warnung | Die Bitdatei ist für eine andere Capture-Karte oder IO-Dichte gebaut. Wählen Sie die passende Datei. |
 | Ein Wert einer Auswahlliste wird als Warnung angezeigt | Der Wert steht nicht in der Settings-Liste. Fügen Sie ihn in **Settings** hinzu oder wählen Sie einen anderen Wert. |
 | Der Web-Port ist beim Start belegt | Ändern Sie `[web] port` in der INI-Datei oder beenden Sie das Programm, das den Port verwendet. |
+| **Streaming status** bleibt leer | Drücken Sie zuerst **Connect All**. Fehlt **Live**, prüfen Sie `[nats] url` und dass der Camera Model Name keine Leerzeichen oder Punkte enthält. |

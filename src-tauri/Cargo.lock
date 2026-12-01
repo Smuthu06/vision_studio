@@ -4569,6 +4569,7 @@ name = "vision-studio"
 version = "1.0.0"
 dependencies = [
  "async-nats",
+ "futures-util",
  "open",
  "serde",
  "serde_json",

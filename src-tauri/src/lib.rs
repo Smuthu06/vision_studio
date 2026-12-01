@@ -55,6 +55,43 @@ async fn nats_request(nats: State<'_, Arc<nats::Nats>>, subject: String, payload
     nats.request(&subject, payload.into_bytes()).await
 }
 
+/// Run mode: the frame-info subscriptions of the desktop window, by the page's id.
+#[derive(Default)]
+struct Subscriptions(std::sync::Mutex<std::collections::HashMap<u32, tauri::async_runtime::JoinHandle<()>>>);
+
+#[derive(serde::Serialize, Clone)]
+struct SubPayload {
+    id: u32,
+    #[serde(flatten)]
+    event: nats::SubEvent,
+}
+
+/// Subscribe to `subject` (vision.frameInfo.…); events `nats-sub` {id, type, …} until unsubscribed.
+#[tauri::command]
+fn nats_subscribe(app: tauri::AppHandle, nats: State<'_, Arc<nats::Nats>>, subs: State<'_, Subscriptions>,
+                  id: u32, subject: String) {
+    use tauri::Emitter;
+    let nats = nats.inner().clone();
+    let task = tauri::async_runtime::spawn(async move {
+        nats.subscribe_loop(&subject, |event| {
+            if event != nats::SubEvent::Ping {
+                let _ = app.emit("nats-sub", SubPayload { id, event });
+            }
+            true // stopped by nats_unsubscribe (abort)
+        }).await;
+    });
+    if let Some(old) = subs.0.lock().unwrap_or_else(|e| e.into_inner()).insert(id, task) {
+        old.abort();
+    }
+}
+
+#[tauri::command]
+fn nats_unsubscribe(subs: State<'_, Subscriptions>, id: u32) {
+    if let Some(task) = subs.0.lock().unwrap_or_else(|e| e.into_inner()).remove(&id) {
+        task.abort(); // drops the subscriber, which unsubscribes
+    }
+}
+
 /// The NATS server and timeout from the INI (shown next to Start).
 #[tauri::command]
 fn nats_info(nats: State<'_, Arc<nats::Nats>>) -> serde_json::Value {
@@ -76,7 +113,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save, nats_request, nats_info, manual_open])
+        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open])
         .setup(move |app| {
             let mut extra = Vec::new();
             if let Ok(d) = app.path().app_config_dir() { extra.push(d); }
@@ -95,6 +132,7 @@ pub fn run() {
             app.manage(folders);
             eprintln!("Vision Studio: NATS server {} (timeout {} ms)", cfg.nats_url, cfg.nats_timeout_ms);
             app.manage(Arc::new(nats::Nats::new(&cfg.nats_url, cfg.nats_timeout_ms)));
+            app.manage(Subscriptions::default());
             let manuals = Arc::new(manual::Manuals::new(cfg.manual_dir_path()));
             eprintln!("Vision Studio: user manuals in {}", manuals.dir().display());
             app.manage(manuals);

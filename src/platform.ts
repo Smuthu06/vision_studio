@@ -415,3 +415,53 @@ export async function openManual(code: string): Promise<void> {
   if (!tab) throw new Error("The browser blocked the new tab. Allow pop-ups for Vision Studio and try again.");
   tab.opener = null;
 }
+
+// --------------------------------------------------------------------------
+// Run mode: live frame information (NATS subscriptions)
+// --------------------------------------------------------------------------
+export interface NatsMsg { subject: string; payload: string }
+/** What a subscription reports: subscribed, a problem (it keeps trying) or a batch of messages. */
+export type NatsSubEvent =
+  | { type: "listening" }
+  | { type: "error"; message: string }
+  | { type: "messages"; messages: NatsMsg[] };
+
+let subSeq = 0;
+
+/**
+ * Subscribe to `subject` (vision.frameInfo.<cameraModel>.<channel|*>). The program batches the
+ * messages: the latest per subject, at most every 100 ms. Returns the function that ends it.
+ */
+export function natsSubscribe(subject: string, on: (e: NatsSubEvent) => void): () => void {
+  if (isDesktop) {
+    const id = ++subSeq;
+    let stopped = false;
+    let unlisten: (() => void) | null = null;
+    void (async () => {
+      const [{ listen }, { invoke }] = await Promise.all([import("@tauri-apps/api/event"), import("@tauri-apps/api/core")]);
+      const un = await listen<{ id: number } & NatsSubEvent>("nats-sub", (ev) => { if (ev.payload.id === id) on(ev.payload); });
+      if (stopped) return un();
+      unlisten = un;
+      await invoke("nats_subscribe", { id, subject });
+      if (stopped) await invoke("nats_unsubscribe", { id });
+    })().catch((e) => on({ type: "error", message: toError(e).message }));
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      unlisten?.();
+      void import("@tauri-apps/api/core").then(({ invoke }) => invoke("nats_unsubscribe", { id })).catch(() => undefined);
+    };
+  }
+  if (typeof EventSource === "undefined") {
+    on({ type: "error", message: "live data needs a browser with EventSource" });
+    return () => undefined;
+  }
+  const es = new EventSource(`api/nats/subscribe?subject=${encodeURIComponent(subject)}`);
+  es.onmessage = (m) => {
+    try { on(JSON.parse(m.data) as NatsSubEvent); } catch { /* not ours */ }
+  };
+  es.onerror = () => on({ type: "error", message: es.readyState === EventSource.CLOSED
+    ? "no live data: this page has no Vision Studio program behind it"
+    : "the live connection to Vision Studio was interrupted – reconnecting…" });
+  return () => es.close();
+}
