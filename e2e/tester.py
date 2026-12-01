@@ -220,6 +220,9 @@ with sync_playwright() as p:
     assert norm(cam["channelConfiguration"][1]) == norm(ch) == norm(cam["channelConfiguration"][2])
     vc = ch["vcConfiguration"][0]
     assert vc["virtualChannel"] == "VC0" and vc["cameraDebayer"] == "YUV422_YUYV_to_RGB" and vc["frameAnalysisWorker"] == ["Frame Verification"]
+    hwi = t["testModes"][1]["hardwareInfo"]
+    assert hwi and all(h["serializer"] and isinstance(h["gpioRouting"], list) for h in hwi), hwi
+    assert "serializer" not in t["testModes"][0]["hardwareInfo"][0], t["testModes"][0]["hardwareInfo"]
     pt = t["testModes"][1]["cameraModels"][0]
     assert pt["channelInfo"] == [{"inputChannel": "SI0", "outputChannel": "SO0", "name": "CH0_In"}], pt["channelInfo"]
     assert pt["channelConfiguration"][0]["cybersecurity"] == {"enable": True, "lvClass": "X3F(OVT)"}
