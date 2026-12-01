@@ -56,6 +56,7 @@ comandos tienen prioridad: `--mode web|desktop`, `--port N`, `--host H`, `--no-b
 | `[app] bitfile_dir` | Archivos de bits de la FPGA (`*.lvbitx`) que se ofrecen como **Bit File** |
 | `[app] datalogger_dir` | Archivos del datalogger (`*.json`) que se ofrecen como **Datalogger Configuration** |
 | `[app] i2c_dir` | Archivos de comandos I2C (`*.txt`) que se ofrecen como **I2C Commands File** |
+| `[app] manual_dir` | Los manuales en PDF de **Help › User manual** (predeterminado `manual`) |
 | `[desktop] width`, `height`, `maximized` | Tamaño de la ventana en modo de escritorio |
 | `[web] host`, `port`, `open_browser` | Dirección del modo web. `host = 0.0.0.0` permite que se conecten otras PC |
 | `[nats] url` | Servidor NATS del backend de visión, por ejemplo `nats://127.0.0.1:4222` |
@@ -91,7 +92,8 @@ La ventana tiene seis áreas:
 
 1. **Barra de herramientas** en la parte superior: el menú **File**, **Save**, **Undo** /
    **Redo**, **Validate** y **Start**. A la derecha están el nombre del archivo de la
-   configuración abierta, el cambio de tema y el botón **Details**.
+   configuración abierta, el cambio de tema, el botón **Details** y el botón **Help**
+   (**User manual**: este manual en cinco idiomas, abierto en el navegador).
 2. **Árbol de configuración** a la izquierda. Cada parte de la configuración es un nodo. La
    **Build guide** debajo del árbol muestra lo que todavía falta.
 3. **Editor** en el centro. Muestra los campos del nodo seleccionado. La ruta de navegación de

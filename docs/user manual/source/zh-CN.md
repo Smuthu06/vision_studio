@@ -42,6 +42,7 @@ Vision Studio 是同一个程序，可以以两种方式运行：
 | `[app] bitfile_dir` | 作为 **Bit File** 提供的 FPGA 位文件（`*.lvbitx`） |
 | `[app] datalogger_dir` | 作为 **Datalogger Configuration** 提供的数据记录器文件（`*.json`） |
 | `[app] i2c_dir` | 作为 **I2C Commands File** 提供的 I2C 命令文件（`*.txt`） |
+| `[app] manual_dir` | **Help › User manual** 使用的用户手册 PDF（默认 `manual`） |
 | `[desktop] width`、`height`、`maximized` | 桌面模式下的窗口大小 |
 | `[web] host`、`port`、`open_browser` | 网页模式地址。`host = 0.0.0.0` 允许其他电脑连接 |
 | `[nats] url` | 视觉后端的 NATS 服务器，例如 `nats://127.0.0.1:4222` |
@@ -70,7 +71,7 @@ Vision Studio 启动时不打开任何文件。启动画面提供：
 
 窗口分为六个区域：
 
-1. 顶部的 **工具栏**：**File** 菜单、**Save**、**Undo** / **Redo**、**Validate** 和 **Start**。右侧是当前配置的文件名、主题切换按钮和 **Details** 按钮。
+1. 顶部的 **工具栏**：**File** 菜单、**Save**、**Undo** / **Redo**、**Validate** 和 **Start**。右侧是当前配置的文件名、主题切换按钮、**Details** 按钮和 **Help** 按钮（**User manual**：本手册的五种语言版本，在网页浏览器中打开）。
 2. 左侧的 **配置树**。配置的每个部分都是一个节点。树下方的 **Build guide** 显示尚缺少的内容。
 3. 中间的 **编辑器**。显示所选节点的输入项。上方的路径导航显示节点所在的位置。
 4. 右侧的 **详细信息窗格**（**F1**）。解释所选节点和当前输入项：含义、类型、允许值、示例以及在保存的 JSON 文件中的键名。

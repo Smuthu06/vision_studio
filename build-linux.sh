@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build Vision Studio for Linux (Ubuntu / Debian) – the counterpart of build-windows.bat.
 #
-#   ./build-linux.sh            build release/VisionStudio/ (binary + vision-studio.ini + ui_config.json)
+#   ./build-linux.sh            build release/VisionStudio/ (binary + vision-studio.ini + ui_config.json + manual/)
 #   ./build-linux.sh --deps     also install the Ubuntu packages Tauri needs (sudo apt)
 #   ./build-linux.sh --skip-tests
 #
@@ -60,6 +60,9 @@ install -m 755 src-tauri/target/release/vision-studio "$OUT/vision-studio"
 [ -f "$OUT/vision-studio.ini" ] || cp config/vision-studio.ini "$OUT/vision-studio.ini"
 [ -f "$OUT/ui_config.json" ] || cp config/ui_config.json "$OUT/ui_config.json"
 cp config/README-portable.txt "$OUT/README.txt"
+# user manuals (Help > User manual); [app] manual_dir = manual
+mkdir -p "$OUT/manual"
+cp "docs/user manual/"*.pdf "$OUT/manual/"
 
 cat <<EOF
 

@@ -395,3 +395,23 @@ export async function natsRequest(subject: string, payload: string): Promise<Nat
     return { ok: false, failure: { kind: "unavailable", message: `No Vision Studio backend: ${(e as Error).message}` } };
   }
 }
+
+// --------------------------------------------------------------------------
+// Help › User manual
+// --------------------------------------------------------------------------
+/**
+ * Open the user manual of language `code` (see src/core/manuals.ts) in the default browser.
+ * Desktop: the native app serves it on a loopback port and starts the default browser.
+ * Web: a new tab on /api/manual/<code> (the web mode / dev server serves the PDF).
+ * Call it straight from the click: browsers allow new tabs only during a user action.
+ */
+export async function openManual(code: string): Promise<void> {
+  if (isDesktop) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    try { await invoke("manual_open", { code }); } catch (e) { throw toError(e); }
+    return;
+  }
+  const tab = window.open(`api/manual/${encodeURIComponent(code)}`, "_blank");
+  if (!tab) throw new Error("The browser blocked the new tab. Allow pop-ups for Vision Studio and try again.");
+  tab.opener = null;
+}

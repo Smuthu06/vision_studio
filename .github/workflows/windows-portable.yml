@@ -109,3 +109,4 @@ jobs:
             release/VisionStudio/VisionStudio.ini
             release/VisionStudio/ui_config.json
             release/VisionStudio/README.txt
+            release/VisionStudio/manual/*.pdf

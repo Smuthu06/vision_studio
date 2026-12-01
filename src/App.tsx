@@ -8,8 +8,9 @@ import { RANK, type Severity } from "./core/schema";
 import {
   browseFile, downloadJson, guardClose, isDesktop, isProjectHandle, listFolder, loadUiConfig, platformName, ProjectFileError,
   readProject, saveProject, saveUiConfig, setWindowTitle, storage, type FolderKind, type ProjectEntry, type ProjectListing,
-  UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, natsInfo, natsRequest, type NatsInfo,
+  UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, natsInfo, natsRequest, type NatsInfo, openManual,
 } from "./platform";
+import { MANUALS } from "./core/manuals";
 import { initialState, useAppStore, type Action, type Recipe } from "./state/store";
 import { StartScreen } from "./ui/StartScreen";
 import { readReply, type BackendEntry } from "./ui/BackendLog";
@@ -754,6 +755,14 @@ function Studio() {
 
   const targetName = configFileName(root);
   const renamed = !!state.fileName && isProjectHandle(state.fileHandle) && state.fileName.toLowerCase() !== targetName.toLowerCase();
+  // Help › User manual › <language>. Synchronous up to window.open (web), so the new tab isn't blocked.
+  const openUserManual = (code: string) => {
+    if (!isDesktop && folders.project === null) {
+      toast("The user manual opens from the Vision Studio program (desktop or web mode); this page has no Vision Studio behind it.", "error");
+      return;
+    }
+    openManual(code).catch((e) => toast((e as Error).message, "error"));
+  };
   const sep = projects?.dir.includes("\\") ? "\\" : "/";
 
   return (
@@ -816,6 +825,21 @@ function Studio() {
         </div>
         <button className={`tb tb-icon tb-toggle ${detailsOpen ? "on" : ""}`} onClick={() => setDetailsOpen(!detailsOpen)} title="Show / hide the Details pane (F1)" aria-label="Details" aria-pressed={detailsOpen}>
           <Icon name="info" />
+        </button>
+        <button className="tb tb-icon" id="help-menu-btn" aria-haspopup="menu" title="Help" aria-label="Help" onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const later = "Coming soon";
+          setMenu({ x: r.right - 230, y: r.bottom + 4, minWidth: 230, items: [
+            { kind: "submenu", label: "User manual", icon: "book", hint: "PDF, opens in your browser", items: MANUALS.map((m) => ({
+              label: m.label, hint: m.label === m.english ? undefined : m.english, onSelect: () => openUserManual(m.code),
+            })) },
+            { kind: "separator" },
+            { label: "Info", icon: "info", hint: later, disabled: true, onSelect: () => {} },
+            { label: "Support", icon: "lifebuoy", hint: later, disabled: true, onSelect: () => {} },
+            { label: "Getting started", icon: "flag", hint: later, disabled: true, onSelect: () => {} },
+          ] });
+        }}>
+          <Icon name="help" />
         </button>
       </header>
 

@@ -1,6 +1,7 @@
 //! Web mode: serves the UI that is embedded in the executable over plain HTTP,
-//! so any browser can use Vision Studio. No files are read from disk.
+//! so any browser can use Vision Studio. Apart from the /api routes, no files are read from disk.
 
+use crate::manual::Manuals;
 use crate::nats::Nats;
 use crate::projects::{FileError, Folders};
 use crate::ui_config::{SaveError, Store, MAX_BYTES};
@@ -12,7 +13,7 @@ use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 /// Start the server on a background thread. Returns an error message if the
 /// address cannot be bound (e.g. the port is already in use).
-pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>) -> Result<(), String> {
+pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>) -> Result<(), String> {
     let addr = if host.contains(':') && !host.starts_with('[') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
     let server = Server::http(&addr).map_err(|e| format!("Could not start the web server on {addr}: {e}"))?;
     thread::Builder::new()
@@ -26,6 +27,15 @@ pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<St
                     // own thread: a request may wait for the backend's reply up to the timeout
                     let nats = nats.clone();
                     let _ = thread::Builder::new().name("vision-studio-nats".into()).spawn(move || handle_nats(&nats, &path, request));
+                } else if let Some(code) = path.strip_prefix("/api/manual/") {
+                    // read-only documentation: served to every PC that can open the editor
+                    let head = request.method() == &Method::Head;
+                    let response = if head || request.method() == &Method::Get {
+                        manuals.response(code, head)
+                    } else {
+                        Response::from_data(b"Method not allowed".to_vec()).with_status_code(StatusCode(405))
+                    };
+                    let _ = request.respond(response);
                 } else if let Some(rest) = path.strip_prefix("/api/files/") {
                     let rest = rest.to_string();
                     handle_files(&folders, &rest, request);

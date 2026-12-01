@@ -12,7 +12,16 @@ Channel* on `VC0`. Every edit
 is validated live. **Save** writes JSON that follows the camera project schema.
 
 **User manual:** PDFs in English, Simplified Chinese, German, Brazilian Portuguese and Mexican
-Spanish are in [`docs/user manual`](docs/user%20manual/README.md).
+Spanish are in [`docs/user manual`](docs/user%20manual/README.md). In the app, the **Help** button
+(next to Details) › **User manual** › language opens one in the default web browser:
+* **Desktop mode:** a loopback-only server, started on first use on a random port, serves the PDF,
+  and the default browser opens it. Opening the file directly would start the default *PDF* program,
+  which isn't necessarily a browser.
+* **Web mode and `npm run dev`:** a new tab on `/api/manual/<language>`.
+
+The PDFs are read from `[app] manual_dir` (default `manual` next to the INI). The build scripts and
+the installer copy them there; the dev server falls back to `docs/user manual`. *Info*, *Support*
+and *Getting started* in the Help menu are placeholders for now.
 
 ## Why this stack
 
@@ -129,6 +138,7 @@ tester_dir = ../../configurations/tester_configuration     ; where Save writes t
 bitfile_dir = ../../fpga_bitfile                           ; *.lvbitx offered as Bit File (read only)
 datalogger_dir = ../../datalogger_configuration            ; *.json offered as Datalogger Configuration (read only)
 i2c_dir = ../../configurations/i2c_configuration           ; *.txt offered as I2C Initialisation File (read only)
+manual_dir = manual                                        ; user manual PDFs for Help › User manual
 
 [desktop]
 width = 1440
