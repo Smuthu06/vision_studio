@@ -11,6 +11,9 @@ point. On a leaf node it also offers its parent's additions, for example *Add Vi
 Channel* on `VC0`. Every edit
 is validated live. **Save** writes JSON that follows the camera project schema.
 
+**User manual:** PDFs in English, Simplified Chinese, German, Brazilian Portuguese and Mexican
+Spanish are in [`docs/user manual`](docs/user%20manual/README.md).
+
 ## Why this stack
 
 | Choice | Reason |
