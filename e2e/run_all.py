@@ -179,7 +179,7 @@ def large_tree() -> None:
 def backend() -> None:
     step("Start / Stop over NATS (binary + e2e/fake_nats.py)")
     port = free_port()
-    edit = lambda ini: ini.replace("url = nats://127.0.0.1:4222", f"url = nats://127.0.0.1:{port}").replace("timeout_ms = 5000", "timeout_ms = 1500")
+    edit = lambda ini: ini.replace("url = nats://127.0.0.1:4222", f"url = nats://127.0.0.1:{port}").replace("timeout_ms = 5000", "timeout_ms = 3000")
     b = bench("backend", fixtures=True, ini_edit=edit)
     tdir = b / "configurations" / "tester_configuration"
     tdir.mkdir(parents=True, exist_ok=True)
@@ -187,10 +187,17 @@ def backend() -> None:
     rec, mode = WORK / "nats-requests", WORK / "nats-mode.txt"
     log = WORK / "fake-nats.log"
     nats = start([sys.executable, str(ROOT / "e2e" / "fake_nats.py"), "--port", str(port), "--record", str(rec), "--mode-file", str(mode)], ROOT, log)
-    for _ in range(40):
+    for _ in range(80):
         if "fake NATS on" in log.read_text(encoding="utf-8", errors="replace") or nats.poll() is not None: break
         time.sleep(0.25)
-    py("e2e/backend.py", serve(b), b, rec, mode, SHOTS)
+    if "fake NATS on" not in log.read_text(encoding="utf-8", errors="replace"):
+        print(log.read_text(encoding="utf-8", errors="replace"))
+        sys.exit("FAILED: the fake NATS server did not start")
+    ENV["FAKE_NATS_LOG"] = str(log)
+    try:
+        py("e2e/backend.py", serve(b), b, rec, mode, SHOTS)
+    finally:
+        ENV.pop("FAKE_NATS_LOG", None)
 
 
 SUITES = {"flow": static_web, "project_folder": project_folder, "bench_settings": bench_settings,
