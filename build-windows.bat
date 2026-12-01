@@ -16,6 +16,7 @@ rem
 rem  Output:  release\VisionStudio\VisionStudio.exe
 rem           release\VisionStudio\VisionStudio.ini
 rem           release\VisionStudio\ui_config.json     (dropdown lists)
+rem           release\VisionStudio\manual\*.pdf       (user manuals for Help, User manual)
 rem           release\VisionStudio\README.txt
 rem           release\VisionStudio-portable.zip
 rem           release\installers\...              (with "installer")
@@ -148,6 +149,9 @@ if exist "%OUT%\ui_config.json" (
     copy /y "config\ui_config.json" "%OUT%\ui_config.json" >nul || goto :fail
 )
 copy /y "config\README-portable.txt" "%OUT%\README.txt" >nul
+rem User manuals for Help, User manual. INI: [app] manual_dir = manual
+if not exist "%OUT%\manual" mkdir "%OUT%\manual"
+copy /y "docs\user manual\*.pdf" "%OUT%\manual\" >nul || goto :fail
 
 if exist "release\VisionStudio-portable.zip" del /q "release\VisionStudio-portable.zip"
 where powershell >nul 2>nul

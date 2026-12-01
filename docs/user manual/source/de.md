@@ -54,6 +54,7 @@ Vorrang: `--mode web|desktop`, `--port N`, `--host H`, `--no-browser` und `--con
 | `[app] bitfile_dir` | FPGA-Bitdateien (`*.lvbitx`), angeboten als **Bit File** |
 | `[app] datalogger_dir` | Datalogger-Dateien (`*.json`), angeboten als **Datalogger Configuration** |
 | `[app] i2c_dir` | I2C-Befehlsdateien (`*.txt`), angeboten als **I2C Commands File** |
+| `[app] manual_dir` | Die PDF-Handbücher für **Help › User manual** (Standard `manual`) |
 | `[desktop] width`, `height`, `maximized` | Fenstergröße im Desktop-Modus |
 | `[web] host`, `port`, `open_browser` | Adresse im Web-Modus. `host = 0.0.0.0` erlaubt Verbindungen anderer PCs |
 | `[nats] url` | NATS-Server des Vision-Backends, z. B. `nats://127.0.0.1:4222` |
@@ -87,8 +88,9 @@ deaktiviert, bis eine Konfiguration geöffnet ist.
 Das Fenster hat sechs Bereiche:
 
 1. **Symbolleiste** oben: das Menü **File**, **Save**, **Undo** / **Redo**, **Validate** und
-   **Start**. Rechts stehen der Dateiname der geöffneten Konfiguration, die Theme-Umschaltung
-   und die Schaltfläche **Details**.
+   **Start**. Rechts stehen der Dateiname der geöffneten Konfiguration, die Theme-Umschaltung,
+   die Schaltfläche **Details** und die Schaltfläche **Help** (**User manual**: dieses Handbuch in
+   fünf Sprachen, geöffnet im Webbrowser).
 2. **Konfigurationsbaum** links. Jeder Teil der Konfiguration ist ein Knoten. Der
    **Build guide** unter dem Baum zeigt, was noch fehlt.
 3. **Editor** in der Mitte. Er zeigt die Eingaben des ausgewählten Knotens. Die Pfadleiste

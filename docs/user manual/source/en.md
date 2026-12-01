@@ -53,6 +53,7 @@ The mode, the folders and the network settings come from the INI file next to th
 | `[app] bitfile_dir` | FPGA bit files (`*.lvbitx`) offered as **Bit File** |
 | `[app] datalogger_dir` | Datalogger files (`*.json`) offered as **Datalogger Configuration** |
 | `[app] i2c_dir` | I2C command files (`*.txt`) offered as **I2C Commands File** |
+| `[app] manual_dir` | The user manual PDFs for **Help › User manual** (default `manual`) |
 | `[desktop] width`, `height`, `maximized` | Window size in desktop mode |
 | `[web] host`, `port`, `open_browser` | Web mode address. `host = 0.0.0.0` lets other PCs connect |
 | `[nats] url` | NATS server of the vision backend, e.g. `nats://127.0.0.1:4222` |
@@ -85,8 +86,9 @@ until a configuration is open.
 The window has six areas:
 
 1. **Toolbar** at the top: the **File** menu, **Save**, **Undo** / **Redo**, **Validate** and
-   **Start**. On the right are the file name of the open configuration, the theme switch and the
-   **Details** button.
+   **Start**. On the right are the file name of the open configuration, the theme switch, the
+   **Details** button and the **Help** button (**User manual**: this manual in five languages,
+   opened in your web browser).
 2. **Configuration tree** on the left. Every part of the configuration is a node. The
    **Build guide** below the tree shows what is still missing.
 3. **Editor** in the middle. It shows the inputs of the selected node. The breadcrumb above it

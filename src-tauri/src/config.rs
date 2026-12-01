@@ -35,6 +35,8 @@ pub struct Config {
     pub bitfile_dir: String,
     pub datalogger_dir: String,
     pub i2c_dir: String,
+    /// `[app] manual_dir`: folder with the user manual PDFs (Help › User manual).
+    pub manual_dir: String,
     /// NATS server the Start button sends the tester configuration to ([nats] url).
     pub nats_url: String,
     /// How long Start waits for the backend's reply ([nats] timeout_ms).
@@ -50,6 +52,7 @@ pub const DEFAULT_TESTER_DIR: &str = "../../configurations/tester_configuration"
 pub const DEFAULT_BITFILE_DIR: &str = "../../fpga_bitfile";
 pub const DEFAULT_DATALOGGER_DIR: &str = "../../datalogger_configuration";
 pub const DEFAULT_I2C_DIR: &str = "../../configurations/i2c_configuration";
+pub const DEFAULT_MANUAL_DIR: &str = "manual";
 pub const DEFAULT_NATS_URL: &str = "nats://127.0.0.1:4222";
 pub const DEFAULT_NATS_TIMEOUT_MS: u64 = 5000;
 pub const MIN_WIDTH: f64 = 980.0;
@@ -71,6 +74,7 @@ impl Default for Config {
             bitfile_dir: DEFAULT_BITFILE_DIR.into(),
             datalogger_dir: DEFAULT_DATALOGGER_DIR.into(),
             i2c_dir: DEFAULT_I2C_DIR.into(),
+            manual_dir: DEFAULT_MANUAL_DIR.into(),
             nats_url: DEFAULT_NATS_URL.into(),
             nats_timeout_ms: DEFAULT_NATS_TIMEOUT_MS,
             source: None,
@@ -147,12 +151,12 @@ impl Config {
             ("app", "ui_config") => {
                 if value.is_empty() { self.warnings.push(bad("ui_config path")); } else { self.ui_config = value.to_string(); }
             }
-            ("app", "project_dir") | ("app", "tester_dir") | ("app", "bitfile_dir") | ("app", "datalogger_dir") | ("app", "i2c_dir") => {
+            ("app", "project_dir") | ("app", "tester_dir") | ("app", "bitfile_dir") | ("app", "datalogger_dir") | ("app", "i2c_dir") | ("app", "manual_dir") => {
                 if value.is_empty() {
                     self.warnings.push(bad(&format!("{key} path")));
                 } else {
                     let v = value.to_string();
-                    match key { "project_dir" => self.project_dir = v, "tester_dir" => self.tester_dir = v, "bitfile_dir" => self.bitfile_dir = v, "i2c_dir" => self.i2c_dir = v, _ => self.datalogger_dir = v }
+                    match key { "project_dir" => self.project_dir = v, "tester_dir" => self.tester_dir = v, "bitfile_dir" => self.bitfile_dir = v, "i2c_dir" => self.i2c_dir = v, "manual_dir" => self.manual_dir = v, _ => self.datalogger_dir = v }
                 }
             }
             ("nats", "url") => {
@@ -250,6 +254,11 @@ impl Config {
             datalogger: ProjectDir::read_only(p(&self.datalogger_dir), ".json"),
             i2c: ProjectDir::read_only(p(&self.i2c_dir), ".txt"),
         }
+    }
+
+    /// Absolute path of the user manual folder.
+    pub fn manual_dir_path(&self) -> PathBuf {
+        crate::ui_config::resolve(&self.manual_dir, &self.base_dir())
     }
 
     fn base_dir(&self) -> PathBuf {
@@ -417,6 +426,9 @@ mod tests {
         assert_eq!(c.project_dir_path(), PathBuf::from("/opt/vs/../../configurations/project_configuration"));
         c.apply_ini("[app]\nproject_dir = D:/bench/projects\ntester_dir = T\nbitfile_dir = B\ndatalogger_dir = L\ni2c_dir = I\n", "t.ini");
         assert_eq!(c.i2c_dir, "I");
+        assert_eq!(Config::default().manual_dir, "manual");
+        c.apply_ini("[app]\nmanual_dir = docs/manual\n", "t.ini");
+        assert_eq!(c.manual_dir, "docs/manual");
         assert_eq!((c.tester_dir.as_str(), c.bitfile_dir.as_str(), c.datalogger_dir.as_str()), ("T", "B", "L"));
         assert!(c.warnings.is_empty(), "{:?}", c.warnings);
     }

@@ -6,6 +6,7 @@
 //!                     a tray icon offers "Open in browser" and "Quit".
 
 mod config;
+mod manual;
 mod nats;
 mod snap_env;
 mod projects;
@@ -60,6 +61,12 @@ fn nats_info(nats: State<'_, Arc<nats::Nats>>) -> serde_json::Value {
     serde_json::json!({ "url": nats.url(), "timeoutMs": nats.timeout_ms() })
 }
 
+/// Help › User manual (desktop mode): open the manual of language `code` in the default browser.
+#[tauri::command]
+fn manual_open(manuals: State<'_, Arc<manual::Manuals>>, code: String) -> Result<(), String> {
+    manuals.inner().open_in_browser(&code)
+}
+
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -69,7 +76,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save, nats_request, nats_info])
+        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save, nats_request, nats_info, manual_open])
         .setup(move |app| {
             let mut extra = Vec::new();
             if let Ok(d) = app.path().app_config_dir() { extra.push(d); }
@@ -88,6 +95,9 @@ pub fn run() {
             app.manage(folders);
             eprintln!("Vision Studio: NATS server {} (timeout {} ms)", cfg.nats_url, cfg.nats_timeout_ms);
             app.manage(Arc::new(nats::Nats::new(&cfg.nats_url, cfg.nats_timeout_ms)));
+            let manuals = Arc::new(manual::Manuals::new(cfg.manual_dir_path()));
+            eprintln!("Vision Studio: user manuals in {}", manuals.dir().display());
+            app.manage(manuals);
             match cfg.mode {
                 Mode::Desktop => open_desktop_window(app, &cfg)?,
                 Mode::Web => start_web_mode(app, &cfg)?,
@@ -134,7 +144,8 @@ fn start_web_mode(app: &mut App, cfg: &Config) -> tauri::Result<()> {
     let store = app.state::<Arc<Store>>().inner().clone();
     let folders = app.state::<Arc<Folders>>().inner().clone();
     let nats = app.state::<Arc<nats::Nats>>().inner().clone();
-    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats) {
+    let manuals = app.state::<Arc<manual::Manuals>>().inner().clone();
+    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals) {
         let handle = app.handle().clone();
         app.dialog()
             .message(format!("{msg}\n\nChange [web] port in the INI file (or close the program using it) and start Vision Studio again."))

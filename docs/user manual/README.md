@@ -8,6 +8,10 @@
 | Brazilian Portuguese (Português do Brasil) | [Vision_Studio_Manual_do_Usuario_PT-BR.pdf](Vision_Studio_Manual_do_Usuario_PT-BR.pdf) |
 | Mexican Spanish (Español de México) | [Vision_Studio_Manual_de_Usuario_ES-MX.pdf](Vision_Studio_Manual_de_Usuario_ES-MX.pdf) |
 
+In Vision Studio, **Help › User manual** opens these PDFs in the default web browser. The builds
+copy them into `manual/` next to the program (`[app] manual_dir`), so after changing a manual,
+rebuild the app to ship it.
+
 The software's interface is in English, so every edition keeps button, menu and field names in
 English, exactly as they appear on screen.
 

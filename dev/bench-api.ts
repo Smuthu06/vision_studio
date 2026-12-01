@@ -10,6 +10,7 @@
  *   PUT  /api/files/<kind>/<name>[?overwrite=1]  {text}      project / tester only, this PC only
  *   GET  /api/nats                          NATS server + timeout ([nats] in the INI)
  *   POST /api/nats/request   {subject, payload}  request/reply (vision.loadTesterConfig), this PC only
+ *   GET  /api/manual/<code>                 user manual PDF ([app] manual_dir; falls back to docs/user manual)
  *
  * Folders come from the INI ([app] *_dir), resolved against the INI's folder:
  *   VS_INI=/path/to/vision-studio.ini npm run dev     – use that INI
@@ -22,6 +23,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
+import { manualFor } from "../src/core/manuals";
 
 type Kind = "project" | "tester" | "bitfile" | "datalogger" | "i2c";
 interface Folder { dir: string; ext: string; writable: boolean }
@@ -33,6 +35,7 @@ const DEFAULTS: Record<string, string> = {
   bitfile_dir: "../../fpga_bitfile",
   datalogger_dir: "../../datalogger_configuration",
   i2c_dir: "../../configurations/i2c_configuration",
+  manual_dir: "manual",
 };
 const MAX_BYTES = 32 * 1024 * 1024;
 
@@ -65,9 +68,11 @@ export function benchConfig(root: string) {
     datalogger: { dir: at(app.datalogger_dir), ext: ".json", writable: false },
     i2c: { dir: at(app.i2c_dir), ext: ".txt", writable: false },
   };
+  // the built app has release/VisionStudio/manual; without a build use the repository's PDFs
+  const manualDir = fs.existsSync(at(app.manual_dir)) ? at(app.manual_dir) : path.join(root, "docs/user manual");
   const nats = { url: app["nats.url"] || "nats://127.0.0.1:4222", timeoutMs: Number(app["nats.timeout_ms"]) || 5000 };
   return {
-    nats, ini, base, uiConfig: at(app.ui_config), folders };
+    nats, ini, base, uiConfig: at(app.ui_config), folders, manualDir };
 }
 
 const validName = (name: string, ext: string) =>
@@ -87,7 +92,7 @@ function send(res: ServerResponse, status: number, body: unknown, type = "applic
   res.statusCode = status;
   res.setHeader("Content-Type", type);
   res.setHeader("Cache-Control", "no-store");
-  res.end(typeof body === "string" ? body : JSON.stringify(body));
+  res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -166,6 +171,17 @@ export function benchApi(root: string): Plugin {
         return send(res, 200, fileDto(local));
       }
       if (p === "/api/nats") return send(res, 200, cfg.nats);
+      if (p.startsWith("/api/manual/")) {
+        if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "Method not allowed", "text/plain");
+        const manual = manualFor(decodeURIComponent(p.slice("/api/manual/".length)));
+        const file = manual && path.join(cfg.manualDir, manual.file);
+        if (!manual || !file || !fs.existsSync(file))
+          return send(res, 404, `<!DOCTYPE html><meta charset="utf-8"><title>User manual not found</title><p style="font-family:sans-serif">`
+            + (manual ? `The user manual ${manual.file} is not installed. Expected it in ${cfg.manualDir} ([app] manual_dir in the INI file).` : "There is no user manual for this language.")
+            + "</p>", "text/html; charset=utf-8");
+        res.setHeader("Content-Disposition", `inline; filename="${manual.file}"`);
+        return send(res, 200, req.method === "HEAD" ? Buffer.alloc(0) : fs.readFileSync(file), "application/pdf");
+      }
       if (p === "/api/nats/request") {
         if (req.method !== "POST") return send(res, 405, { kind: "request", message: "Method not allowed" });
         if (!local || !marked) return send(res, 403, { kind: "forbidden", message: "Start works only on the PC running Vision Studio" });
@@ -217,6 +233,7 @@ export function benchApi(root: string): Plugin {
     console.log(`\n  Vision Studio bench API (INI: ${path.relative(root, cfg.ini) || cfg.ini})`);
     for (const [k, f] of Object.entries(cfg.folders)) console.log(`    ${k.padEnd(10)} ${f.dir}${f.writable ? "" : "  (read only)"}`);
     console.log(`    ui_config  ${cfg.uiConfig}`);
+    console.log(`    manuals    ${cfg.manualDir}`);
     console.log(`    NATS       ${cfg.nats.url} (timeout ${cfg.nats.timeoutMs} ms)\n`);
   };
   return {
