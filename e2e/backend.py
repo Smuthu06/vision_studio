@@ -40,6 +40,8 @@ def last_entry(page):
 
 def start_and_run(page):
     """Start, and wait until Running – or say why not (Backend log + fake NATS log)."""
+    # a toast of an earlier Start must not count as this one's answer
+    page.wait_for_function("() => ![...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Not started'))", timeout=20000)
     start_btn(page).click()
     page.wait_for_function(
         "() => !!document.querySelector('.status-run.run-running') || [...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Not started'))",
