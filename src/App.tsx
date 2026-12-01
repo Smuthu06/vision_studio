@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { computeSteps, type BuildStep } from "./core/guide";
 import {
   canDelete, childOptions, defOf, docKind, documentFromJson, documentFromText, documentToJson, documentToText, LoadError,
-  newDocument, newTesterDocument, nodeLabel, nodeToJson, TreeIndex, validateTree, walk, type ChildOption, type CNode, type Issue,
+  newDocument, newTesterDocument, nextFreeChannel, nodeLabel, nodeToJson, TreeIndex, validateTree, walk, type ChildOption, type CNode, type Issue,
 } from "./core/model";
 import { RANK, type Severity } from "./core/schema";
 import {
@@ -305,6 +305,12 @@ function Studio() {
 
   const duplicate = (node: CNode) => {
     if (!defOf(node).duplicable) return;
+    if (node.type === "testerChannel") {
+      const sib = (idx.parentOf(node)?.children ?? []).filter((s) => s.type === "testerChannel");
+      const family = String(node.params.channel ?? "").slice(0, 2);
+      if (!nextFreeChannel(node.params.channel, sib.map((s) => s.params.channel)))
+        return toast(`Can't duplicate: all ${family} channels of this camera model are in use`, "error");
+    }
     dispatch({ type: "duplicate", id: node.id });
   };
 
