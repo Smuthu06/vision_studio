@@ -40,11 +40,10 @@ def last_entry(page):
 
 def start_and_run(page):
     """Start, and wait until Running – or say why not (Backend log + fake NATS log)."""
-    n = page.locator(".backend-entry").count()
     start_btn(page).click()
     page.wait_for_function(
-        "n => !!document.querySelector('.status-run.run-running') || [...document.querySelectorAll('.backend-entry')].length > n + 1",
-        arg=n, timeout=30000)
+        "() => !!document.querySelector('.status-run.run-running') || [...document.querySelectorAll('.toast')].some(t => t.textContent.includes('Not started'))",
+        timeout=30000)
     if page.locator(".status-run.run-running").count() == 0:
         page.wait_for_timeout(300)
         why = page.locator(".backend-log").inner_text() if page.locator(".backend-log").count() else "(no Backend tab)"
