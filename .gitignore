@@ -13,3 +13,5 @@ release/
 /release/
 /fpga_bitfile/
 /datalogger_configuration/
+
+__pycache__/
