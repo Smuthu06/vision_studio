@@ -147,6 +147,15 @@ with sync_playwright() as p:
     page.keyboard.press("Tab")
     page.screenshot(path=f"{OUT}/tester_vc.png")
 
+    # Duplicate a channel (menu, then Ctrl+D on the copy): next channel, numbered name, everything else copied
+    node_menu(page, "SI0 – Front", "Duplicate")
+    page.wait_for_selector(".tree-row:has-text('SI1 – Front (1)')")
+    assert chosen(field(page, "Streaming Mode")) == "Continuous" and chosen(field(page, "I2C Commands File")) == "front_init.txt"
+    page.locator(".tree").press("Control+d")
+    page.wait_for_selector(".tree-row:has-text('SI2 – Front (2)')")
+    assert page.locator(".tree-row", has_text="VC0").count() == 3 and page.locator(".tree-row", has_text="I2C Worker").count() == 3
+    page.screenshot(path=f"{OUT}/tester_duplicate.png")
+
     # PassthroughMode: channel pairs with an output card
     node_menu(page, "HIL_Bench", "Add Mode")
     node_menu(page, "PassthroughMode", "Add Camera Model")
@@ -205,8 +214,15 @@ with sync_playwright() as p:
     assert ch["streamingMode"] == "Continuous" and ch["i2cCommands"].replace("\\", "/").endswith("/configurations/i2c_configuration/front_init.txt")
     assert ch["i2cWorker"]["i2cWorkerMode"] == "Monitoring & Checking" and ch["i2cWorker"]["pauseTime"] == 250
     assert sorted(ch["i2cWorker"]["i2cCheckingConfig"]) == ["error_count", "register_monitor", "temperature_monitor"], ch["i2cWorker"]
+    # the duplicates: same values, own channel and name
+    assert [(k["channel"], k["channelName"]) for k in cam["channelConfiguration"]] == [("SI0", "Front"), ("SI1", "Front (1)"), ("SI2", "Front (2)")]
+    norm = lambda k: {**k, "channel": None, "channelName": None}
+    assert norm(cam["channelConfiguration"][1]) == norm(ch) == norm(cam["channelConfiguration"][2])
     vc = ch["vcConfiguration"][0]
     assert vc["virtualChannel"] == "VC0" and vc["cameraDebayer"] == "YUV422_YUYV_to_RGB" and vc["frameAnalysisWorker"] == ["Frame Verification"]
+    hwi = t["testModes"][1]["hardwareInfo"]
+    assert hwi and all(h["serializer"] and isinstance(h["gpioRouting"], list) for h in hwi), hwi
+    assert "serializer" not in t["testModes"][0]["hardwareInfo"][0], t["testModes"][0]["hardwareInfo"]
     pt = t["testModes"][1]["cameraModels"][0]
     assert pt["channelInfo"] == [{"inputChannel": "SI0", "outputChannel": "SO0", "name": "CH0_In"}], pt["channelInfo"]
     assert pt["channelConfiguration"][0]["cybersecurity"] == {"enable": True, "lvClass": "X3F(OVT)"}

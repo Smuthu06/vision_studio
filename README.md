@@ -174,6 +174,11 @@ each have a *Project* and a *Tester* entry.
    Worker**.
 6. **Right-click a channel › Add Virtual Channel.** Each virtual channel comes with a **Frame
    Analysis Worker**. Neither worker can be deleted on its own.
+7. **Right-click a channel › Duplicate** (or Ctrl+D). The copy has the same values, I2C worker
+   and virtual channels. It gets the next free channel (SI0 → SI1 → SI2 …) and a numbered name
+   (CH0 → CH0 (1) → CH0 (2) …). In PassthroughMode the output gets the next free SO channel and
+   a numbered name too. When every SI (or SO) channel is in use, duplicating is refused with a
+   message.
 
 | Node | Inputs (→ key in the file) |
 | --- | --- |
@@ -190,7 +195,7 @@ written when saving:
 
 | Written | Taken from |
 | --- | --- |
-| `features` (EMCfeature → `EMCFeatures`), `hardwareInfo` | the project mode / the camera model's hardware for that mode |
+| `features` (EMCfeature → `EMCFeatures`), `hardwareInfo` | the project mode / the camera model's hardware for that mode (CaptureMode: manufacture, model, deserializer; PassthroughMode: also serializer and gpioRouting) |
 | `operatingVoltage`, `imager`, `packetFromat`, `serializer` | the project camera model |
 | `eeprom`, `imagerAddress`, `eepromHashRegAddress`, `lenghtHash` | the project camera model, when EMCfeature is enabled |
 | `gpioRouting` | the camera model's Passthrough Hardware (PassthroughMode) |

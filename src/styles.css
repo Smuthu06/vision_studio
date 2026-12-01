@@ -115,6 +115,7 @@ kbd {
   display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; padding: 4px 10px;
   border-radius: 6px; cursor: pointer; color: var(--text-2); font-size: 12px; white-space: nowrap;
 }
+.theme-seg button { padding: 5px 8px; }
 .seg button.on { background: var(--bg-elev); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); font-weight: 600; }
 
 .draft-bar {

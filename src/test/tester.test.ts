@@ -7,6 +7,7 @@ import { exportTester, i2cCheckingMonitoring, schemaIssues } from "../core/ctpTe
 import Ajv from "ajv";
 import schema from "../assets/tester_configuration.schema.json";
 import {
+  copyName, duplicateNode, nextFreeChannel,
   childOptions, DEFS, documentFromJson, documentToJson, featureEnabled, findChild, insertChild, mk, newTesterDocument,
   nodeLabel, optionRecord, TreeIndex, validateTree, type CNode,
 } from "../core/model";
@@ -83,7 +84,7 @@ describe("tester configuration (CTP cameraTester schema)", () => {
     const m = t.testModes[0];
     expect(m.mode).toBe("CaptureMode");
     expect(m.features).toEqual(["DataLogger"]);
-    expect(m.hardwareInfo).toEqual([{ manufacture: "NationalInstruments", model: "NI1487", deserializer: "DES_IC_PART_B" }]);
+    expect(m.hardwareInfo).toEqual([{ manufacture: "NationalInstruments", model: "NI1487", deserializer: "DES_IC_PART_B" }]); // CaptureMode: no serializer
     const cam = m.cameraModels[0];
     expect(cam).toMatchObject({
       name: "ADAS_Camera_Model_A", cameraModel: "ADAS_Camera_Model_A", deviceResource: "PXI1Slot2", deviceModel: "NI1487",
@@ -140,6 +141,14 @@ describe("tester configuration (CTP cameraTester schema)", () => {
     expect(validate(json)).toBe(true);
     const m = json.cameraTester.testModes[0];
     expect(m.features).toEqual(["DataLogger", "FaultInjection"]);
+    // PassthroughMode hardware: serializer and GPIO routing too, in the project's key order
+    expect(JSON.stringify(m.hardwareInfo)).toBe(JSON.stringify([{
+      manufacture: "NationalInstruments", model: "NI1487", serializer: "SER_IC_PART_A", deserializer: "DES_IC_PART_B",
+      gpioRouting: [
+        { direction: "SO to SI", serialChannel: 0, source: "GPIO 0", destination: "GPIO 0" },
+        { direction: "SO to SI", serialChannel: 0, source: "GPIO 1", destination: "GPIO 1" },
+      ],
+    }]));
     const jc = m.cameraModels[0];
     expect(jc.channelInfo).toEqual([{ inputChannel: "SI0", outputChannel: "SO0", name: "CH0_In" }]);
     expect(jc.channelConfiguration[0]).toMatchObject({
@@ -294,6 +303,52 @@ describe("tester configuration (CTP cameraTester schema)", () => {
     const before = optionsFor("projectCameras", c2).values;
     findChild(p, "cameras")!.children[0].params.model = "Renamed";      // outside a pass: seen right away
     expect(optionsFor("projectCameras", c2).values).not.toEqual(before);
+  });
+
+  it("duplicates a channel: same values, next free channel, numbered name", () => {
+    const c = ctx();
+    const { doc, cam, ch, vc } = complete(c);
+    Object.assign(ch.params, { channelName: "CH0", pocMode: "Auxiliary", streamingMode: "Continuous", cybersecurityEnable: true, lvClass: "X3F(OVT)" });
+    ch.children.find((k) => k.type === "i2cWorker")!.params.pauseTime = 250;
+    vc.params.name = "Front_VC";
+    const dup = (n: CNode) => { const d = duplicateNode(structuredClone(n), cam); cam.children.splice(cam.children.indexOf(n) + 1, 0, d); return d; };
+    const d1 = dup(ch);
+    expect([d1.params.channel, d1.params.channelName]).toEqual(["SI1", "CH0 (1)"]);
+    // everything else, the I2C worker and the virtual channels are copied, with new ids
+    const strip = (n: CNode): unknown => ({ type: n.type, params: { ...n.params, channel: undefined, channelName: undefined }, children: n.children.map(strip) });
+    expect(strip(d1)).toEqual(strip(ch));
+    const ids = (n: CNode): string[] => [n.id, ...n.children.flatMap(ids)];
+    expect(ids(d1).some((i) => ids(ch).includes(i))).toBe(false);
+    // again: SI2 / "CH0 (2)"; the copy of a copy keeps the base name
+    expect([dup(ch).params.channel, cam.children[1].params.channelName]).toEqual(["SI2", "CH0 (2)"]);
+    const d3 = dup(d1);
+    expect([d3.params.channel, d3.params.channelName]).toEqual(["SI3", "CH0 (3)"]);
+    // the file has two channels with distinct channels and names, and no problems from them
+    const errs = validateTree(doc.root, new TreeIndex(doc.root), c).filter((i) => i.severity === "error");
+    expect(errs).toEqual([]);
+    // free gaps first after the source, then before it; none left → null
+    expect(nextFreeChannel("SI2", ["SI0", "SI2", "SI3"])).toBe("SI4");
+    expect(nextFreeChannel("SI6", ["SI0", "SI1", "SI6", "SI7"])).toBe("SI2");
+    expect(nextFreeChannel("SO1", ["SO1"])).toBe("SO2");
+    expect(nextFreeChannel("SI0", ["SI0", "SI1", "SI2", "SI3", "SI4", "SI5", "SI6", "SI7"])).toBeNull();
+    expect(copyName("CH0 (2)", ["CH0", "CH0 (2)"])).toBe("CH0 (1)");
+    expect(copyName("", [])).toBe("Channel (1)");
+  });
+
+  it("duplicates a PassthroughMode channel pair with a free output too", () => {
+    const c = ctx();
+    const doc = newTesterDocument("sample_v1.0.0.json");
+    currentRoot = doc.root;
+    const pass = mk("testerMode", { mode: "PassthroughMode", multipleDisplay: false });
+    insertChild(doc.root, pass);
+    const cam = childOptions(pass, new TreeIndex(doc.root), c)[0].create();
+    insertChild(pass, cam);
+    const ch = childOptions(cam, new TreeIndex(doc.root), c)[0].create();
+    Object.assign(ch.params, { channelName: "CH0_In", outputChannelName: "CH0_Out", soCsiDatarate: 1500 });
+    insertChild(cam, ch);
+    const d = duplicateNode(structuredClone(ch), cam, "PassthroughMode");
+    expect([d.params.channel, d.params.channelName, d.params.outputChannel, d.params.outputChannelName, d.params.soCsiDatarate])
+      .toEqual(["SI1", "CH0_In (1)", "SO1", "CH0_Out (1)", 1500]);
   });
 
   it("gives every channel an I2C worker and every virtual channel a frame analysis worker", () => {
