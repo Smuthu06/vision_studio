@@ -294,17 +294,45 @@ timeout_ms = 5000                ; how long to wait for the reply
 
 * **Tester, mode and the other nodes:** the configuration is shown but locked (greyed). Nothing
   can be added, duplicated, deleted, undone or edited: right-click shows *Locked while running*.
-* **Camera model:** two pages, **Configuration** and **Status**. Configuration shows today's inputs,
-  locked. Status has **Connect All**, **Start / Stop Logging**, **Pause / Resume Logging** (while
-  logging), **Start / Stop Continuous Monitoring**, state badges, and a **Frame information** tree.
-* **Channel:** the same two pages. Status has:
-  * a **1st frame time** indicator (ms) with **Get 1st Frame Time**;
-  * an **I2C text file** chooser (the `.txt` files of the I2C folder, full path shown) with
-    **Send**;
-  * **Connect** with a **Camera** information tree.
 
-The backend commands behind these buttons come in the next step. Until then each button logs
-what it will send in the Backend tab, and the indicators stay empty.
+Every command is a NATS request to the vision backend. The **Backend** tab logs the request and
+the reply; a refusal (`status`/`code` other than 2xx, `"error"`, `"Valid Config": false`, …) or no
+reply leaves the state unchanged and is shown as a notification. `cameraModel` is the tester camera
+model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel Name**.
+
+| Page | Control | Subject | Payload |
+| --- | --- | --- | --- |
+| Camera model › Status | Connect All | `vision.channel.connect` | `{"cameraModels":"sample","channelNames":["front","rear"]}` |
+| | Start / Stop Logging | `vision.logging.startStop` | `{"cameraModel":"sample","Action":"start"}` / `"stop"` |
+| | Pause / Resume Logging | `vision.logging.pauseResume` | `{"cameraModel":"sample","Action":"pause"}` / `"resume"` |
+| | Start / Stop Continuous Monitoring | `vision.channel.i2cCheck`, one per channel | `{"cameraModel":"sample","channel":"front","state":true}` |
+| Camera model › Pulse | Update | `vision.set.pulse.configuration` | `{"Pulse Configuration Cluster":{"T_High_0.1us":…,"T_Low_0.1us":…,"GPIO_Settings":{"SERDES_ID":…,"GPIO":…,"Output_Enable":[12 × bool]},"Pulse_Mode":…},"Cluster":{"cameraModel":…,"channelName":…}}` |
+| | Start / Stop | `vision.start.pulse` / `vision.stop.pulse` | `{"cameraModel":"sample","channelName":"front"}` |
+| Channel › Status | Connect | `vision.channel.connect` | `{"cameraModels":"sample","channelNames":["front"]}` |
+
+* **Replies** are read leniently. The specification's malformed connect reply
+  `{"code":200,{"data":{…}}}`, and a reply without its opening brace, are both understood. The
+  connect reply's `"first frame":[…]` fills the **First Frame time** of each channel.
+* **Live frame information:** while running, Vision Studio subscribes to
+  `vision.frameInfo.<Camera Model Name>.*`. Messages look like
+  `{"cameraModel","channel","FrameInfo":[{vc,fps,frameCounter,imageWidth,imageHeight,FrameDropCounter,BitRate}]}`.
+  * The program keeps the latest message per subject and hands it over at most every 100 ms, so
+    the UI redraws ≤ 10 times a second however fast the cameras run.
+  * The **Streaming status** trees show board › channel › VC_n › values. A channel without frames
+    for 2 s is greyed out.
+  * The desktop window gets the frames as Tauri events (`nats_subscribe`). The browser in web mode
+    gets them as server-sent events from `GET /api/nats/subscribe?subject=…`, local PC only.
+* **Pages:**
+  * Camera model: **Configuration** (locked), **Status**, **Pulse**.
+  * Channel: **Configuration**, **Status** (First valid frame, Camera power, Send file, Power
+    measurements, Connect, Streaming status), **I2C Transaction**, **Utilities** and **FTTI I2C**.
+    Utilities and FTTI I2C are placeholders for now.
+* **No topic yet:** Get 1st Frame Time, Camera power, Send file, Get Voltage / Current and the
+  I2C transaction log what they would do in the Backend tab; nothing is sent until their topics
+  are defined.
+* **Allowed subjects:** the program sends requests only to these subjects (`ALLOWED_SUBJECTS` in
+  `src-tauri/src/nats.rs`, `TOPIC` in `src/core/vision.ts`) and subscribes only to
+  `vision.frameInfo.<cameraModel>.<channel|*>`.
 
 The request is made by the Vision Studio program (desktop window, or the local web mode; only
 from the PC running it). The browser never talks to NATS directly, so the NATS server needs no

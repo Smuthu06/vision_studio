@@ -23,6 +23,10 @@ pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<St
                 let path = request.url().split('?').next().unwrap_or("").to_string();
                 if path == "/api/ui-config" {
                     handle_ui_config(&store, request);
+                } else if path == "/api/nats/subscribe" {
+                    // own thread: the stream stays open while the page listens
+                    let nats = nats.clone();
+                    let _ = thread::Builder::new().name("vision-studio-nats-sub".into()).spawn(move || handle_subscribe(&nats, request));
                 } else if path == "/api/nats" || path == "/api/nats/request" {
                     // own thread: a request may wait for the backend's reply up to the timeout
                     let nats = nats.clone();
@@ -219,6 +223,44 @@ fn handle_nats(nats: &Nats, path: &str, mut request: Request) {
         _ => fail(405, "request", "Method not allowed"),
     };
     let _ = request.respond(response);
+}
+
+/// GET /api/nats/subscribe?subject=vision.frameInfo.<cameraModel>.<channel|*> → server-sent
+/// events, one `data:` line per SubEvent (JSON). Only from the PC running Vision Studio.
+/// Written straight to the socket: tiny_http's chunked encoder would hold back small events.
+fn handle_subscribe(nats: &Nats, request: Request) {
+    let peer_loopback = request.remote_addr().map(|a| is_loopback_ip(a.ip())).unwrap_or(false);
+    let host = request.headers().iter().find(|h| h.field.equiv("Host")).map(|h| h.value.as_str().to_string());
+    let subject = request.url().split_once('?').map(|(_, q)| q).unwrap_or("").split('&')
+        .find_map(|kv| kv.strip_prefix("subject=")).and_then(decode_segment).unwrap_or_default();
+    let fail = |status: u16, kind: &'static str, message: String| {
+        json_response(status, &crate::nats::Failure { kind, message, server: nats.url().to_string() })
+    };
+    if request.method() != &Method::Get {
+        let _ = request.respond(fail(405, "request", "Method not allowed".into()));
+        return;
+    }
+    if !is_local(peer_loopback, host.as_deref()) {
+        let _ = request.respond(fail(403, "forbidden", "Live data is shown only on the PC running Vision Studio".into()));
+        return;
+    }
+    if !crate::nats::subscription_allowed(&subject) {
+        let _ = request.respond(fail(400, "subject", format!("subject '{subject}' is not allowed")));
+        return;
+    }
+    let mut w = request.into_writer();
+    let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\n\
+                X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n";
+    if w.write_all(head.as_bytes()).and_then(|_| w.flush()).is_err() {
+        return;
+    }
+    tauri::async_runtime::block_on(nats.subscribe_loop(&subject, |event| {
+        let text = match &event {
+            crate::nats::SubEvent::Ping => ": ping\n\n".to_string(),
+            e => format!("data: {}\n\n", serde_json::to_string(e).unwrap_or_default()),
+        };
+        w.write_all(text.as_bytes()).and_then(|_| w.flush()).is_ok() // false: the page went away
+    }));
 }
 
 fn handle<R: Runtime>(app: &AppHandle<R>, request: Request) {

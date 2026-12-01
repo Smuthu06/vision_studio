@@ -10,7 +10,10 @@ import { cascadeHardware, cascadeTesterCamera, resolveSpec, type Catalog } from 
 import { bitFileDeviceMode, featureEnabled, fieldsInMode, findChild, optionRecord } from "../core/model";
 import { FEATURE_EMC } from "../core/schema";
 import { i2cCheckingMonitoring } from "../core/ctpTester";
-import { CameraStatus, ChannelStatus, LockedConfig, RunPages, type CameraRun, type ChannelRun, type RunCommand, type RunPage } from "./RunPanels";
+import {
+  CAMERA_PAGES, CHANNEL_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages, RunPlaceholder,
+  type CameraRun, type ChannelRun, type LiveFrames, type PulseRun, type RunCommand, type RunPage,
+} from "./RunPanels";
 import { DEFS } from "../core/model";
 
 /** Table spec with its catalog-backed columns turned into dropdowns. */
@@ -37,12 +40,18 @@ export interface EditorProps {
 }
 
 export interface RunEditor {
-  page: RunPage;
-  onPage: (p: RunPage) => void;
+  /** The page shown for camera models / channels (kept while moving between nodes of a type). */
+  page: (type: "testerCamera" | "testerChannel") => RunPage;
+  onPage: (type: "testerCamera" | "testerChannel", p: RunPage) => void;
   camera: (id: string) => CameraRun;
   channel: (id: string) => ChannelRun;
+  /** Live frame information of a camera model (by its node id). */
+  live: (cameraId: string) => LiveFrames;
+  now: number;
   onChannel: (id: string, patch: Partial<ChannelRun>) => void;
+  onPulse: (cameraId: string, patch: Partial<PulseRun>) => void;
   onCommand: (node: CNode, cmd: RunCommand) => void;
+  busy: (node: CNode, cmd: RunCommand) => boolean;
   i2cFiles: string[] | null;
   i2cDir: string | undefined;
 }
@@ -181,13 +190,25 @@ export function Editor(props: EditorProps) {
           if (!run) return config;
           const paged = node.type === "testerCamera" || node.type === "testerChannel";
           if (!paged) return <LockedConfig>{config}</LockedConfig>;
+          const type = node.type as "testerCamera" | "testerChannel";
+          const pages = type === "testerCamera" ? CAMERA_PAGES : CHANNEL_PAGES;
+          const page = pages.includes(run.page(type)) ? run.page(type) : "status";
+          const cmd = { onCommand: (c: RunCommand) => run.onCommand(node, c), busy: (c: RunCommand) => run.busy(node, c) };
+          const camera = (type === "testerCamera" ? node : idx.ancestor(node, "testerCamera")) ?? undefined;
+          const live = run.live(camera?.id ?? "");
           return <>
-            <RunPages page={run.page} onPage={run.onPage} />
-            {run.page === "config" ? <LockedConfig>{config}</LockedConfig>
-              : node.type === "testerCamera"
-                ? <CameraStatus node={node} state={run.camera(node.id)} onCommand={(c) => run.onCommand(node, c)} />
-                : <ChannelStatus node={node} state={run.channel(node.id)} i2cFiles={run.i2cFiles} i2cDir={run.i2cDir}
-                    onState={(p) => run.onChannel(node.id, p)} onCommand={(c) => run.onCommand(node, c)} />}
+            <RunPages pages={pages} page={page} onPage={(p) => run.onPage(type, p)} />
+            {page === "config" ? <LockedConfig>{config}</LockedConfig>
+              : type === "testerCamera"
+                ? page === "pulse"
+                  ? <CameraPulse node={node} state={run.camera(node.id)} onPulse={(p) => run.onPulse(node.id, p)} cmd={cmd} />
+                  : <CameraStatus node={node} state={run.camera(node.id)} live={live} now={run.now} cmd={cmd} />
+                : page === "i2c"
+                  ? <ChannelI2c state={run.channel(node.id)} onState={(p) => run.onChannel(node.id, p)} cmd={cmd} />
+                  : page === "status"
+                    ? <ChannelStatus node={node} camera={camera} state={run.channel(node.id)} live={live} now={run.now}
+                        i2cFiles={run.i2cFiles} i2cDir={run.i2cDir} onState={(p) => run.onChannel(node.id, p)} cmd={cmd} />
+                    : <RunPlaceholder page={page} />}
           </>;
         })()}
       </div>
