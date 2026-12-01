@@ -676,11 +676,11 @@ function Studio() {
           <span>{targetName}</span>
         </div>}
         <div className="seg theme-seg" role="radiogroup" aria-label="Appearance">
-          <button className={theme === "dark" ? "on" : ""} onClick={() => setTheme("dark")} title="Dark theme" aria-checked={theme === "dark"} role="radio"><Icon name="moon" size={14} /><span>Dark</span></button>
-          <button className={theme === "light" ? "on" : ""} onClick={() => setTheme("light")} title="Light theme" aria-checked={theme === "light"} role="radio"><Icon name="sun" size={14} /><span>Light</span></button>
+          <button className={theme === "dark" ? "on" : ""} onClick={() => setTheme("dark")} title="Dark theme" aria-label="Dark theme" aria-checked={theme === "dark"} role="radio"><Icon name="moon" size={15} /></button>
+          <button className={theme === "light" ? "on" : ""} onClick={() => setTheme("light")} title="Light theme" aria-label="Light theme" aria-checked={theme === "light"} role="radio"><Icon name="sun" size={15} /></button>
         </div>
-        <button className={`tb tb-toggle ${detailsOpen ? "on" : ""}`} onClick={() => setDetailsOpen(!detailsOpen)} title="Show / hide the Details pane (F1)" aria-pressed={detailsOpen}>
-          <Icon name="info" /><span>Details</span>
+        <button className={`tb tb-icon tb-toggle ${detailsOpen ? "on" : ""}`} onClick={() => setDetailsOpen(!detailsOpen)} title="Show / hide the Details pane (F1)" aria-label="Details" aria-pressed={detailsOpen}>
+          <Icon name="info" />
         </button>
       </header>
 
