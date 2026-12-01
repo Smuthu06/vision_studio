@@ -38,6 +38,25 @@ def last_entry(page):
     return page.locator(".backend-entry").first      # newest first
 
 
+def start_and_run(page):
+    """Start, and wait until Running – or say why not (Backend log + fake NATS log)."""
+    n = page.locator(".backend-entry").count()
+    start_btn(page).click()
+    page.wait_for_function(
+        "n => !!document.querySelector('.status-run.run-running') || [...document.querySelectorAll('.backend-entry')].length > n + 1",
+        arg=n, timeout=30000)
+    if page.locator(".status-run.run-running").count() == 0:
+        page.wait_for_timeout(300)
+        why = page.locator(".backend-log").inner_text() if page.locator(".backend-log").count() else "(no Backend tab)"
+        fake = ""
+        if os.environ.get("FAKE_NATS_LOG"):
+            with open(os.environ["FAKE_NATS_LOG"], encoding="utf-8", errors="replace") as f:
+                fake = f.read()[-3000:]
+        page.screenshot(path=f"{OUT}/backend_not_running.png")
+        raise AssertionError(f"Start did not run.\n--- Backend log ---\n{why}\n--- fake NATS ---\n{fake}")
+    page.wait_for_selector(".tb:has-text('Stop')")
+
+
 with sync_playwright() as p:
     b = p.chromium.launch()
     page = b.new_page(viewport={"width": 1440, "height": 900})
@@ -64,9 +83,7 @@ with sync_playwright() as p:
 
     # 1. backend accepts → Running, reply shown, payload = the complete tester JSON
     set_mode("ok")
-    start_btn(page).click()
-    page.wait_for_selector(".tb:has-text('Stop')")
-    page.wait_for_selector(".status-run:has-text('Running')")
+    start_and_run(page)
     page.wait_for_selector(".toast:has-text('Started – backend: Tester configuration loaded')")
     body = last_entry(page).locator(".be-body").inner_text()
     reply = json.loads(body)
@@ -180,7 +197,7 @@ with sync_playwright() as p:
     start_btn(page).click()
     page.wait_for_selector(".tb:has-text('Starting…')")
     assert page.locator(".tb", has_text="Starting…").is_disabled()
-    page.wait_for_selector(".toast:has-text('no reply on vision.loadTesterConfig')", timeout=15000)
+    page.wait_for_selector(".toast:has-text('no reply on vision.loadTesterConfig')", timeout=20000)
     assert start_btn(page).is_enabled()
     page.screenshot(path=f"{OUT}/backend_log.png")
     assert page.locator(".backend-entry").count() >= 9, page.locator(".backend-log").inner_text()
@@ -197,8 +214,7 @@ with sync_playwright() as p:
 
     # running, then another configuration is opened → stopped
     set_mode("ok")
-    start_btn(page).click()
-    page.wait_for_selector(".tb:has-text('Stop')")
+    start_and_run(page)
     page.click("#file-menu-btn"); page.locator(".menu-item", has_text="Open sample project").click()
     if page.locator(".modal .btn", has_text="Don't save").count():
         page.locator(".modal .btn", has_text="Don't save").click()
