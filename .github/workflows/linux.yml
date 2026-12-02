@@ -9,6 +9,10 @@ on:
 jobs:
   build-linux:
     runs-on: ubuntu-22.04
+    env:
+      # no accessibility bus on the runner: GTK's AT-SPI bridge otherwise stalls start-up
+      NO_AT_BRIDGE: "1"
+      GTK_A11Y: none
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,10 +29,15 @@ jobs:
         run: ./build-linux.sh --deps
       - name: Smoke test (web mode)
         run: |
-          sudo apt-get install -y xvfb
+          sudo apt-get install -y xvfb gdb
           xvfb-run -a ./release/VisionStudio/vision-studio --mode web --port 18080 --no-browser > vs.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:18080/api/files/project >/dev/null && break; sleep 1; done
-          curl -sf http://127.0.0.1:18080/ | grep -q "<div id=\"root\"" || { cat vs.log; exit 1; }
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:18080/api/files/project >/dev/null && break; sleep 1; done
+          if ! curl -sf http://127.0.0.1:18080/ | grep -q "<div id=\"root\""; then
+            cat vs.log
+            pid=$(pgrep -f "release/VisionStudio/vision-studio" | head -1)
+            [ -n "$pid" ] && sudo gdb -batch -ex "thread apply all bt 20" -p "$pid" 2>&1 | grep -E "^Thread|^#" | head -120
+            exit 1
+          fi
           curl -sf -X PUT -H "X-Vision-Studio: 1" -H "Content-Type: application/json" \
             -d '{"text":"{\"project\":{\"project\":\"sample\",\"version\":\"V.1.0.0\"}}"}' \
             http://127.0.0.1:18080/api/files/project/sample_v1.0.0.json
