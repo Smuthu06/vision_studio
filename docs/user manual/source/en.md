@@ -469,6 +469,53 @@ the backend logs for this channel in its measurement database:
 
 ![The Temperature page of an I2C worker](images/25_run_worker_temperature.png)
 
+## Virtual channel: Image Display
+
+In Run mode a **virtual channel** has the pages **Configuration**, **Image Display**,
+**Embedded Line Info** and **Frame Analysis**.
+
+* **Save Image** saves the current frame as a bitmap, **Save Raw** as raw data (big endian, `.bin`).
+  Both are saved by the backend in the folder of **Save to**, a folder on the backend PC
+  (default `C:\log`; Vision Studio remembers the last one).
+* **Show Image** switches the backend's image display to this virtual channel.
+* **Refresh Image** shows the latest frame without saving it.
+* **Save Multiple** saves **# of Images** frames one after the other, in the **Format** BMP, RAW
+  or BMP + RAW. It stops at the first error.
+* The saved files are listed under the buttons. The last image is shown in the viewer when
+  Vision Studio can read the file (on the same PC, or through a shared folder).
+* Viewer tools on the left: **Zoom** (click or mouse wheel; Shift-click zooms out), **Pointer**
+  (pixel position and RGB value in the line below the image), **Pan**, **Crosshair**, **Fit** and
+  **1:1**.
+
+![The Image Display page of a virtual channel](images/26_run_vc_image.png)
+
+## Virtual channel: Embedded Line Info
+
+* **Get EL Info** reads the embedded line of the current frame. **Response** shows how many items
+  arrived. The table has two pages: **EL Information** (item name, data in hex, calculated value)
+  and **Bitwise Monitoring** (item name, hex, binary, errors). Rows with errors are shown in red.
+  The raw values are listed under **EL Raw** below the table.
+* **Save to CSV** saves the page shown as a CSV file.
+* **Save Lines** has the backend save **# of Lines** embedded lines starting at **Position**, and
+  shows its answer in the table.
+
+![The Bitwise Monitoring table of a virtual channel](images/27_run_vc_el.png)
+
+## Virtual channel: Frame Analysis
+
+**Frame Analysis** draws **FPS**, **Frame Counter**, **Width** and **Height** of this virtual
+channel from the backend's measurement log: the last 500 values of each, fetched every 30 seconds
+while the page is shown (**Every 30 s**) and on **Refresh**. Each signal has its own chart on a
+common time axis. Hover over a chart to read all four values at that moment. Clear a signal's
+check box to hide its chart.
+
+![The Frame Analysis page of a virtual channel](images/28_run_vc_frames.png)
+
+> **Note:** The virtual channel commands use these NATS topics: `vision.channel.frameGrab`
+> (Save Image, Save Raw, Save Multiple), `vision.show.imageDisplay`, `vision.image.refresh`, `vision.image.getELInfo` and
+> `vision.image.saveEL`. Frame Analysis queries `vision.measurements.query_measurements` for the
+> record `Frame_Measurement`.
+
 # Keyboard shortcuts
 
 On macOS use **Cmd** instead of **Ctrl**.

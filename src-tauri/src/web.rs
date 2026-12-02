@@ -23,6 +23,9 @@ pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<St
                 let path = request.url().split('?').next().unwrap_or("").to_string();
                 if path == "/api/ui-config" {
                     handle_ui_config(&store, request);
+                } else if path == "/api/image" {
+                    let response = image_response(&request);
+                    let _ = request.respond(response);
                 } else if path == "/api/nats/subscribe" {
                     // own thread: the stream stays open while the page listens
                     let nats = nats.clone();
@@ -223,6 +226,38 @@ fn handle_nats(nats: &Nats, path: &str, mut request: Request) {
         _ => fail(405, "request", "Method not allowed"),
     };
     let _ = request.respond(response);
+}
+
+/// GET /api/image?path=<file> – an image the vision backend saved (Image Display of a virtual
+/// channel). Read-only, only from the PC running Vision Studio, only image files, at most 128 MB.
+fn image_response(request: &Request) -> Response<std::io::Cursor<Vec<u8>>> {
+    let peer_loopback = request.remote_addr().map(|a| is_loopback_ip(a.ip())).unwrap_or(false);
+    let host = request.headers().iter().find(|h| h.field.equiv("Host")).map(|h| h.value.as_str().to_string());
+    let text = |status: u16, msg: String| Response::from_data(msg.into_bytes()).with_status_code(StatusCode(status))
+        .with_header(Header::from_bytes(&b"Content-Type"[..], &b"text/plain; charset=utf-8"[..]).expect("header"));
+    if request.method() != &Method::Get {
+        return text(405, "Method not allowed".into());
+    }
+    if !is_local(peer_loopback, host.as_deref()) {
+        return text(403, "Images are shown only on the PC running Vision Studio".into());
+    }
+    let path = request.url().split_once('?').map(|(_, q)| q).unwrap_or("").split('&')
+        .find_map(|kv| kv.strip_prefix("path=")).and_then(decode_segment).unwrap_or_default();
+    let ext = std::path::Path::new(&path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let mime = match ext.as_str() {
+        "bmp" => "image/bmp", "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "gif" => "image/gif", "webp" => "image/webp",
+        _ => return text(400, format!("not an image file: {path}")),
+    };
+    match std::fs::metadata(&path) {
+        Ok(m) if m.is_file() && m.len() <= 128 * 1024 * 1024 => match std::fs::read(&path) {
+            Ok(bytes) => Response::from_data(bytes)
+                .with_header(Header::from_bytes(&b"Content-Type"[..], mime.as_bytes()).expect("header"))
+                .with_header(Header::from_bytes(&b"Cache-Control"[..], &b"no-store"[..]).expect("header")),
+            Err(e) => text(500, format!("can't read {path}: {e}")),
+        },
+        Ok(m) if m.is_file() => text(413, format!("{path} is larger than 128 MB")),
+        _ => text(404, format!("{path} was not found on this PC")),
+    }
 }
 
 /// GET /api/nats/subscribe?subject=vision.frameInfo.<cameraModel>.<channel|*> → server-sent

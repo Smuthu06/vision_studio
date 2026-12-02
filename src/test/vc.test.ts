@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import {
+  TOPIC, frameGrabPayload, showImagePayload, imagePayload, readCommandReply, readElInfo, replyImage, replyPaths, saveElPayload, toCsv,
+} from "../core/vision";
+import { frameQuery, frameSeries, parseQueryReply } from "../core/measurements";
+
+describe("virtual channel › Image Display", () => {
+  it("builds the frame grab requests of the specification", () => {
+    expect(TOPIC.frameGrab).toBe("vision.channel.frameGrab");
+    expect(frameGrabPayload("sample", "front", "Image", "c:\\\\log"))
+      .toEqual({ cameraModels: "sample", channelName: "front", type: "Image", path: "c:\\\\log" });
+    expect(frameGrabPayload("sample", "front", "Raw_BigEndian", "c:\\\\log").type).toBe("Raw_BigEndian");
+    expect(TOPIC.imageRefresh).toBe("vision.image.refresh");
+    expect(imagePayload("sample", "front")).toEqual({ cameraModels: "sample", channelName: "front" });
+  });
+
+  it("finds the saved file in the reply (its key is empty)", () => {
+    const img = readCommandReply('{"status":200,"data":{"cameraModel":"SVS","data":[{"channel":"CH0_In","":"c:\\\\log\\\\SVS-CH0_In (10).bmp"}]}}');
+    expect(img.ok).toBe(true);
+    expect(replyPaths(img)).toEqual(["c:\\log\\SVS-CH0_In (10).bmp"]);
+    expect(replyImage(img)).toEqual({ path: "c:\\log\\SVS-CH0_In (10).bmp" });
+    const raw = readCommandReply('{"status":200,"data":{"cameraModel":"SVS","data":[{"channel":"CH0_In","":"c:\\\\log\\\\SVS-CH0_In (10).bin"}]}}');
+    expect(replyPaths(raw)).toEqual(["c:\\log\\SVS-CH0_In (10).bin"]);
+    expect(replyImage(raw)).toBeNull(); // raw data is saved, not shown
+    expect(replyImage(readCommandReply(`{"image":"data:image/png;base64,iVBORw0KGgo="}`))).toEqual({ dataUrl: "data:image/png;base64,iVBORw0KGgo=" });
+    expect(replyImage(readCommandReply(`{"code":200,"data":{"image":"${"Qk0".padEnd(400, "A")}"}}`))?.dataUrl).toMatch(/^data:image\/bmp;base64,Qk0/);
+  });
+});
+
+describe("virtual channel › Embedded Line Info", () => {
+  it("reads Get EL Info and Save Lines replies", () => {
+    expect(TOPIC.getElInfo).toBe("vision.image.getELInfo");
+    expect(TOPIC.saveEl).toBe("vision.image.saveEL");
+    const el = readElInfo(readCommandReply('{"code":200,"response":{"channelName":"front","cameraModel":"sample",'
+      + '"EL_Response":[{"Name":"Frame Counter","EL Data":"25","Calculated Value":"A"}],"EL Raw":[[2,0],[0,0],[7,8]],'
+      + '"Bitwise Monitoring":[{"Name":"Ci","Hex Value":"AD","Binary Value":"00-0-01111","Errors":["fr"]}]}}'));
+    expect(el.rows).toEqual([{ name: "Frame Counter", hex: "25", calculated: "A" }]);
+    expect(el.bitwise).toEqual([{ name: "Ci", hex: "AD", binary: "00-0-01111", errors: "fr" }]);
+    expect(el.raw).toEqual([[2, 0], [0, 0], [7, 8]]);
+    expect(saveElPayload("sample", "front", 1, 1)).toEqual({ cameraModel: "sample", channelName: "front", line_position: 1, "number_of _frame": 1 });
+    const saved = readElInfo(readCommandReply('{"code":200,"response":{"channelName":"front","cameraModel":"sample","EL_Response":[{"Name":"Temp","EL Data":"0A0D"}],"EL Raw":[[0,4]]}}'));
+    expect(saved.rows).toEqual([{ name: "Temp", hex: "0A0D", calculated: "" }]);
+  });
+
+  it("writes CSV that Excel reads", () => {
+    expect(toCsv(["Item Name", "Data (Hex)"], [["Frame, Counter", "25"], ['say "hi"', ""]]))
+      .toBe('Item Name,Data (Hex)\r\n"Frame, Counter",25\r\n"say ""hi""",\r\n');
+  });
+});
+
+describe("virtual channel › Frame Analysis", () => {
+  it("queries 500 points of the four signals of the channel", () => {
+    expect(frameQuery("CH0")).toBe("SELECT * FROM measurement_data WHERE record = 'Frame_Measurement' AND measurement_type IN "
+      + "('CH0_FPS', 'CH0_Frame Counter', 'CH0_Width', 'CH0_Height') ORDER BY timestamp DESC LIMIT 2000;");
+  });
+
+  it("turns the rows into one series per signal, oldest first, for this VC", () => {
+    const meta = (vc: number) => JSON.stringify({ Height: 960, Width: 1280, FPS: 30.02, VC: vc, "Frame Counter": 1234 });
+    const row = (type: string, v: number, t: string, vc = 0) => ({ uuid: "", timestamp: `2026-10-29 10:09:${t}`, measurement_type: type,
+      measurement_value: v, status: "Passed", units: "FrameRate", socket_id: 0, dut_id: "", device: "", record: "Frame_Measurement", metadata: meta(vc) });
+    const rows = parseQueryReply(JSON.stringify([row("CH0_FPS", 30.1, "15.0"), row("CH0_FPS", 30.0, "14.5"), row("CH0_Width", 1280, "14.5"),
+      row("CH0_FPS", 15, "14.5", 1), row("CH0_Frame Counter", 1234, "14.5")]));
+    const s = frameSeries(rows, "CH0", 0);
+    expect(s.FPS.map((p) => p.value)).toEqual([30.0, 30.1]);
+    expect(s.Width).toHaveLength(1);
+    expect(s["Frame Counter"][0].value).toBe(1234);
+    expect(s.Height).toEqual([]);
+    expect(frameSeries(rows, "CH0", 1).FPS.map((p) => p.value)).toEqual([15]);
+  });
+});
+
+describe("show image", () => {
+  it("names the virtual channel as vc<n>", () => {
+    expect(showImagePayload("sample", "front", 0)).toEqual({ cameraModels: "sample", channelName: "front", virtualChannel: "vc0" });
+    expect(showImagePayload("sample", "front", 3).virtualChannel).toBe("vc3");
+  });
+});

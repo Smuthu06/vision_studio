@@ -11,12 +11,13 @@ import { bitFileDeviceMode, featureEnabled, fieldsInMode, findChild, optionRecor
 import { FEATURE_EMC } from "../core/schema";
 import { i2cCheckingMonitoring } from "../core/ctpTester";
 import {
-  CAMERA_PAGES, CHANNEL_PAGES, WORKER_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages,
+  CAMERA_PAGES, CHANNEL_PAGES, VC_PAGES, WORKER_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages,
   type CameraRun, type ChannelRun, type LiveFrames, type PulseRun, type RunCommand, type RunPage,
 } from "./RunPanels";
 import { DEFS } from "../core/model";
 import { sensorLimits, type LogKind } from "../core/measurements";
 import { I2cLogPage, type LogTabState } from "./LogPanels";
+import { ElInfoPage, FrameAnalysisPage, ImageDisplayPage, type VcRun } from "./VcPanels";
 
 /** Table spec with its catalog-backed columns turned into dropdowns. */
 const resolvedTable = (t: TableSpec, c: Catalog): TableSpec =>
@@ -41,7 +42,7 @@ export interface EditorProps {
   run?: RunEditor;
 }
 
-export type PagedType = "testerCamera" | "testerChannel" | "i2cWorker";
+export type PagedType = "testerCamera" | "testerChannel" | "i2cWorker" | "testerVc";
 export interface RunEditor {
   /** The page shown for camera models / channels / I2C workers (kept while moving between nodes of a type). */
   page: (type: PagedType) => RunPage;
@@ -50,6 +51,11 @@ export interface RunEditor {
   log: (workerId: string, kind: LogKind) => LogTabState;
   onLog: (workerId: string, kind: LogKind, patch: Partial<LogTabState>) => void;
   fetchLog: (worker: CNode, kind: LogKind) => Promise<void>;
+  /** Virtual channel pages: state per VC node, Frame Analysis fetch, CSV of the EL table. */
+  vc: (id: string) => VcRun;
+  onVc: (id: string, patch: Partial<VcRun>) => void;
+  fetchFrames: (vc: CNode) => Promise<void>;
+  saveElCsv: (vc: CNode) => void;
   camera: (id: string) => CameraRun;
   channel: (id: string) => ChannelRun;
   /** Live frame information of a camera model (by its node id). */
@@ -195,8 +201,22 @@ export function Editor(props: EditorProps) {
           </>;
           const run = props.run;
           if (!run) return config;
-          const paged = node.type === "testerCamera" || node.type === "testerChannel" || node.type === "i2cWorker";
+          const paged = node.type === "testerCamera" || node.type === "testerChannel" || node.type === "i2cWorker" || node.type === "testerVc";
           if (!paged) return <LockedConfig>{config}</LockedConfig>;
+          if (node.type === "testerVc") {
+            const page = VC_PAGES.includes(run.page("testerVc")) ? run.page("testerVc") : "image";
+            const cmd = { onCommand: (c: RunCommand) => run.onCommand(node, c), busy: (c: RunCommand) => run.busy(node, c) };
+            const ch = idx.ancestor(node, "testerChannel");
+            const vcNo = Number(node.params.virtualChannel);
+            return <>
+              <RunPages pages={VC_PAGES} page={page} onPage={(p) => run.onPage("testerVc", p)} />
+              {page === "config" ? <LockedConfig>{config}</LockedConfig>
+                : page === "image" ? <ImageDisplayPage state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} cmd={cmd} />
+                : page === "el" ? <ElInfoPage state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} cmd={cmd} onCsv={() => run.saveElCsv(node)} />
+                : <FrameAnalysisPage key={node.id} state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} device={String(ch?.params.channelName ?? "")}
+                    vc={Number.isFinite(vcNo) ? vcNo : null} onFetch={() => run.fetchFrames(node)} />}
+            </>;
+          }
           if (node.type === "i2cWorker") {
             const page = WORKER_PAGES.includes(run.page("i2cWorker")) ? run.page("i2cWorker") : "registers";
             const kind = page as LogKind;

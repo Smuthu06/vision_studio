@@ -4,6 +4,7 @@
  *
  *   Camera model: Configuration · Status · Pulse
  *   Channel:      Configuration · Status · I2C Transaction
+ *   Virtual ch.:  Configuration · Image Display · Embedded Line Info · Frame Analysis (VcPanels.tsx)
  *   I2C worker:   Configuration · I2C Transactions · Register Monitoring · Error Count · Temperature (LogPanels.tsx)
  */
 import { useState, type ReactNode } from "react";
@@ -75,7 +76,8 @@ export const noLive = (subject = ""): LiveFrames => ({ state: "off", subject, ch
 export type RunCommand =
   | "connectAll" | "startLogging" | "stopLogging" | "pauseLogging" | "resumeLogging" | "startMonitoring" | "stopMonitoring"
   | "pulseStart" | "pulseStop" | "pulseUpdate"
-  | "connect" | "firstFrame" | "cameraPower" | "sendFile" | "getVoltage" | "getCurrent" | "i2cExecute";
+  | "connect" | "firstFrame" | "cameraPower" | "sendFile" | "getVoltage" | "getCurrent" | "i2cExecute"
+  | "showImage" | "saveImage" | "saveRaw" | "refreshImage" | "saveMultiple" | "getElInfo" | "saveLines";
 
 export const COMMAND_TITLE: Record<RunCommand, string> = {
   connectAll: "Connect all", startLogging: "Start logging", stopLogging: "Stop logging", pauseLogging: "Pause logging",
@@ -83,13 +85,16 @@ export const COMMAND_TITLE: Record<RunCommand, string> = {
   pulseStart: "Start pulse", pulseStop: "Stop pulse", pulseUpdate: "Set pulse configuration",
   connect: "Connect", firstFrame: "Get 1st frame time", cameraPower: "Camera power", sendFile: "Send I2C file",
   getVoltage: "Get voltage", getCurrent: "Get current", i2cExecute: "I2C transaction",
+  showImage: "Show image", saveImage: "Save image", saveRaw: "Save raw", refreshImage: "Refresh image", saveMultiple: "Save multiple",
+  getElInfo: "Get EL info", saveLines: "Save lines",
 };
 
 /** A data age after which a channel's frame information counts as stale (no frames). */
 export const STALE_MS = 2000;
 
 // ------------------------------------------------------------------------------------ pages
-export type RunPage = "config" | "status" | "pulse" | "i2c" | "transactions" | "registers" | "errorCount" | "temperature";
+export type RunPage = "config" | "status" | "pulse" | "i2c" | "transactions" | "registers" | "errorCount" | "temperature"
+  | "image" | "el" | "frames";
 const PAGE: Record<RunPage, { label: string; icon: UiIconName }> = {
   config: { label: "Configuration", icon: "gear" },
   status: { label: "Status", icon: "activity" },
@@ -99,11 +104,16 @@ const PAGE: Record<RunPage, { label: string; icon: UiIconName }> = {
   registers: { label: "Register Monitoring", icon: "activity" },
   errorCount: { label: "Error Count", icon: "warning" },
   temperature: { label: "Temperature", icon: "thermo" },
+  image: { label: "Image Display", icon: "image" },
+  el: { label: "Embedded Line Info", icon: "list" },
+  frames: { label: "Frame Analysis", icon: "activity" },
 };
 export const CAMERA_PAGES: RunPage[] = ["config", "status", "pulse"];
 export const CHANNEL_PAGES: RunPage[] = ["config", "status", "i2c"];
 /** I2C worker: its configuration and the measurement-log tabs. */
 export const WORKER_PAGES: RunPage[] = ["config", "transactions", "registers", "errorCount", "temperature"];
+/** Virtual channel: its configuration, the image, the embedded lines and the frame measurements (VcPanels.tsx). */
+export const VC_PAGES: RunPage[] = ["config", "image", "el", "frames"];
 
 /** The page switch of camera models and channels in Run mode. */
 export function RunPages({ pages, page, onPage }: { pages: RunPage[]; page: RunPage; onPage: (p: RunPage) => void }) {

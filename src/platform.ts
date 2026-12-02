@@ -465,3 +465,65 @@ export function natsSubscribe(subject: string, on: (e: NatsSubEvent) => void): (
     : "the live connection to Vision Studio was interrupted – reconnecting…" });
   return () => es.close();
 }
+
+// --------------------------------------------------------------------------
+// Run mode › virtual channel: images the backend saved, CSV export
+// --------------------------------------------------------------------------
+/**
+ * An image file on this PC (saved by the vision backend) as an object URL for <img>.
+ * Desktop: read with the fs plugin; web: GET api/image?path=… (this PC only).
+ */
+export async function loadImageFile(path: string): Promise<string> {
+  const ext = path.split(".").pop()?.toLowerCase() ?? "";
+  const type = ({ bmp: "image/bmp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" } as Record<string, string>)[ext]
+    ?? "application/octet-stream";
+  if (isDesktop) {
+    const { readFile } = await import("@tauri-apps/plugin-fs");
+    try {
+      const bytes = await readFile(path);
+      return URL.createObjectURL(new Blob([bytes], { type }));
+    } catch (e) {
+      throw new Error(`Can't open ${path} on this PC: ${toError(e).message}`);
+    }
+  }
+  const r = await fetch(`api/image?path=${encodeURIComponent(path)}`, { cache: "no-store" });
+  if (!r.ok) throw new Error(r.status === 404 && !(r.headers.get("content-type") ?? "").includes("text/plain")
+    ? "This page has no Vision Studio program behind it to read the image" : (await r.text()) || `HTTP ${r.status}`);
+  return URL.createObjectURL(await r.blob());
+}
+
+/** Save a CSV table: desktop asks where (Save As); a browser saves or downloads it. */
+export async function saveCsv(text: string, suggestedName: string): Promise<string | null> {
+  const name = suggestedName.toLowerCase().endsWith(".csv") ? suggestedName : `${suggestedName}.csv`;
+  if (isDesktop) {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    let path = await save({ defaultPath: name, filters: [{ name: "CSV", extensions: ["csv"] }] });
+    if (!path) return null;
+    if (!/\.[^\\/]+$/.test(path)) path += ".csv";
+    const { writeTextFile } = await import("@tauri-apps/plugin-fs");
+    await writeTextFile(path, text);
+    return path;
+  }
+  if (fsAccess()) {
+    try {
+      const h = await w.showSaveFilePicker({ suggestedName: name, types: [{ description: "CSV", accept: { "text/csv": [".csv"] } }] });
+      const ws = await h.createWritable();
+      await ws.write(text);
+      await ws.close();
+      return h.name ?? name;
+    } catch (e: any) {
+      if (e?.name === "AbortError") return null;
+    }
+  }
+  const dl = await hostDownloads;
+  if (dl) {
+    try { await dl.save({ filename: name, data: text }); return name; } catch (e: any) {
+      if (e?.code === "declined" || e?.code === "rate_limited") return null;
+    }
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return name;
+}

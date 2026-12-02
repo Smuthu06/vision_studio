@@ -341,6 +341,35 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 ![I2C 工作单元的 Temperature 页面](images/25_run_worker_temperature.png)
 
+## 虚拟通道：Image Display
+
+在运行模式下，**虚拟通道**有以下页面：**Configuration**、**Image Display**、**Embedded Line Info** 和 **Frame Analysis**。
+
+* **Save Image** 将当前帧保存为位图，**Save Raw** 保存为原始数据（大端序，`.bin`）。两者都由后端保存在 **Save to** 指定的文件夹中，该文件夹位于后端 PC 上（默认 `C:\log`；Vision Studio 会记住上次使用的文件夹）。
+* **Show Image** 将后端的图像显示切换到此虚拟通道。
+* **Refresh Image** 显示最新一帧，但不保存。
+* **Save Multiple** 按 **Format**（BMP、RAW 或 BMP + RAW）依次保存 **# of Images** 帧，遇到第一个错误即停止。
+* 已保存的文件列在按钮下方。当 Vision Studio 能读取该文件时（同一台 PC 或通过共享文件夹），最后一张图像会显示在查看器中。
+* 左侧工具：**缩放**（单击或鼠标滚轮；Shift 单击缩小）、**指针**（在图像下方一行显示像素位置和 RGB 值）、**平移**、**十字线**、**适应窗口** 和 **1:1**。
+
+![虚拟通道的 Image Display 页面](images/26_run_vc_image.png)
+
+## 虚拟通道：Embedded Line Info
+
+* **Get EL Info** 读取当前帧的嵌入行。**Response** 显示收到的条目数。表格有两页：**EL Information**（名称、十六进制数据、计算值）和 **Bitwise Monitoring**（名称、十六进制、二进制、错误）。有错误的行以红色显示。原始值列在表格下方的 **EL Raw** 中。
+* **Save to CSV** 将当前显示的页面保存为 CSV 文件。
+* **Save Lines** 让后端从 **Position** 开始保存 **# of Lines** 条嵌入行，并在表格中显示其应答。
+
+![虚拟通道的 Bitwise Monitoring 表格](images/27_run_vc_el.png)
+
+## 虚拟通道：Frame Analysis
+
+**Frame Analysis** 根据后端的测量日志绘制该虚拟通道的 **FPS**、**Frame Counter**、**Width** 和 **Height**：每项取最近 500 个值，页面显示期间每 30 秒获取一次（**Every 30 s**），也可点击 **Refresh** 获取。每个信号有各自的图表，共用一条时间轴。将鼠标悬停在图表上可读取该时刻的全部四个值。取消勾选某个信号可隐藏其图表。
+
+![虚拟通道的 Frame Analysis 页面](images/28_run_vc_frames.png)
+
+> **注意：** 虚拟通道命令使用以下 NATS 主题：`vision.channel.frameGrab`（Save Image、Save Raw、Save Multiple）、`vision.show.imageDisplay`, `vision.image.refresh`、`vision.image.getELInfo` 和 `vision.image.saveEL`。Frame Analysis 通过 `vision.measurements.query_measurements` 查询记录 `Frame_Measurement`。
+
 # 键盘快捷键
 
 在 macOS 上使用 **Cmd** 代替 **Ctrl**。

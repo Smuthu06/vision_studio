@@ -488,6 +488,53 @@ para este canal no seu banco de medições:
 
 ![A página Temperature de um I2C worker](images/25_run_worker_temperature.png)
 
+## Canal virtual: Image Display
+
+No modo Run, um **canal virtual** tem as páginas **Configuration**, **Image Display**,
+**Embedded Line Info** e **Frame Analysis**.
+
+* **Save Image** salva o quadro atual como bitmap, **Save Raw** como dados brutos (big endian,
+  `.bin`). O backend salva os dois na pasta de **Save to**, uma pasta no PC do backend (padrão
+  `C:\log`; o Vision Studio lembra a última).
+* **Show Image** muda a exibição de imagem do backend para este canal virtual.
+* **Refresh Image** mostra o quadro mais recente sem salvá-lo.
+* **Save Multiple** salva **# of Images** quadros um após o outro, no **Format** BMP, RAW ou
+  BMP + RAW. Ele para no primeiro erro.
+* Os arquivos salvos aparecem abaixo dos botões. A última imagem aparece no visualizador quando o
+  Vision Studio consegue ler o arquivo (no mesmo PC ou por uma pasta compartilhada).
+* Ferramentas à esquerda: **Zoom** (clique ou roda do mouse; Shift-clique reduz), **Ponteiro**
+  (posição do pixel e valor RGB na linha abaixo da imagem), **Mover**, **Mira**, **Ajustar** e
+  **1:1**.
+
+![A página Image Display de um canal virtual](images/26_run_vc_image.png)
+
+## Canal virtual: Embedded Line Info
+
+* **Get EL Info** lê a embedded line do quadro atual. **Response** mostra quantos itens chegaram.
+  A tabela tem duas páginas: **EL Information** (nome, dados em hex, valor calculado) e
+  **Bitwise Monitoring** (nome, hex, binário, erros). Linhas com erros aparecem em vermelho. Os
+  valores brutos ficam em **EL Raw**, abaixo da tabela.
+* **Save to CSV** salva a página exibida como arquivo CSV.
+* **Save Lines** faz o backend salvar **# of Lines** embedded lines a partir de **Position** e
+  mostra a resposta na tabela.
+
+![A tabela Bitwise Monitoring de um canal virtual](images/27_run_vc_el.png)
+
+## Canal virtual: Frame Analysis
+
+**Frame Analysis** mostra **FPS**, **Frame Counter**, **Width** e **Height** deste canal virtual a
+partir do log de medições do backend: os últimos 500 valores de cada um, buscados a cada
+30 segundos enquanto a página está aberta (**Every 30 s**) e com **Refresh**. Cada sinal tem seu
+próprio gráfico num eixo de tempo comum. Passe o mouse sobre um gráfico para ler os quatro valores
+naquele instante. Desmarque a caixa de um sinal para ocultar o gráfico.
+
+![A página Frame Analysis de um canal virtual](images/28_run_vc_frames.png)
+
+> **Observação:** Os comandos do canal virtual usam estes tópicos NATS: `vision.channel.frameGrab`
+> (Save Image, Save Raw, Save Multiple), `vision.show.imageDisplay`, `vision.image.refresh`, `vision.image.getELInfo` e
+> `vision.image.saveEL`. Frame Analysis consulta `vision.measurements.query_measurements` pelo
+> record `Frame_Measurement`.
+
 # Atalhos de teclado
 
 No macOS, use **Cmd** em vez de **Ctrl**.

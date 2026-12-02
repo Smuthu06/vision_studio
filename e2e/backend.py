@@ -306,6 +306,62 @@ with sync_playwright() as p:
               "Get voltage – Capture_Camera › Front: status 200", "Send I2C file – Capture_Camera › Front: Done",
               "Power disable – Capture_Camera › Front: power disabled sucessfully", "I2C transaction – Capture_Camera › Front: done"]:
         assert t in logtext, (t, logtext)
+    # virtual channel: Configuration · Image Display · Embedded Line Info · Frame Analysis
+    node("VC0 – Front")
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Image Display", "Embedded Line Info", "Frame Analysis"]
+    grabs = os.path.join(RECORD, "grabs")
+    page.get_by_label("Folder the backend saves the images in").fill(grabs)
+    n = len(commands())
+    page.get_by_test_id("save-image").click()
+    page.wait_for_function("() => /320 × 240 px/.test(document.querySelector('[data-testid=viewer-status]').innerText)", timeout=10000)
+    assert commands()[n]["subject"] == "vision.channel.frameGrab" and commands()[n]["payload"] == {
+        "cameraModels": "Capture_Camera", "channelName": "Front", "type": "Image", "path": grabs}, commands()[n]
+    page.locator(".viewer-box").hover(position={"x": 300, "y": 200})
+    assert "RGB (" in page.get_by_test_id("viewer-status").inner_text(), "pixel value under the pointer"
+    n = len(commands())
+    page.locator(".btn", has_text="Save Raw").click()
+    page.wait_for_function("() => /\\.bin/.test(document.querySelector('[data-testid=saved-files]')?.innerText ?? '')")
+    assert commands()[n]["payload"]["type"] == "Raw_BigEndian"
+    # Save Multiple: # of images × the format, one after the other
+    n = len(commands())
+    page.get_by_label("Number of images").fill("2"); page.get_by_label("Format of Save Multiple").select_option("BMP + RAW")
+    page.get_by_test_id("save-multiple").click()
+    page.wait_for_function("() => /Saved 4 file/.test(document.querySelector('[data-testid=image-message]').innerText)", timeout=10000)
+    assert [c["payload"]["type"] for c in commands()[n:]] == ["Image", "Raw_BigEndian"] * 2, commands()[n:]
+    assert len(glob.glob(os.path.join(grabs, "*.bmp"))) == 3 and len(glob.glob(os.path.join(grabs, "*.bin"))) == 3
+    page.get_by_test_id("show-image").click()
+    page.wait_for_function("() => /switched/.test(document.querySelector('[data-testid=image-message]').innerText)")
+    assert commands()[-1] == {"subject": "vision.show.imageDisplay", "payload": {"cameraModels": "Capture_Camera", "channelName": "Front", "virtualChannel": "vc0"}}, commands()[-1]
+    page.get_by_test_id("refresh-image").click()
+    page.wait_for_function("() => /Refreshed/.test(document.querySelector('[data-testid=image-message]').innerText)")
+    assert commands()[-1] == {"subject": "vision.image.refresh", "payload": {"cameraModels": "Capture_Camera", "channelName": "Front"}}, commands()[-1]
+    page.screenshot(path=f"{OUT}/run_vc_image.png")
+    # Embedded Line Info: tables from the reply; Save Lines with position and # of lines
+    page.locator(".run-page", has_text="Embedded Line Info").click()
+    page.get_by_test_id("get-el").click()
+    page.wait_for_selector("[data-testid=el-table] .log-row:has-text('Frame Counter')")
+    assert "Exposure, long" in page.get_by_test_id("el-table").inner_text()
+    page.get_by_role("tab", name="Bitwise Monitoring").click()
+    assert page.locator("[data-testid=bitwise-table] .log-row.bad").count() == 1, "the row with errors is marked"
+    page.get_by_label("Line position").fill("3"); page.get_by_label("Number of lines").fill("2")
+    page.get_by_test_id("save-lines").click()
+    page.wait_for_function("() => /Saved/.test(document.querySelector('[data-testid=el-response]').innerText)")
+    page.get_by_role("tab", name="EL Information").click()
+    page.wait_for_selector("[data-testid=el-table] .log-row:has-text('Temp')")
+    assert commands()[-1] == {"subject": "vision.image.saveEL", "payload": {"cameraModel": "Capture_Camera", "channelName": "Front",
+                                                                          "line_position": 3, "number_of _frame": 2}}, commands()[-1]
+    # Frame Analysis: FPS, Frame Counter, Width, Height from the measurement log
+    page.locator(".run-page", has_text="Frame Analysis").click()
+    page.wait_for_function("() => /points of Front VC0/.test(document.querySelector('[data-testid=frames-meta]').innerText)", timeout=10000)
+    q = commands()[-1]
+    assert q["subject"] == "vision.measurements.query_measurements" and "record = 'Frame_Measurement'" in q["payload"]["query"] and "'Front_FPS'" in q["payload"]["query"], q
+    assert page.locator(".mini-chart").count() == 4
+    page.locator(".mini-chart").first.locator("svg").hover(position={"x": 400, "y": 80})
+    assert page.get_by_test_id("cursor-Width").inner_text() == "1,280 px"
+    page.locator("input[aria-label='Show Width']").uncheck()
+    assert page.locator(".mini-chart").count() == 3
+    page.locator("input[aria-label='Show Width']").check()
+    page.screenshot(path=f"{OUT}/run_vc_frames.png")
     # the backend refuses a command → state unchanged, its message shown
     set_mode("error")
     node("Pass_Camera")

@@ -8,7 +8,7 @@ import { RANK, type Severity } from "./core/schema";
 import {
   browseFile, downloadJson, guardClose, isDesktop, isProjectHandle, listFolder, loadUiConfig, platformName, ProjectFileError,
   readProject, saveProject, saveUiConfig, setWindowTitle, storage, type FolderKind, type ProjectEntry, type ProjectListing,
-  UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, natsInfo, natsRequest, natsSubscribe, type NatsInfo, openManual,
+  UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, natsInfo, natsRequest, natsSubscribe, type NatsInfo, openManual, loadImageFile, saveCsv,
 } from "./platform";
 import { MANUALS } from "./core/manuals";
 import { initialState, useAppStore, type Action, type Recipe } from "./state/store";
@@ -18,12 +18,14 @@ import {
   COMMAND_TITLE, NOT_YET, i2cPath, newCameraRun, newChannelRun, noLive, type CameraRun, type ChannelRun, type LiveFrames, type PulseRun,
   type RunCommand, type RunPage,
 } from "./ui/RunPanels";
-import { LOG_TITLE, QUERY_TOPIC, buildQuery, parseQueryReply, queryPayload, type LogKind } from "./core/measurements";
+import { LOG_TITLE, QUERY_TOPIC, buildQuery, frameQuery, parseQueryReply, queryPayload, type LogKind } from "./core/measurements";
+import { DEFAULT_FOLDER, newVcRun, type VcRun } from "./ui/VcPanels";
 import { newLogTab, type LogTabState } from "./ui/LogPanels";
 import type { PagedType } from "./ui/Editor";
 import {
   TOPIC, channelPayload, connectPayload, firstFrames, i2cResponseText, replyNumber, sendI2cFilePayload, sendI2cPayload, frameInfoSubject, i2cCheckPayload, loggingPayload, parseFrameInfo, pulseConfigPayload,
   pulsePayload, readCommandReply, subjectToken, type CommandReply,
+  frameGrabPayload, imagePayload, showImagePayload, readElInfo, replyImage, replyPaths, saveElPayload, toCsv, type GrabType,
 } from "./core/vision";
 import { Editor, type FocusRequest } from "./ui/Editor";
 import { AppLogo, Icon } from "./ui/icons";
@@ -481,8 +483,9 @@ function Studio() {
   const runMode = run === "running";
   lockedRef.current = runMode;
   lockedNotice.current = () => toast("The configuration is locked while running – Stop to edit it", "info");
-  const [runPages, setRunPages] = useState<Record<PagedType, RunPage>>({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers" });
+  const [runPages, setRunPages] = useState<Record<PagedType, RunPage>>({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image" });
   const [logs, setLogs] = useState<Record<string, LogTabState>>({});
+  const [vcRuns, setVcRuns] = useState<Record<string, VcRun>>({});
   const [cameraRuns, setCameraRuns] = useState<Record<string, CameraRun>>({});
   const [channelRuns, setChannelRuns] = useState<Record<string, ChannelRun>>({});
   const [live, setLive] = useState<Record<string, LiveFrames>>({});
@@ -491,7 +494,8 @@ function Studio() {
   useEffect(() => {
     if (run === "running") {
       setCameraRuns({}); setChannelRuns({}); setLive({}); setBusy(new Set()); setLogs({});
-      setRunPages({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers" });
+      setVcRuns((m) => { Object.values(m).forEach((v) => v.imageUrl?.startsWith("blob:") && URL.revokeObjectURL(v.imageUrl)); return {}; });
+      setRunPages({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image" });
     }
   }, [run]);
   const cameraRun = (id: string) => cameraRuns[id] ?? newCameraRun();
@@ -587,6 +591,65 @@ function Studio() {
       log({ level: "error", title: `${LOG_TITLE[kind]} – ${device}: ${(e as Error).message}`, subject: QUERY_TOPIC, server: r.reply.server,
         elapsedMs: r.reply.elapsedMs, body: `Request\n${query}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
     }
+  };
+
+  // ---- virtual channel pages: Image Display, Embedded Line Info, Frame Analysis -----------------------
+  const grabFolder = () => { try { return localStorage.getItem("vs.grabFolder") || DEFAULT_FOLDER; } catch { return DEFAULT_FOLDER; } };
+  const vcRun = (id: string) => vcRuns[id] ?? newVcRun(grabFolder());
+  const vcRunsRef = useRef(vcRuns);
+  vcRunsRef.current = vcRuns;
+  const onVc = (id: string, patch: Partial<VcRun>) => {
+    if (patch.folder !== undefined) { try { localStorage.setItem("vs.grabFolder", patch.folder); } catch { /* private mode */ } }
+    setVcRuns((m) => {
+      const cur = m[id] ?? newVcRun(grabFolder());
+      if (patch.imageUrl !== undefined && cur.imageUrl && cur.imageUrl !== patch.imageUrl && cur.imageUrl.startsWith("blob:")) URL.revokeObjectURL(cur.imageUrl);
+      return { ...m, [id]: { ...cur, ...patch } };
+    });
+  };
+  /** Shows the image of a reply (a data URL, or a file the backend saved on this PC). */
+  const showReplyImage = async (id: string, reply: CommandReply, what: string) => {
+    const img = replyImage(reply);
+    if (!img) return false;
+    if (img.dataUrl) { onVc(id, { imageUrl: img.dataUrl, imagePath: "", imageMessage: what }); return true; }
+    try {
+      const url = await loadImageFile(img.path!);
+      onVc(id, { imageUrl: url, imagePath: img.path!, imageMessage: what });
+    } catch (e) {
+      onVc(id, { imagePath: img.path!, imageMessage: `${what} – it can't be shown here: ${(e as Error).message}` });
+    }
+    return true;
+  };
+  /** Frame Analysis: the latest 500 FPS / Frame Counter / Width / Height points of the channel. */
+  const fetchFrames = async (vc: CNode) => {
+    const ch = idx.ancestor(vc, "testerChannel");
+    const device = String(ch?.params.channelName ?? "");
+    if ((vcRunsRef.current[vc.id] ?? newVcRun()).frameBusy) return;
+    if (!device) { onVc(vc.id, { frameError: "The channel has no Channel Name to query the log by" }); return; }
+    onVc(vc.id, { frameBusy: true });
+    const query = frameQuery(device);
+    const r = await natsRequest(QUERY_TOPIC, JSON.stringify(queryPayload(query)));
+    if (!r.ok) { onVc(vc.id, { frameBusy: false, frameError: r.failure.message }); return; }
+    try {
+      const rows = parseQueryReply(r.reply.payload);
+      onVc(vc.id, { frameBusy: false, frameRows: rows, frameAt: Date.now(), frameElapsed: r.reply.elapsedMs, frameError: null });
+    } catch (e) {
+      onVc(vc.id, { frameBusy: false, frameError: `The backend's reply: ${(e as Error).message}` });
+    }
+  };
+  /** Embedded Line Info › Save to CSV: the table shown (EL Information or Bitwise Monitoring). */
+  const saveElCsv = async (vc: CNode) => {
+    const st = vcRun(vc.id);
+    if (!st.el) return;
+    const ch = idx.ancestor(vc, "testerChannel");
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "_");
+    const base = `${String(ch?.params.channelName ?? "channel")}_VC${vc.params.virtualChannel ?? ""}_${st.elTab === "el" ? "EL" : "Bitwise"}_${stamp}`;
+    const csv = st.elTab === "el"
+      ? toCsv(["Item Name", "Data (Hex)", "Calculated Values"], st.el.rows.map((r) => [r.name, r.hex, r.calculated]))
+      : toCsv(["Item Name", "Data (Hex)", "Data (Binary)", "Errors"], st.el.bitwise.map((r) => [r.name, r.hex, r.binary, r.errors]));
+    try {
+      const where = await saveCsv(csv, base);
+      if (where) toast(`Saved ${where}`, "info");
+    } catch (e) { toast(`Save to CSV: ${(e as Error).message}`, "error"); }
   };
 
   /** A command of the run pages: sent to the vision backend over NATS (request/reply). */
@@ -698,6 +761,69 @@ function Studio() {
             sendI2cPayload(camName, chName(node), { operation: t.operation, slave: t.slave, mode: t.mode, data: t.input, count: t.bytes }));
           if (!reply) { patch({ response: "No reply from the backend" }); break; }
           patch({ response: reply.ok ? i2cResponseText(reply) ?? reply.message : `Refused: ${reply.message}` });
+          break;
+        }
+        case "saveImage": case "saveRaw": case "saveMultiple": {
+          const ch = idx.ancestor(node, "testerChannel");
+          const chn = String(ch?.params.channelName ?? "");
+          const st = vcRun(node.id);
+          const folder = st.folder.trim();
+          const types: GrabType[] = cmd === "saveImage" ? ["Image"] : cmd === "saveRaw" ? ["Raw_BigEndian"]
+            : st.format === "BMP" ? ["Image"] : st.format === "RAW" ? ["Raw_BigEndian"] : ["Image", "Raw_BigEndian"];
+          const n = cmd === "saveMultiple" ? st.count : 1;
+          const saved: string[] = [];
+          let lastImage: CommandReply | null = null;
+          for (let i = 0; i < n; i++) {
+            for (const type of types) {
+              if (n > 1) onVc(node.id, { imageMessage: `Saving ${i + 1} of ${n}…` });
+              const reply = await command(`${COMMAND_TITLE[cmd]} (${type === "Image" ? "image" : "raw"}${n > 1 ? ` ${i + 1}/${n}` : ""}) – ${camName} › ${chn}`,
+                TOPIC.frameGrab, frameGrabPayload(camName, chn, type, folder));
+              if (!reply?.ok) {
+                onVc(node.id, { imageMessage: `Stopped${n > 1 ? ` after ${i} of ${n}` : ""}: ${reply?.message ?? "no reply from the backend"}`,
+                  saved: [...saved.reverse(), ...vcRun(node.id).saved] });
+                return;
+              }
+              saved.push(...replyPaths(reply));
+              if (type === "Image") lastImage = reply;
+            }
+          }
+          const all = [...[...saved].reverse(), ...vcRun(node.id).saved];
+          const msg = saved.length ? `Saved ${saved.length} file(s) in ${folder}` : "Done – the reply names no file";
+          onVc(node.id, { saved: all, imageMessage: msg });
+          if (lastImage) await showReplyImage(node.id, lastImage, msg);
+          break;
+        }
+        case "showImage": {
+          const ch = idx.ancestor(node, "testerChannel");
+          const reply = await command(title, TOPIC.showImage, showImagePayload(camName, String(ch?.params.channelName ?? ""), Number(node.params.virtualChannel) || 0));
+          if (!reply) { onVc(node.id, { imageMessage: "No reply from the backend" }); break; }
+          if (!reply.ok) { onVc(node.id, { imageMessage: `Refused: ${reply.message}` }); break; }
+          if (!(await showReplyImage(node.id, reply, `Image display switched to this virtual channel ${new Date().toLocaleTimeString()}`)))
+            onVc(node.id, { imageMessage: `Image display switched to this virtual channel${reply.message ? `: ${reply.message}` : ""}` });
+          break;
+        }
+        case "refreshImage": {
+          const ch = idx.ancestor(node, "testerChannel");
+          const reply = await command(title, TOPIC.imageRefresh, imagePayload(camName, String(ch?.params.channelName ?? "")));
+          if (!reply) { onVc(node.id, { imageMessage: "No reply from the backend" }); break; }
+          if (!reply.ok) { onVc(node.id, { imageMessage: `Refused: ${reply.message}` }); break; }
+          if (!(await showReplyImage(node.id, reply, `Refreshed ${new Date().toLocaleTimeString()}`)))
+            onVc(node.id, { imageMessage: `Refreshed: ${reply.message} (the reply has no image)` });
+          break;
+        }
+        case "getElInfo": case "saveLines": {
+          const ch = idx.ancestor(node, "testerChannel");
+          const chn = String(ch?.params.channelName ?? "");
+          const st = vcRun(node.id);
+          const reply = cmd === "getElInfo"
+            ? await command(title, TOPIC.getElInfo, imagePayload(camName, chn))
+            : await command(title, TOPIC.saveEl, saveElPayload(camName, chn, st.position, st.lines));
+          if (!reply) { onVc(node.id, { elResponse: "No reply from the backend" }); break; }
+          if (!reply.ok) { onVc(node.id, { elResponse: `Refused: ${reply.message}` }); break; }
+          const el = readElInfo(reply);
+          onVc(node.id, { el, elResponse: cmd === "getElInfo"
+            ? `${el.rows.length} item(s), ${el.bitwise.length} bitwise · ${new Date().toLocaleTimeString()}`
+            : `Saved ${st.lines} line(s) from position ${st.position} · ${el.rows.length} item(s)` });
           break;
         }
         default:
@@ -1096,6 +1222,7 @@ function Studio() {
             onSelect={select} focus={focus} toast={toast} detailsOpen={detailsOpen} catalog={catalog}
             run={runMode ? { page: (t) => runPages[t], onPage: (t, p) => setRunPages((m) => ({ ...m, [t]: p })),
               log: (id, kind) => logs[logKey(id, kind)] ?? newLogTab(), onLog, fetchLog,
+              vc: vcRun, onVc, fetchFrames, saveElCsv: (n) => void saveElCsv(n),
               camera: cameraRun, channel: channelRun, live: (id) => live[id] ?? noLive(), now, onChannel, onPulse,
               onCommand: (n, c) => void runCommand(n, c), busy: (n, c) => busy.has(busyKey(n, c)),
               i2cFiles: testerCtx?.i2cFiles ?? null, i2cDir: testerCtx?.dirs.i2c } : undefined} />

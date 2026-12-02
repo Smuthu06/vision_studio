@@ -11,6 +11,7 @@
  *   GET  /api/nats                          NATS server + timeout ([nats] in the INI)
  *   POST /api/nats/request   {subject, payload}  request/reply (vision.loadTesterConfig), this PC only
  *   GET  /api/nats/subscribe?subject=vision.frameInfo.<cm>.<ch|*>  server-sent events, this PC only
+ *   GET  /api/image?path=<file>             an image the backend saved (bmp/png/jpg/gif/webp), this PC only
  *   GET  /api/manual/<code>                 user manual PDF ([app] manual_dir; falls back to docs/user manual)
  *
  * Folders come from the INI ([app] *_dir), resolved against the INI's folder:
@@ -221,6 +222,17 @@ export function benchApi(root: string): Plugin {
             + "</p>", "text/html; charset=utf-8");
         res.setHeader("Content-Disposition", `inline; filename="${manual.file}"`);
         return send(res, 200, req.method === "HEAD" ? Buffer.alloc(0) : fs.readFileSync(file), "application/pdf");
+      }
+      if (p === "/api/image") {
+        const file = new URL(req.url ?? "", "http://x").searchParams.get("path") ?? "";
+        const mime: Record<string, string> = { ".bmp": "image/bmp", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
+        const type = mime[path.extname(file).toLowerCase()];
+        if (req.method !== "GET") return send(res, 405, "Method not allowed", "text/plain");
+        if (!local) return send(res, 403, "Images are shown only on the PC running Vision Studio", "text/plain");
+        if (!type) return send(res, 400, `not an image file: ${file}`, "text/plain");
+        if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return send(res, 404, `${file} was not found on this PC`, "text/plain");
+        res.setHeader("Cache-Control", "no-store");
+        return send(res, 200, fs.readFileSync(file), type);
       }
       if (p === "/api/nats/subscribe") {
         const subject = new URL(req.url ?? "", "http://x").searchParams.get("subject") ?? "";

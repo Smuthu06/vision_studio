@@ -25,6 +25,11 @@ export const TOPIC = {
   powerDisable: "vision.channel.powerDisable",
   // I2C worker › log tabs (see measurements.ts)
   queryMeasurements: "vision.measurements.query_measurements",
+  // virtual channel › Image Display / Embedded Line Info
+  frameGrab: "vision.channel.frameGrab",
+  imageRefresh: "vision.image.refresh", showImage: "vision.show.imageDisplay",
+  getElInfo: "vision.image.getELInfo",
+  saveEl: "vision.image.saveEL",
 } as const;
 
 /** Subjects Vision Studio may send requests to. */
@@ -270,4 +275,76 @@ export function parseFrameInfo(payload: string, subject = ""): FrameInfo | null 
     channel: String(j.channel ?? j.channelName ?? parts[3] ?? ""),
     frames: rows,
   };
+}
+
+// ------------------------------------------------------------- virtual channel: images, EL
+/** Save Image / Save Raw: the backend grabs a frame into `path` (a folder on the backend PC). */
+export type GrabType = "Image" | "Raw_BigEndian";
+export const frameGrabPayload = (cameraModel: string, channelName: string, type: GrabType, path: string) =>
+  ({ cameraModels: cameraModel, channelName, type, path });
+/** Refresh Image and Get EL Info (keys as specified: cameraModels). */
+export const imagePayload = (cameraModel: string, channelName: string) => ({ cameraModels: cameraModel, channelName });
+/** Show Image: switch the backend's image display (shared memory) to this virtual channel; "vc0", "vc1", … */
+export const showImagePayload = (cameraModel: string, channelName: string, vc: number) =>
+  ({ cameraModels: cameraModel, channelName, virtualChannel: `vc${vc}` });
+/** Save Lines (keys as specified, including "number_of _frame"). */
+export const saveElPayload = (cameraModel: string, channelName: string, linePosition: number, frames: number) =>
+  ({ cameraModel, channelName, line_position: linePosition, "number_of _frame": frames });
+
+const FILE_RE = /\.(bmp|png|jpe?g|gif|webp|bin|raw|tiff?)$/i;
+export const IMAGE_RE = /\.(bmp|png|jpe?g|gif|webp)$/i;
+
+/** Every file path in a reply (e.g. data.data[].""), in order. */
+export function replyPaths(reply: CommandReply): string[] {
+  const out: string[] = [];
+  const walk = (v: unknown) => {
+    if (typeof v === "string") { if (FILE_RE.test(v.trim()) && /[\\/]/.test(v)) out.push(v.trim()); }
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (isObj(v)) Object.values(v).forEach(walk);
+  };
+  walk(reply.json);
+  return out;
+}
+
+/** An image of a reply: a data URL / base64 image, or the path of an image file. */
+export function replyImage(reply: CommandReply): { dataUrl?: string; path?: string } | null {
+  let found: { dataUrl?: string; path?: string } | null = null;
+  const walk = (v: unknown, key = "") => {
+    if (found) return;
+    if (typeof v === "string") {
+      const t = v.trim();
+      if (/^data:image\//.test(t)) found = { dataUrl: t };
+      else if (/image|base64|bmp|png/i.test(key) && t.length > 200 && /^[A-Za-z0-9+/=\s]+$/.test(t))
+        found = { dataUrl: `data:image/${t.startsWith("Qk") ? "bmp" : t.startsWith("/9j") ? "jpeg" : "png"};base64,${t.replace(/\s/g, "")}` };
+      else if (IMAGE_RE.test(t) && /[\\/]/.test(t)) found = { path: t };
+    } else if (Array.isArray(v)) v.forEach((x) => walk(x, key));
+    else if (isObj(v)) Object.entries(v).forEach(([k, x]) => walk(x, k));
+  };
+  walk(reply.json);
+  return found;
+}
+
+export interface ElRow { name: string; hex: string; calculated: string }
+export interface BitRow { name: string; hex: string; binary: string; errors: string }
+export interface ElInfo { rows: ElRow[]; bitwise: BitRow[]; raw: number[][] }
+
+/** Get EL Info / Save Lines: {"code":200,"response":{EL_Response:[…], "EL Raw":[[…]], "Bitwise Monitoring":[…]}}. */
+export function readElInfo(reply: CommandReply): ElInfo {
+  const j = reply.json ?? {};
+  const r = isObj(j.response) ? j.response : isObj(j.data) ? j.data : j;
+  const s = (v: unknown) => (v === null || v === undefined ? "" : Array.isArray(v) ? v.map(String).join(", ") : String(v));
+  const list = (k: string[]) => { for (const key of k) if (Array.isArray(r[key])) return (r[key] as unknown[]).filter(isObj); return []; };
+  return {
+    rows: list(["EL_Response", "EL Response", "elResponse"]).map((o) => ({
+      name: s(o.Name ?? o.name), hex: s(o["EL Data"] ?? o.data ?? o["Data"]), calculated: s(o["Calculated Value"] ?? o["Calculated Values"] ?? o.value) })),
+    bitwise: list(["Bitwise Monitoring", "Bitwise_Monitoring", "bitwise"]).map((o) => ({
+      name: s(o.Name ?? o.name), hex: s(o["Hex Value"] ?? o.hex), binary: s(o["Binary Value"] ?? o.binary), errors: s(o.Errors ?? o.errors) })),
+    raw: Array.isArray(r["EL Raw"]) ? (r["EL Raw"] as unknown[]).filter(Array.isArray).map((a) => (a as unknown[]).map(Number)) : [],
+  };
+}
+
+/** A CSV table (RFC 4180 quoting, CRLF line ends, as Excel reads it). */
+export function toCsv(header: string[], rows: string[][]): string {
+  const cell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  return [header, ...rows].map((r) => r.map((v) => cell(v ?? "")).join(",")).join("\r\n") + "\r\n";
 }

@@ -495,6 +495,54 @@ was das Backend für diesen Kanal in seiner Messdatenbank protokolliert:
 
 ![Die Seite Temperature eines I2C-Workers](images/25_run_worker_temperature.png)
 
+## Virtueller Kanal: Image Display
+
+Im Run-Modus hat ein **virtueller Kanal** die Seiten **Configuration**, **Image Display**,
+**Embedded Line Info** und **Frame Analysis**.
+
+* **Save Image** speichert das aktuelle Bild als Bitmap, **Save Raw** als Rohdaten (Big Endian,
+  `.bin`). Beides speichert das Backend im Ordner **Save to**, einem Ordner auf dem Backend-PC
+  (Vorgabe `C:\log`; Vision Studio merkt sich den letzten).
+* **Show Image** schaltet die Bildanzeige des Backends auf diesen virtuellen Kanal um.
+* **Refresh Image** zeigt das neueste Bild, ohne es zu speichern.
+* **Save Multiple** speichert **# of Images** Bilder nacheinander im **Format** BMP, RAW oder
+  BMP + RAW. Beim ersten Fehler hört es auf.
+* Die gespeicherten Dateien stehen unter den Schaltflächen. Das letzte Bild erscheint im
+  Betrachter, wenn Vision Studio die Datei lesen kann (auf demselben PC oder über einen
+  freigegebenen Ordner).
+* Werkzeuge links: **Zoom** (Klick oder Mausrad; Umschalt-Klick verkleinert), **Zeiger**
+  (Pixelposition und RGB-Wert in der Zeile unter dem Bild), **Verschieben**, **Fadenkreuz**,
+  **Einpassen** und **1:1**.
+
+![Die Seite Image Display eines virtuellen Kanals](images/26_run_vc_image.png)
+
+## Virtueller Kanal: Embedded Line Info
+
+* **Get EL Info** liest die Embedded Line des aktuellen Bildes. **Response** zeigt, wie viele
+  Einträge kamen. Die Tabelle hat zwei Seiten: **EL Information** (Name, Daten hexadezimal,
+  berechneter Wert) und **Bitwise Monitoring** (Name, hexadezimal, binär, Fehler). Zeilen mit
+  Fehlern erscheinen rot. Die Rohwerte stehen unter **EL Raw** unter der Tabelle.
+* **Save to CSV** speichert die angezeigte Seite als CSV-Datei.
+* **Save Lines** lässt das Backend **# of Lines** Embedded Lines ab **Position** speichern und
+  zeigt seine Antwort in der Tabelle.
+
+![Die Tabelle Bitwise Monitoring eines virtuellen Kanals](images/27_run_vc_el.png)
+
+## Virtueller Kanal: Frame Analysis
+
+**Frame Analysis** zeigt **FPS**, **Frame Counter**, **Width** und **Height** dieses virtuellen
+Kanals aus dem Messprotokoll des Backends: jeweils die letzten 500 Werte, abgerufen alle
+30 Sekunden, solange die Seite angezeigt wird (**Every 30 s**), und mit **Refresh**. Jedes Signal
+hat ein eigenes Diagramm auf einer gemeinsamen Zeitachse. Beim Darüberfahren sehen Sie alle vier
+Werte zu diesem Zeitpunkt. Ohne Häkchen wird das Diagramm eines Signals ausgeblendet.
+
+![Die Seite Frame Analysis eines virtuellen Kanals](images/28_run_vc_frames.png)
+
+> **Hinweis:** Die Befehle des virtuellen Kanals verwenden diese NATS-Topics:
+> `vision.channel.frameGrab` (Save Image, Save Raw, Save Multiple), `vision.show.imageDisplay`, `vision.image.refresh`,
+> `vision.image.getELInfo` und `vision.image.saveEL`. Frame Analysis fragt
+> `vision.measurements.query_measurements` nach dem Record `Frame_Measurement` ab.
+
 # Tastenkürzel
 
 Unter macOS verwenden Sie **Cmd** statt **Ctrl**.

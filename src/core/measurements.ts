@@ -207,3 +207,44 @@ export function sensorLimits(config: unknown): SensorLimits[] {
 
 /** A status that counts as failed (Failed, or a list like "Passed;Failed"). */
 export const failed = (status: string) => /fail/i.test(status);
+
+// ------------------------------------------------------------- virtual channel: Frame Analysis
+/** The four signals of Frame Analysis: measurement_type suffix → label. */
+export const FRAME_SIGNALS = [
+  { key: "FPS", label: "FPS", units: "fps" },
+  { key: "Frame Counter", label: "Frame Counter", units: "" },
+  { key: "Width", label: "Width", units: "px" },
+  { key: "Height", label: "Height", units: "px" },
+] as const;
+export type FrameSignal = (typeof FRAME_SIGNALS)[number]["key"];
+export const FRAME_POINTS = 500;
+
+/**
+ * The latest frame measurements of a channel: Frame_Measurement rows have no device; the
+ * channel is the prefix of measurement_type (CH0_FPS …). 500 points per signal, newest first.
+ */
+export function frameQuery(device: string, points = FRAME_POINTS): string {
+  const types = FRAME_SIGNALS.map((s) => sqlString(`${device}_${s.key}`)).join(", ");
+  return `SELECT * FROM measurement_data WHERE record = 'Frame_Measurement' AND measurement_type IN (${types}) `
+    + `ORDER BY timestamp DESC LIMIT ${points * FRAME_SIGNALS.length};`;
+}
+
+export interface SeriesPoint { ms: number; value: number; timestamp: string }
+/**
+ * The rows of frameQuery as one time series per signal (oldest first). With `vc`, rows whose
+ * metadata names another VC are left out (rows without a VC are kept).
+ */
+export function frameSeries(rows: LogRow[], device: string, vc?: number | null): Record<FrameSignal, SeriesPoint[]> {
+  const out = Object.fromEntries(FRAME_SIGNALS.map((s) => [s.key, [] as SeriesPoint[]])) as Record<FrameSignal, SeriesPoint[]>;
+  for (const r of rows) {
+    if (r.value === null) continue;
+    const sig = signalName(r.type, device) as FrameSignal;
+    if (!(sig in out)) continue;
+    const rv = numOrNull(r.metadata.VC ?? r.metadata.vc);
+    if (vc !== undefined && vc !== null && rv !== null && rv !== vc) continue;
+    const ms = timeMs(r.timestamp);
+    if (Number.isFinite(ms)) out[sig].push({ ms, value: r.value, timestamp: showTime(r.timestamp) });
+  }
+  for (const k of Object.keys(out) as FrameSignal[]) out[k].sort((a, b) => a.ms - b.ms);
+  return out;
+}

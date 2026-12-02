@@ -36,6 +36,10 @@ pub const ALLOWED_SUBJECTS: &[&str] = &[
     "vision.channel.powerEnable",
     "vision.channel.powerDisable",
     "vision.measurements.query_measurements",
+    "vision.channel.frameGrab",
+    "vision.image.refresh", "vision.show.imageDisplay",
+    "vision.image.getELInfo",
+    "vision.image.saveEL",
 ];
 
 /// Subscriptions are allowed on vision.frameInfo.<cameraModel>.<channel or *> only.
@@ -214,7 +218,7 @@ impl Nats {
                             Some(SubEvent::Messages { messages })
                         } else {
                             quiet += 1;
-                            (quiet % 150 == 0).then_some(SubEvent::Ping)
+                            quiet.is_multiple_of(150).then_some(SubEvent::Ping)
                         };
                         if let Some(e) = event {
                             if !sink(e) {

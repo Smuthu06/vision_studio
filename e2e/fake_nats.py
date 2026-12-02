@@ -25,7 +25,8 @@ COMMANDS = {"vision.channel.connect", "vision.logging.startStop", "vision.loggin
             "vision.start.pulse", "vision.stop.pulse", "vision.set.pulse.configuration",
             "vision.channel.getFirstFrame", "vision.channel.getvoltage", "vision.channel.getCurrent",
             "vision.channel.sendI2CFile", "vision.channel.sendI2C", "vision.channel.powerEnable", "vision.channel.powerDisable",
-            "vision.measurements.query_measurements"}
+            "vision.measurements.query_measurements", "vision.channel.frameGrab", "vision.image.refresh", "vision.show.imageDisplay",
+            "vision.image.getELInfo", "vision.image.saveEL"}
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=14222)
 ap.add_argument("--record", required=True)
@@ -159,11 +160,38 @@ async def command(subject: str, payload: bytes, reply: str | None):
         q = p.get("query", "")
         dev = re.search(r"device\s*=\s*'((?:[^']|'')*)'", q)
         rec = re.search(r"record\s*=\s*'((?:[^']|'')*)'", q)
+        if rec and rec.group(1) == "Frame_Measurement" and not dev:   # the channel is the prefix of measurement_type
+            dev = re.search(r"IN\s*\(\s*'((?:[^']|'')*)_FPS'", q)
         lim = re.search(r"LIMIT\s+(\d+)", q, re.I)
         if bad or not (dev and rec) or p.get("return_data") is not True:
             body = json.dumps({"status": "error", "message": "Binder Error: query not understood" if not bad else "Catalog Error: Table measurement_data does not exist"})
         else:
             body = json.dumps(log_rows(dev.group(1).replace("''", "'"), rec.group(1).replace("''", "'"), int(lim.group(1)) if lim else None))
+    elif subject == "vision.channel.frameGrab":
+        if bad:
+            body = json.dumps({"status": 500, "data": {"status": "no frame received"}})
+        else:
+            path = grab(p)
+            body = json.dumps({"status": 200, "data": {"cameraModel": p.get("cameraModels"), "data": [{"channel": p.get("channelName"), "": path}]}})
+    elif subject == "vision.show.imageDisplay":
+        body = json.dumps({"status": 500, "data": {"status": "no such virtual channel"}} if bad
+                          else {"status": 200, "data": {"status": "image display switched", "virtualChannel": p.get("virtualChannel")}})
+    elif subject == "vision.image.refresh":
+        path = grab({**p, "type": "Image", "path": os.path.join(args.record, "refresh")})
+        body = json.dumps({"status": 500, "data": {"status": "no frame received"}} if bad else {"status": 200, "data": {"image": path}})
+    elif subject in ("vision.image.getELInfo", "vision.image.saveEL"):
+        if bad:
+            body = json.dumps({"code": 500, "response": {"message": "no embedded line"}})
+        elif subject == "vision.image.getELInfo":
+            body = json.dumps({"code": 200, "response": {"channelName": p.get("channelName"), "cameraModel": p.get("cameraModels"),
+                "EL_Response": [{"Name": "Frame Counter", "EL Data": "25", "Calculated Value": "A"},
+                                {"Name": "Exposure, long", "EL Data": "0x01F4", "Calculated Value": "500 us"}],
+                "EL Raw": [[2, 0]] + [[0, 0]] * 80 + [[7, 8]],
+                "Bitwise Monitoring": [{"Name": "Ci", "Hex Value": "AD", "Binary Value": "00-0-01111", "Errors": ["fr"]},
+                                       {"Name": "Status", "Hex Value": "00", "Binary Value": "00000000", "Errors": []}]}})
+        else:
+            body = json.dumps({"code": 200, "response": {"channelName": p.get("channelName"), "cameraModel": p.get("cameraModel"),
+                "EL_Response": [{"Name": "Temp", "EL Data": "0A0D"}], "EL Raw": [[0, 4]]}})
     elif subject in ("vision.channel.powerEnable", "vision.channel.powerDisable"):
         what = "enabled" if subject.endswith("Enable") else "disabled"
         body = json.dumps({"code": 500, "data": {"response": "no power supply"}} if bad
@@ -193,6 +221,42 @@ REGISTERS = [("FRAME_COUNTER", "0x6D 0x81 0xC0", "0x33", "Passed", 109, [129, 19
              ("SER VDD OV ERR Link A", "0x81 0x0 0x9", "0x35", "Failed", 129, [0, 9])]
 COUNTERS = [("SER DECODING ERROR", "0x81 0x0 0x1B", "0x0"), ("DES CRC ERROR", "0x51 0x0 0x22", "0x2")]
 SENSORS = [("PMIC_TEMP", 41.0, None), ("IMAGER_TEMP", 55.0, {"Min Limit": -40, "Max Limit": 105, "Description": "IMAGER_TEMP"})]
+
+
+GRABS = {"n": 0}
+
+
+def write_bmp(path: str, w: int = 320, h: int = 240, seed: int = 0):
+    """A 24-bit BMP test pattern: colour gradient, a white grid and a moving bar."""
+    import struct
+    row = (w * 3 + 3) & ~3
+    data = bytearray()
+    for y in range(h - 1, -1, -1):                       # BMP rows are bottom-up
+        line = bytearray()
+        for x in range(w):
+            grid = x % 40 == 0 or y % 40 == 0
+            bar = (x + seed * 16) % w < 12
+            r, g, b = (255, 255, 255) if grid else (255, 220, 0) if bar else (x * 255 // w, y * 255 // h, 160)
+            line += bytes((b, g, r))
+        data += line + b"\0" * (row - w * 3)
+    head = struct.pack("<2sIHHI", b"BM", 54 + len(data), 0, 0, 54) + struct.pack("<IiiHHIIiiII", 40, w, h, 1, 24, 0, len(data), 2835, 2835, 0, 0)
+    with open(path, "wb") as f:
+        f.write(head + data)
+
+
+def grab(p: dict) -> str:
+    folder = p.get("path") or "."
+    os.makedirs(folder, exist_ok=True)
+    GRABS["n"] += 1
+    cam, ch = p.get("cameraModels", ""), p.get("channelName", "")
+    if p.get("type") == "Raw_BigEndian":
+        path = os.path.join(folder, f"{cam}-{ch} ({GRABS['n']}).bin")
+        with open(path, "wb") as f:
+            f.write(bytes(range(256)) * 8)
+    else:
+        path = os.path.join(folder, f"{cam}-{ch} ({GRABS['n']}).bmp")
+        write_bmp(path, seed=GRABS["n"])
+    return path
 
 
 def log_rows(device: str, record: str, limit):
@@ -225,6 +289,14 @@ def log_rows(device: str, record: str, limit):
                     meta["config"] = conf
                 rows.append({**base, "measurement_type": f"{device}_{name}", "measurement_value": v, "units": "C",
                              "status": "Passed", "metadata": json.dumps(meta)})
+        elif record == "Frame_Measurement":
+            fps = round(29.9 + 0.2 * math.sin((t - STARTED) / 7), 2)
+            meta = json.dumps({"Height": 960, "Width": 1280, "FPS": fps, "VC": 0, "Frame Counter": cycles - c, "EL Frame Counter": cycles - c,
+                               "timestamp": c, "timestamp_rel": ts, "Width Error": False, "Height Error": False, "FPS Error": False, "log?": False})
+            for sig, val, units in (("FPS", fps, "FrameRate"), ("Height", 960, "Height"), ("Width", 1280, "Width"),
+                                    ("Frame Counter", cycles - c, "FPGACounter"), ("EL Frame Counter", cycles - c, "ELCounter")):
+                rows.append({**base, "device": "", "dut_id": "", "measurement_type": f"{device}_{sig}", "measurement_value": val,
+                             "units": units, "status": "Passed", "metadata": meta})
         elif record == "I2C_Transaction":
             meta = {"slave address": 52, "registers": [31, 65], "read data": 5 + c % 3, "mode": "Read",
                     "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + f".{int((t % 1) * 1e6):06d}Z",
