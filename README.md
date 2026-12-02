@@ -100,7 +100,7 @@ installers into a draft GitHub release, and also builds the web app.
 
 ### Windows: build the exe with `build-windows.bat`
 
-On a Windows PC with Node.js 18+, Rust (`rustup`, MSVC toolchain) and Visual Studio
+On a Windows PC with Node.js 18+, Rust 1.90+ (`rustup`, MSVC toolchain) and Visual Studio
 Build Tools ("Desktop development with C++"), double-click `build-windows.bat` or run:
 
 ```bat

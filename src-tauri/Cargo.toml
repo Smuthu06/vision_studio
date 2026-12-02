@@ -3,7 +3,8 @@ name = "vision-studio"
 version = "1.0.0"
 description = "Vision Studio – camera configuration editor"
 edition = "2021"
-rust-version = "1.77"
+# the locked Tauri crates need 1.90 (tauri-runtime, tauri-plugin-*, tray-icon)
+rust-version = "1.90"
 
 [lib]
 name = "vision_studio_lib"
