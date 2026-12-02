@@ -3,7 +3,7 @@
  * to the vision backend and the indicators that show what it reports.
  *
  *   Camera model: Configuration · Status · Pulse
- *   Channel:      Configuration · Status · I2C Transaction · Utilities · FTTI I2C
+ *   Channel:      Configuration · Status · I2C Transaction
  */
 import { useState, type ReactNode } from "react";
 import type { CNode } from "../core/model";
@@ -88,17 +88,15 @@ export const COMMAND_TITLE: Record<RunCommand, string> = {
 export const STALE_MS = 2000;
 
 // ------------------------------------------------------------------------------------ pages
-export type RunPage = "config" | "status" | "pulse" | "i2c" | "utilities" | "ftti";
+export type RunPage = "config" | "status" | "pulse" | "i2c";
 const PAGE: Record<RunPage, { label: string; icon: UiIconName }> = {
   config: { label: "Configuration", icon: "gear" },
   status: { label: "Status", icon: "activity" },
   pulse: { label: "Pulse", icon: "pulse" },
   i2c: { label: "I2C Transaction", icon: "swap" },
-  utilities: { label: "Utilities", icon: "tool" },
-  ftti: { label: "FTTI I2C", icon: "timer" },
 };
 export const CAMERA_PAGES: RunPage[] = ["config", "status", "pulse"];
-export const CHANNEL_PAGES: RunPage[] = ["config", "status", "i2c", "utilities", "ftti"];
+export const CHANNEL_PAGES: RunPage[] = ["config", "status", "i2c"];
 
 /** The page switch of camera models and channels in Run mode. */
 export function RunPages({ pages, page, onPage }: { pages: RunPage[]; page: RunPage; onPage: (p: RunPage) => void }) {
@@ -171,8 +169,7 @@ function Indicator({ value, unit, label, testId, wide }: { value: string; unit?:
 const fmt = (v: number | null, digits = 3) => (v === null ? "—" : Number.isInteger(v) ? String(v) : v.toFixed(digits));
 
 /** Commands whose NATS topic isn't specified yet: they are logged, not sent. */
-export const NOT_YET: ReadonlySet<RunCommand> = new Set(["cameraPower"]);
-const pendingTitle = "The NATS topic of this command follows – for now it is written to the Backend log, not sent";
+export const NOT_YET: ReadonlySet<RunCommand> = new Set<RunCommand>([]);
 /** Full path of a file in the I2C folder, with the folder's own separator. */
 export const i2cPath = (dir: string | undefined, file: string) =>
   file && dir ? `${dir.replace(/[\\/]+$/, "")}${dir.includes("\\") ? "\\" : "/"}${file}` : "";
@@ -312,7 +309,8 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
             </select>
           </Field>
           <Field label="Response" grow><output className="run-response" data-testid="power-response">{state.powerResponse}</output></Field>
-          <CmdButton cmd={cmd} c="cameraPower" icon="power" label="Execute" title={pendingTitle} exec />
+          <CmdButton cmd={cmd} c="cameraPower" icon="power" label="Execute" exec
+            title={state.power === "Enable" ? "Switch the camera power on (vision.channel.powerEnable)" : "Switch the camera power off (vision.channel.powerDisable)"} />
         </div>
       </Card>
       <Card title="Send file">
@@ -374,10 +372,11 @@ export function ChannelI2c({ state, onState, cmd }: { state: ChannelRun; onState
   return (
     <div className="run-status" data-testid="channel-i2c">
       <Card title="I2C transaction">
-        <div className="run-grid">
+        <div className="run-form">
           <Field label="Slave Address">
-            <div className="hex-input"><span className="muted">0x</span>
-              <input className="run-input" aria-label="Slave address (hex)" value={t.slave} maxLength={2} spellCheck={false}
+            <div className={`hex-input ${slaveOk ? "" : "invalid"}`}>
+              <span className="hex-prefix">0x</span>
+              <input aria-label="Slave address (hex)" value={t.slave} maxLength={2} spellCheck={false}
                 onChange={(e) => set({ slave: e.target.value.trim() })} aria-invalid={!slaveOk} />
             </div>
           </Field>
@@ -409,17 +408,6 @@ export function ChannelI2c({ state, onState, cmd }: { state: ChannelRun; onState
         <div className="run-controls run-controls-end">
           <CmdButton cmd={cmd} c="i2cExecute" icon="send" label="Execute" primary disabled={problems.length > 0} exec />
         </div>
-      </Card>
-    </div>
-  );
-}
-
-/** Tabs whose content is specified later. */
-export function RunPlaceholder({ page }: { page: RunPage }) {
-  return (
-    <div className="run-status" data-testid={`channel-${page}`}>
-      <Card title={PAGE[page].label}>
-        <div className="tree-indicator empty muted"><Icon name="info" size={15} />The {PAGE[page].label} page follows when its requirements are available.</div>
       </Card>
     </div>
   );

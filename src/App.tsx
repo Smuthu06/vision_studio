@@ -636,6 +636,14 @@ function Studio() {
           else onChannel(node.id, { [field]: value });
           break;
         }
+        case "cameraPower": {
+          const enable = channelRun(node.id).power === "Enable";
+          onChannel(node.id, { powerResponse: "" });
+          const reply = await command(`${enable ? "Power enable" : "Power disable"} – ${where}`,
+            enable ? TOPIC.powerEnable : TOPIC.powerDisable, channelPayload(camName, chName(node)));
+          onChannel(node.id, { powerResponse: reply ? (reply.ok ? reply.message : `Refused: ${reply.message}`) : "No reply from the backend" });
+          break;
+        }
         case "sendFile": {
           const ch = channelRun(node.id);
           const filepath = i2cPath(testerCtx?.dirs.i2c, ch.i2cFile);

@@ -844,8 +844,6 @@ fieldset.run-locked * { cursor: default !important; }
 textarea.run-input.run-text { height: auto; padding: 8px 10px; resize: vertical; font-family: var(--font-mono, ui-monospace, monospace); }
 .run-inline { display: flex; align-items: center; gap: 10px; }
 .small { font-size: 12px; }
-.hex-input { display: flex; align-items: center; gap: 6px; }
-.hex-input .run-input { width: 90px; font-family: var(--font-mono, ui-monospace, monospace); text-transform: uppercase; }
 .run-response { display: block; min-height: 34px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-hover);
   font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .run-response.run-text { min-height: 90px; }
@@ -886,3 +884,19 @@ textarea.run-input.run-text { height: auto; padding: 8px 10px; resize: vertical;
 .ti-icon { color: var(--accent); flex: none; }
 .tree-indicator .stale .ti-val, .tree-indicator .stale .ti-key { opacity: 0.55; }
 .tree-indicator .ti-val { font-variant-numeric: tabular-nums; }
+
+/* I2C Transaction: a two-column form, every control as wide as its column */
+.run-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
+.run-form .run-field.wide { grid-column: 1 / -1; }
+.run-form .run-input, .run-form .run-input.num, .run-form .hex-input, .run-form .run-response { width: 100%; box-sizing: border-box; }
+.run-form .run-input.num { text-align: left; }
+.hex-input { display: flex; align-items: stretch; height: 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-input); overflow: hidden; }
+.hex-input:focus-within { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.hex-input.invalid { border-color: var(--err); }
+.hex-prefix { display: flex; align-items: center; padding: 0 10px; color: var(--text-3); background: var(--bg-hover); border-right: 1px solid var(--border);
+  font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; }
+.hex-input input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 0 10px; background: transparent; color: var(--text);
+  font-family: var(--font-mono, ui-monospace, monospace); text-transform: uppercase; font-size: 13.5px; }
+.run-form textarea.run-input.run-text { min-height: 96px; }
+.run-form .run-response.run-text { min-height: 96px; }
+@media (max-width: 760px) { .run-form { grid-template-columns: minmax(0, 1fr); } }

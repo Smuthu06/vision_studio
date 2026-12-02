@@ -11,7 +11,7 @@ import { bitFileDeviceMode, featureEnabled, fieldsInMode, findChild, optionRecor
 import { FEATURE_EMC } from "../core/schema";
 import { i2cCheckingMonitoring } from "../core/ctpTester";
 import {
-  CAMERA_PAGES, CHANNEL_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages, RunPlaceholder,
+  CAMERA_PAGES, CHANNEL_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages,
   type CameraRun, type ChannelRun, type LiveFrames, type PulseRun, type RunCommand, type RunPage,
 } from "./RunPanels";
 import { DEFS } from "../core/model";
@@ -205,10 +205,8 @@ export function Editor(props: EditorProps) {
                   : <CameraStatus node={node} state={run.camera(node.id)} live={live} now={run.now} cmd={cmd} />
                 : page === "i2c"
                   ? <ChannelI2c state={run.channel(node.id)} onState={(p) => run.onChannel(node.id, p)} cmd={cmd} />
-                  : page === "status"
-                    ? <ChannelStatus node={node} camera={camera} state={run.channel(node.id)} live={live} now={run.now}
-                        i2cFiles={run.i2cFiles} i2cDir={run.i2cDir} onState={(p) => run.onChannel(node.id, p)} cmd={cmd} />
-                    : <RunPlaceholder page={page} />}
+                  : <ChannelStatus node={node} camera={camera} state={run.channel(node.id)} live={live} now={run.now}
+                      i2cFiles={run.i2cFiles} i2cDir={run.i2cDir} onState={(p) => run.onChannel(node.id, p)} cmd={cmd} />}
           </>;
         })()}
       </div>

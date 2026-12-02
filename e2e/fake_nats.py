@@ -24,7 +24,7 @@ SUBJECT = "vision.loadTesterConfig"
 COMMANDS = {"vision.channel.connect", "vision.logging.startStop", "vision.logging.pauseResume", "vision.channel.i2cCheck",
             "vision.start.pulse", "vision.stop.pulse", "vision.set.pulse.configuration",
             "vision.channel.getFirstFrame", "vision.channel.getvoltage", "vision.channel.getCurrent",
-            "vision.channel.sendI2CFile", "vision.channel.sendI2C"}
+            "vision.channel.sendI2CFile", "vision.channel.sendI2C", "vision.channel.powerEnable", "vision.channel.powerDisable"}
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=14222)
 ap.add_argument("--record", required=True)
@@ -153,6 +153,10 @@ async def command(subject: str, payload: bytes, reply: str | None):
         found = os.path.isfile(p.get("filepath", ""))
         code, status = (500, "Failed") if bad else (200, "Done") if found else (404, "file not found")
         body = json.dumps({"code": code, "data": {"cameraModel": p.get("cameraModel"), "channelName": p.get("channelName"), "status": status}})
+    elif subject in ("vision.channel.powerEnable", "vision.channel.powerDisable"):
+        what = "enabled" if subject.endswith("Enable") else "disabled"
+        body = json.dumps({"code": 500, "data": {"response": "no power supply"}} if bad
+                          else {"code": 200, "data": {"response": f"power {what} sucessfully"}})
     elif subject == "vision.channel.sendI2C":
         out = []
         for t in p.get("i2c", []):

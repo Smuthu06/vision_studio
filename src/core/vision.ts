@@ -21,6 +21,8 @@ export const TOPIC = {
   getCurrent: "vision.channel.getCurrent",
   sendI2cFile: "vision.channel.sendI2CFile",
   sendI2c: "vision.channel.sendI2C",
+  powerEnable: "vision.channel.powerEnable",
+  powerDisable: "vision.channel.powerDisable",
 } as const;
 
 /** Subjects Vision Studio may send requests to. */
@@ -169,7 +171,8 @@ export function readCommandReply(text: string): CommandReply {
   const valid = j["Valid Config"] ?? data["Valid Config"];
   const bad = codes.some((c) => c < 200 || c >= 300) || words.some((w) => BAD.includes(w))
     || j.ok === false || j.success === false || valid === false;
-  const said = [j.message, j.error, data.message, data.status, j.status].find((v) => typeof v === "string" && v) as string | undefined;
+  const said = [j.message, j.error, data.message, data.response, data.status, j.status]
+    .find((v) => typeof v === "string" && v) as string | undefined;
   const message = valid !== undefined ? (valid === true ? "valid configuration" : "invalid configuration")
     : said ?? (codes.length ? `status ${codes[0]}` : bad ? "refused" : "done");
   return { ok: !bad, message, json: j, data, pretty: JSON.stringify(j, null, 2) };

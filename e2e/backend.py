@@ -184,9 +184,9 @@ with sync_playwright() as p:
     page.locator(".run-page", has_text="Configuration").click()
     assert page.locator("fieldset.run-locked").count() == 1 and field_input("Device Resource").is_disabled()
     page.locator(".run-page", has_text="Status").click()
-    # channel: Status · I2C Transaction · Utilities · FTTI I2C
+    # channel: Configuration · Status · I2C Transaction
     node("SI0 – Front")
-    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Status", "I2C Transaction", "Utilities", "FTTI I2C"]
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Status", "I2C Transaction"]
     chs = page.locator("[data-testid=channel-status]")
     assert page.locator("[data-testid=first-frame-time]").inner_text().startswith("123.940"), "1st frame time from the connect reply"
     assert "streaming" in page.locator("[data-testid=camera-info]").inner_text()
@@ -212,11 +212,15 @@ with sync_playwright() as p:
     page.wait_for_selector("[data-testid=file-done].on")
     assert commands()[-1] == {"subject": "vision.channel.sendI2CFile", "payload": {**chan, "filepath": full}}, commands()[-1]
     assert "Done" in page.locator("[data-testid=file-response]").inner_text()
-    # Camera power has no topic yet: written to the log, nothing sent
-    n = len(commands())
-    chs.locator(".run-card", has_text="Camera power").locator(".btn", has_text="Execute").click()
-    page.wait_for_timeout(300)
-    assert len(commands()) == n, "camera power is not sent yet"
+    # Camera power: Enable → powerEnable, Disable → powerDisable; data.response is shown
+    power = chs.locator(".run-card", has_text="Camera power")
+    power.locator(".btn", has_text="Execute").click()
+    page.wait_for_function("() => document.querySelector('[data-testid=power-response]').innerText.includes('power enabled')")
+    assert commands()[-1] == {"subject": "vision.channel.powerEnable", "payload": chan}, commands()[-1]
+    power.locator("select[aria-label='Camera power state']").select_option("Disable")
+    power.locator(".btn", has_text="Execute").click()
+    page.wait_for_function("() => document.querySelector('[data-testid=power-response]').innerText.includes('power disabled')")
+    assert commands()[-1] == {"subject": "vision.channel.powerDisable", "payload": chan}, commands()[-1]
     # I2C Transaction: vision.channel.sendI2C, response shown as hex and decimal
     page.locator(".run-page", has_text="I2C Transaction").click()
     i2c = page.locator("[data-testid=channel-i2c]")
@@ -232,8 +236,6 @@ with sync_playwright() as p:
     assert commands()[-1] == {"subject": "vision.channel.sendI2C", "payload": {"i2c": [{"operation": "Read", "slave": "0x5E", "bit": "", "data": "AC03",
         "number_of_bits_to_read": 2, "mode": "8 Bit", "mask": "", "expectation": "", "name": ""}], **chan}}, commands()[-1]
     page.screenshot(path=f"{OUT}/run_channel_i2c.png")
-    page.locator(".run-page", has_text="Utilities").click()
-    assert page.locator("[data-testid=channel-utilities]").count() == 1
     page.locator(".run-page", has_text="Status").click()
     page.screenshot(path=f"{OUT}/run_channel_status.png")
     node("I2C Worker")
@@ -243,7 +245,7 @@ with sync_playwright() as p:
     logtext = page.locator(".backend-log").inner_text()
     for t in ["Connect all – Capture_Camera: connected", "Start logging – Capture_Camera: Done", "Set pulse configuration – Capture_Camera › Front: valid configuration",
               "Get voltage – Capture_Camera › Front: status 200", "Send I2C file – Capture_Camera › Front: Done",
-              "Camera power – Capture_Camera › Front (not sent", "I2C transaction – Capture_Camera › Front: done"]:
+              "Power disable – Capture_Camera › Front: power disabled sucessfully", "I2C transaction – Capture_Camera › Front: done"]:
         assert t in logtext, (t, logtext)
     # the backend refuses a command → state unchanged, its message shown
     set_mode("error")

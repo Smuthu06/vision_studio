@@ -327,9 +327,7 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 ![通道的 I2C Transaction 页面](images/24_run_channel_i2c.png)
 
-**Utilities** 和 **FTTI I2C** 页面预留给以后的功能。
-
-> **注意：** 在本版本中，**Camera power** 会记录在 **Backend** 选项卡中，但尚未发送；其 NATS 主题将在以后的版本中提供。其他通道命令均会发送：`vision.channel.getFirstFrame`、`vision.channel.getvoltage`、`vision.channel.getCurrent`、`vision.channel.sendI2CFile`（附带文件的完整路径）和 `vision.channel.sendI2C`。I2C 应答以十六进制和十进制显示，例如 `0x37 (55)`。
+> **注意：** 通道命令使用以下 NATS 主题：`vision.channel.getFirstFrame`、`vision.channel.powerEnable` / `vision.channel.powerDisable`（取决于 **State**）、`vision.channel.sendI2CFile`（附带文件的完整路径）、`vision.channel.getvoltage`、`vision.channel.getCurrent` 和 `vision.channel.sendI2C`。I2C 应答以十六进制和十进制显示，例如 `0x37 (55)`。
 
 # 键盘快捷键
 

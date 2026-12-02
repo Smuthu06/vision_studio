@@ -465,13 +465,10 @@ Ein I2C-Lese- oder -Schreibzugriff auf dem Kanal: **Slave Address** (hex), **Mod
 
 ![Die Seite I2C Transaction eines Kanals](images/24_run_channel_i2c.png)
 
-Die Seiten **Utilities** und **FTTI I2C** sind für spätere Funktionen vorgesehen.
-
-> **Hinweis:** In dieser Version wird **Camera power** auf der Registerkarte **Backend**
-> protokolliert, aber noch nicht gesendet; das NATS-Topic folgt in einer späteren Version. Die
-> anderen Kanalbefehle werden gesendet: `vision.channel.getFirstFrame`,
-> `vision.channel.getvoltage`, `vision.channel.getCurrent`, `vision.channel.sendI2CFile` (mit dem
-> vollständigen Pfad der Datei) und `vision.channel.sendI2C`. Die I2C-Antwort erscheint hexadezimal
+> **Hinweis:** Die Kanalbefehle verwenden diese NATS-Topics: `vision.channel.getFirstFrame`,
+> `vision.channel.powerEnable` / `vision.channel.powerDisable` (je nach **State**),
+> `vision.channel.sendI2CFile` (mit dem vollständigen Pfad der Datei), `vision.channel.getvoltage`,
+> `vision.channel.getCurrent` und `vision.channel.sendI2C`. Die I2C-Antwort erscheint hexadezimal
 > und dezimal, z. B. `0x37 (55)`.
 
 # Tastenkürzel

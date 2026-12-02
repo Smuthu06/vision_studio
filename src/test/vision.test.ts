@@ -70,6 +70,16 @@ describe("vision backend commands", () => {
       .toEqual({ cameraModel: "sample", channelName: "front", filepath: "c:\\path\\to\\file.txt" });
   });
 
+  it("reads the camera power replies", () => {
+    expect(TOPIC.powerEnable).toBe("vision.channel.powerEnable");
+    expect(TOPIC.powerDisable).toBe("vision.channel.powerDisable");
+    expect(readCommandReply('{"code":200, "data":{"response":"power enabled sucessfully"}}'))
+      .toMatchObject({ ok: true, message: "power enabled sucessfully" });
+    expect(readCommandReply('{"code":200, "data":{"response":"power disabled sucessfully"}}'))
+      .toMatchObject({ ok: true, message: "power disabled sucessfully" });
+    expect(readCommandReply('{"code":500, "data":{"response":"no power supply"}}')).toMatchObject({ ok: false, message: "no power supply" });
+  });
+
   it("builds the I2C transaction exactly as specified and reads its response", () => {
     const p = sendI2cPayload("sample", "front", { operation: "Read", slave: "5e", mode: "8 Bit", data: "0xAC 0x03", count: 1 });
     expect(JSON.stringify(p)).toBe('{"i2c":[{"operation":"Read","slave":"0x5E","bit":"","data":"AC03","number_of_bits_to_read":1,'
