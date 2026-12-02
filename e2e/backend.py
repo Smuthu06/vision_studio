@@ -8,7 +8,7 @@ Usage: python e2e/backend.py <url> <bench> <record dir> <mode file> <screenshots
   sample_v1.0.0.json; the fake server writes each request to <record dir>/request_<n>.json and
   answers as <mode file> says (ok, error, text, silent, none).
 """
-import glob, json, os, sys
+import glob, json, os, re, sys
 from playwright.sync_api import sync_playwright
 
 URL, BENCH, RECORD, MODE_FILE, OUT = sys.argv[1:6]
@@ -309,6 +309,22 @@ with sync_playwright() as p:
     # virtual channel: Configuration · Image Display · Embedded Line Info · Frame Analysis
     node("VC0 – Front")
     assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Image Display", "Embedded Line Info", "Frame Analysis"]
+    # selecting the virtual channel switches the backend's image display to it…
+    page.wait_for_function("() => /Live · \\d/.test(document.querySelector('[data-testid=live-state]')?.innerText ?? '')", timeout=15000)
+    assert {"subject": "vision.show.imageDisplay", "payload": {"cameraModels": "Capture_Camera", "channelName": "Front", "virtualChannel": "vc0"}} in commands()
+    # …and the live image comes from the shared memory, sized by the tester configuration (debayer 1632 × 1290)
+    page.wait_for_timeout(2000)
+    live_fps = float(re.search(r"([\d.]+) fps", page.get_by_test_id("live-state").inner_text()).group(1))
+    print(f"  live image: {live_fps} fps")
+    assert live_fps >= 5, live_fps   # CI runners have no GPU and little CPU; the value is printed
+    vb = page.locator(".viewer-box").bounding_box()
+    page.locator(".viewer-box").hover(position={"x": vb["width"] / 2, "y": vb["height"] * 0.7})
+    m = re.search(r"(\d+) × (\d+) px.*x (\d+), y (\d+) · RGB \((\d+), (\d+), (\d+)\)", page.get_by_test_id("viewer-status").inner_text())
+    assert m, page.get_by_test_id("viewer-status").inner_text()
+    w, h, x, y, r, g, bl = map(int, m.groups())
+    assert (w, h) == (1632, 1290) and (r, g, bl) == (x * 255 // w, y * 255 // h, 128), m.group(0)
+    page.screenshot(path=f"{OUT}/run_vc_live.png")
+    page.get_by_label("Show the live image").uncheck()      # back to the saved images
     grabs = os.path.join(RECORD, "grabs")
     page.get_by_label("Folder the backend saves the images in").fill(grabs)
     n = len(commands())

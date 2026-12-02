@@ -276,6 +276,9 @@ request goes to the NATS server in the INI:
 [nats]
 url = nats://127.0.0.1:4222      ; several: nats://a:4222,nats://b:4222
 timeout_ms = 5000                ; how long to wait for the reply
+
+[image]
+shared_memory = Local\SharedImageMemory   ; live image of Run mode › virtual channel › Image Display
 ```
 
 * **Before sending:** Start waits until the tester's project and bench folders are loaded. It
@@ -316,7 +319,7 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
 | Channel › I2C Transaction | Execute | `vision.channel.sendI2C` | `{"i2c":[{"operation":"Read","slave":"0x5E","bit":"","data":"AC03","number_of_bits_to_read":1,"mode":"8 Bit","mask":"","expectation":"","name":""}],"cameraModel":…,"channelName":…}` → `{"response":[{…,"response":[55]}]}`, shown as `0x37 (55)` |
 | Virtual channel › Image Display | Save Image / Save Raw | `vision.channel.frameGrab` | `{"cameraModels":"sample","channelName":"front","type":"Image"` or `"Raw_BigEndian","path":"c:\\log"}` → `{"status":200,"data":{"cameraModel":…,"data":[{"channel":…,"":"c:\\log\\SVS-CH0_In (10).bmp"}]}}`; the saved file is listed and the image shown |
 | | Save Multiple | `vision.channel.frameGrab` × # of Images | Format BMP / RAW / BMP + RAW; one request after the other, stops at the first failure |
-| | Show Image | `vision.show.imageDisplay` | `{"cameraModels":"sample","channelName":"front","virtualChannel":"vc0"}`: switches the backend's image display to this virtual channel (reply not specified yet) |
+| | Show Image | `vision.show.imageDisplay` | `{"cameraModels":"sample","channelName":"front","virtualChannel":"vc0"}`: switches the backend's image display (shared memory) to this virtual channel. Sent automatically when a virtual channel is selected in Run mode (reply not specified yet) |
 | | Refresh Image | `vision.image.refresh` | `{"cameraModels":…,"channelName":…}`; an image path or base64 image anywhere in the reply is shown |
 | Virtual channel › Embedded Line Info | Get EL Info | `vision.image.getELInfo` | `{"cameraModels":…,"channelName":…}` → `{"code":200,"response":{"EL_Response":[{"Name","EL Data","Calculated Value"}],"EL Raw":[[…]],"Bitwise Monitoring":[{"Name","Hex Value","Binary Value","Errors"}]}}` |
 | | Save Lines | `vision.image.saveEL` | `{"cameraModel":…,"channelName":…,"line_position":1,"number_of _frame":1}` (keys as specified) → fills the EL table |
@@ -338,6 +341,18 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
   * Channel: **Configuration**, **Status** (First valid frame, Camera power, Send file, Power
     measurements, Connect, Streaming status) and **I2C Transaction**.
   * Virtual channel: **Configuration**, **Image Display**, **Embedded Line Info** and **Frame Analysis**.
+* **Live image (shared memory):** with *Live* on (default), Image Display redraws the backend's
+  live image every 33 ms while the tab is shown. The backend writes it to a named shared memory
+  on this PC, `[image] shared_memory` in the INI (default `Local\SharedImageMemory`; use
+  `Global\…` when the backend runs as a service and lets users read it). Layout: 32-bit pixels
+  `0xAARRGGBB` (bytes B, G, R, A), row after row, no header. Width and height come from the
+  virtual channel in the tester configuration: `debayerConfiguration.imageSize`, else the "Image"
+  frame output (`xSize` × `ySize`); the one whose size matches the shared memory is used.
+  Vision Studio opens the memory read-only for each frame and closes it again, so it never keeps
+  an old mapping alive when the backend re-creates it for another size. The desktop app reads it
+  through the `shm_read` command, web mode through `GET /api/shm?sizes=WxH,…` (this PC only).
+  Frames are sent uncompressed so the pointer's RGB value is exact: a 1632 × 1290 frame is
+  8.4 MB, so the rate on slow PCs can be below 30 fps (the status shows the measured rate).
 * **Image Display:** *Save to* is a folder on the backend PC (default `C:\log`, remembered). The
   saved image is shown when Vision Studio can read the file (same PC or a shared path): BMP, PNG,
   JPEG, GIF, WebP. The desktop app reads it with the fs plugin; web mode uses

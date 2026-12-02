@@ -102,6 +102,8 @@ async def backend(payload: bytes, reply: str | None):
             body = summary(payload)
             known.clear()
             known.update(frame_counts(payload))
+            image_sizes.clear()
+            image_sizes.update(vc_image_sizes(payload))
             streaming.clear()
         except Exception as e:  # not a tester configuration
             body = {"status": "error", "message": f"invalid tester configuration: {e}"}
@@ -122,6 +124,87 @@ def frame_counts(payload: bytes) -> dict:
 
 
 known = {}         # from the last tester configuration
+image_sizes = {}   # (cameraModel, channel, vc number) → (width, height), from the last tester configuration
+
+
+def vc_image_sizes(payload: bytes) -> dict:
+    """Image size per virtual channel, as Vision Studio picks it: debayer output, else the "Image" frame output."""
+    out = {}
+    t = json.loads(payload)["cameraTester"]
+    for m in t["testModes"]:
+        for c in m["cameraModels"]:
+            for ch in c.get("channelConfiguration", []):
+                side = ch.get("input", ch)
+                for n, vc in enumerate(side.get("vcConfiguration") or ch.get("vcConfiguration") or []):
+                    size = (vc.get("debayerConfiguration") or {}).get("imageSize") or {}
+                    outs = (vc.get("frameInfo") or {}).get("frameOutput") or []
+                    img = next((o for o in outs if str(o.get("name", "")).lower() == "image"), outs[0] if outs else {})
+                    w, h = size.get("width") or img.get("xSize"), size.get("height") or img.get("ySize")
+                    if w and h:
+                        num = int(str(vc.get("virtualChannel", n)).upper().lstrip("VC") or n)
+                        out[(c.get("name", ""), side.get("channelName", ""), num)] = (int(w), int(h))
+    return out
+
+
+# ---- live image: the backend's shared memory (Windows: named file mapping; elsewhere a file in
+# $VS_SHM_DIR or /dev/shm), 32-bit pixels 0xAARRGGBB (bytes B, G, R, A), no header.
+LIVE = {"name": os.environ.get("VS_SHM_NAME", "Local\\SharedImageMemory"), "base": None, "w": 0, "h": 0, "mm": None, "tick": 0}
+
+
+def live_frame(w: int, h: int, vc: int) -> bytearray:
+    """R = x gradient, G = y gradient, B = 128 + 40 × VC: every pixel below row 40 is predictable."""
+    blue = (128 + 40 * vc) & 255
+    tpl = bytearray(w * 4)
+    for x in range(w):
+        tpl[4 * x:4 * x + 4] = bytes((blue, 0, x * 255 // w, 255))
+    out = bytearray(w * h * 4)
+    for y in range(h):
+        row = bytearray(tpl)
+        row[1::4] = bytes([y * 255 // h]) * w
+        out[y * w * 4:(y + 1) * w * 4] = row
+    return out
+
+
+def live_publish(data: bytes):
+    if os.name == "nt":
+        import mmap
+        mm = LIVE["mm"]
+        if mm is None or len(mm) != len(data):
+            if mm is not None:
+                mm.close()
+            mm = LIVE["mm"] = mmap.mmap(-1, len(data), tagname=LIVE["name"])
+        mm.seek(0)
+        mm.write(data)
+    else:
+        path = os.path.join(os.environ.get("VS_SHM_DIR", "/dev/shm"), LIVE["name"].replace("\\", "_"))
+        with open(path + ".tmp", "wb") as f:
+            f.write(data)
+        os.replace(path + ".tmp", path)
+
+
+def show_image(cam: str, ch: str, vc: int):
+    w, h = image_sizes.get((cam, ch, vc), (640, 480))
+    LIVE.update(base=live_frame(w, h, vc), w=w, h=h)
+    live_publish(LIVE["base"])
+
+
+async def animate_live():
+    """A white bar moving along the top 40 rows, 10 times a second, so the live view visibly moves."""
+    while True:
+        await asyncio.sleep(0.1)
+        base, w, h = LIVE["base"], LIVE["w"], LIVE["h"]
+        if base is None:
+            continue
+        LIVE["tick"] += 1
+        frame = bytearray(base)
+        x0 = (LIVE["tick"] * 16) % max(1, w - 24)
+        bar = b"\xff" * (24 * 4)
+        for y in range(min(40, h)):
+            frame[(y * w + x0) * 4:(y * w + x0 + 24) * 4] = bar
+        try:
+            live_publish(frame)
+        except OSError:
+            pass
 
 
 async def command(subject: str, payload: bytes, reply: str | None):
@@ -174,6 +257,9 @@ async def command(subject: str, payload: bytes, reply: str | None):
             path = grab(p)
             body = json.dumps({"status": 200, "data": {"cameraModel": p.get("cameraModels"), "data": [{"channel": p.get("channelName"), "": path}]}})
     elif subject == "vision.show.imageDisplay":
+        if not bad:
+            vcn = str(p.get("virtualChannel", "vc0")).lower().lstrip("vc")
+            show_image(p.get("cameraModels", ""), p.get("channelName", ""), int(vcn) if vcn.isdigit() else 0)
         body = json.dumps({"status": 500, "data": {"status": "no such virtual channel"}} if bad
                           else {"status": 200, "data": {"status": "image display switched", "virtualChannel": p.get("virtualChannel")}})
     elif subject == "vision.image.refresh":
@@ -372,6 +458,7 @@ async def main():
     server = await asyncio.start_server(client, "127.0.0.1", args.port)
     print(f"fake NATS on 127.0.0.1:{args.port}", flush=True)
     asyncio.get_running_loop().create_task(publish_frames())
+    asyncio.get_running_loop().create_task(animate_live())
     async with server:
         await server.serve_forever()
 

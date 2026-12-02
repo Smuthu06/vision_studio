@@ -1,3 +1,4 @@
+import type { Json } from "./schema";
 /**
  * Run mode ↔ vision backend: the NATS topics, the payloads Vision Studio sends and how it reads
  * the replies. Names on the wire: `cameraModel` is the tester camera model's Camera Model Name,
@@ -347,4 +348,38 @@ export function readElInfo(reply: CommandReply): ElInfo {
 export function toCsv(header: string[], rows: string[][]): string {
   const cell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   return [header, ...rows].map((r) => r.map((v) => cell(v ?? "")).join(",")).join("\r\n") + "\r\n";
+}
+
+// ------------------------------------------------------------------ live image (shared memory)
+/** A frame of the backend's shared memory, ready for a canvas (RGBA). */
+export interface LiveFrame { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer> }
+
+/**
+ * Image sizes of a virtual channel from its tester JSON, as [width, height] candidates: the debayer
+ * output (debayerConfiguration.imageSize) first, then the "Image" frame output (xSize × ySize).
+ * The reader takes the one that matches the shared memory's size.
+ */
+export function vcImageSizes(vc: Json): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  const add = (w: unknown, h: unknown) => {
+    const a = Number(w), b = Number(h);
+    if (Number.isInteger(a) && Number.isInteger(b) && a > 0 && b > 0 && !out.some(([x, y]) => x === a && y === b)) out.push([a, b]);
+  };
+  const size = vc?.debayerConfiguration?.imageSize;
+  if (size) add(size.width, size.height);
+  const outs = vc?.frameInfo?.frameOutput;
+  if (Array.isArray(outs)) {
+    const img = outs.find((o: Json) => String(o?.name ?? "").toLowerCase() === "image") ?? outs[0];
+    if (img) add(img.xSize, img.ySize);
+  }
+  return out;
+}
+
+/** The reader's answer: width, height (u32 little endian), then width × height × 4 RGBA bytes. */
+export function decodeLiveFrame(buf: ArrayBuffer): LiveFrame {
+  if (buf.byteLength < 8) throw new Error("empty frame from the shared memory reader");
+  const v = new DataView(buf);
+  const width = v.getUint32(0, true), height = v.getUint32(4, true);
+  if (buf.byteLength < 8 + width * height * 4) throw new Error(`short frame: ${width} × ${height} needs ${width * height * 4} bytes`);
+  return { width, height, data: new Uint8ClampedArray(buf, 8, width * height * 4) };
 }

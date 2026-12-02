@@ -26,6 +26,7 @@ import {
   TOPIC, channelPayload, connectPayload, firstFrames, i2cResponseText, replyNumber, sendI2cFilePayload, sendI2cPayload, frameInfoSubject, i2cCheckPayload, loggingPayload, parseFrameInfo, pulseConfigPayload,
   pulsePayload, readCommandReply, subjectToken, type CommandReply,
   frameGrabPayload, imagePayload, showImagePayload, readElInfo, replyImage, replyPaths, saveElPayload, toCsv, type GrabType,
+  vcImageSizes,
 } from "./core/vision";
 import { Editor, type FocusRequest } from "./ui/Editor";
 import { AppLogo, Icon } from "./ui/icons";
@@ -834,6 +835,26 @@ function Studio() {
     }
   };
 
+  // Switching to a virtual channel in Run mode switches the backend's image display (shared memory) to it.
+  const shownVc = useRef<string | null>(null);
+  useEffect(() => {
+    if (!runMode || selected.type !== "testerVc") { shownVc.current = null; return; }
+    if (shownVc.current === selected.id) return;
+    shownVc.current = selected.id;
+    void runCommand(selected, "showImage");
+  }, [runMode, selected.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Image sizes of a virtual channel from the tester configuration (cached per node; locked while running). */
+  const vcSizeCache = useRef(new WeakMap<CNode, Array<[number, number]>>());
+  const vcSizes = (n: CNode): Array<[number, number]> => {
+    let s = vcSizeCache.current.get(n);
+    if (!s) {
+      try { s = vcImageSizes(exportNodeJson(root, n, catalog)); } catch { s = []; }
+      vcSizeCache.current.set(n, s);
+    }
+    return s;
+  };
+
   // ---- files ------------------------------------------------------------------
   const load = (text: string, name: string | null, handle: unknown) => {
     try {
@@ -1222,7 +1243,7 @@ function Studio() {
             onSelect={select} focus={focus} toast={toast} detailsOpen={detailsOpen} catalog={catalog}
             run={runMode ? { page: (t) => runPages[t], onPage: (t, p) => setRunPages((m) => ({ ...m, [t]: p })),
               log: (id, kind) => logs[logKey(id, kind)] ?? newLogTab(), onLog, fetchLog,
-              vc: vcRun, onVc, fetchFrames, saveElCsv: (n) => void saveElCsv(n),
+              vc: vcRun, onVc, fetchFrames, saveElCsv: (n) => void saveElCsv(n), vcSizes,
               camera: cameraRun, channel: channelRun, live: (id) => live[id] ?? noLive(), now, onChannel, onPulse,
               onCommand: (n, c) => void runCommand(n, c), busy: (n, c) => busy.has(busyKey(n, c)),
               i2cFiles: testerCtx?.i2cFiles ?? null, i2cDir: testerCtx?.dirs.i2c } : undefined} />

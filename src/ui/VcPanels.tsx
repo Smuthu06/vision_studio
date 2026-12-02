@@ -12,7 +12,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FRAME_SIGNALS, frameSeries, type FrameSignal, type LogRow, type SeriesPoint } from "../core/measurements";
-import type { ElInfo } from "../core/vision";
+import type { ElInfo, LiveFrame } from "../core/vision";
+import { readLiveFrame } from "../platform";
 import { Icon, type UiIconName } from "./icons";
 import type { RunCommand } from "./RunPanels";
 
@@ -21,6 +22,7 @@ export type GrabFormat = "BMP" | "RAW" | "BMP + RAW";
 export interface VcRun {
   // Image Display
   imageUrl: string | null;       // object URL / data URL of the shown image
+  live: boolean;                 // Run mode: show the live image (shared memory) instead of the saved one
   imagePath: string;             // where it came from
   imageMessage: string;
   folder: string;                // backend folder the grabs are saved in
@@ -44,12 +46,14 @@ export interface VcRun {
 }
 export const DEFAULT_FOLDER = "C:\\log";
 export const newVcRun = (folder = DEFAULT_FOLDER): VcRun => ({
-  imageUrl: null, imagePath: "", imageMessage: "", folder, format: "BMP", count: 1, saved: [],
+  imageUrl: null, live: true, imagePath: "", imageMessage: "", folder, format: "BMP", count: 1, saved: [],
   elResponse: "", el: null, elTab: "el", position: 1, lines: 1,
   frameRows: null, frameAt: null, frameElapsed: null, frameError: null, frameBusy: false, frameAuto: true,
   show: { FPS: true, "Frame Counter": true, Width: true, Height: true },
 });
 export const FRAME_EVERY_S = 30;
+/** Image Display redraws the shared-memory image this often while it is shown. */
+export const LIVE_EVERY_MS = 33;
 
 interface Cmd { onCommand: (c: RunCommand) => void; busy: (c: RunCommand) => boolean }
 
@@ -75,7 +79,54 @@ const intIn = (v: number, set: (n: number) => void, label: string, min: number, 
 );
 
 // --------------------------------------------------------------------------- Image Display
-export function ImageDisplayPage({ state, onState, cmd }: { state: VcRun; onState: (p: Partial<VcRun>) => void; cmd: Cmd }) {
+/**
+ * Live image: while the page is shown and `liveSizes` is set (Run mode), the backend's shared memory
+ * is read every LIVE_EVERY_MS. Kept in this page, so only the page redraws 30 times a second.
+ */
+function useLiveImage(on: boolean, sizes: Array<[number, number]> | null) {
+  const [frame, setFrame] = useState<LiveFrame | null>(null);
+  const [error, setError] = useState("");
+  const [fps, setFps] = useState<number | null>(null);
+  const key = sizes ? sizes.map((s) => s.join("x")).join(",") : "";
+  useEffect(() => {
+    if (!on || !sizes) return;
+    let stop = false;
+    let timer: number | undefined;
+    const times: number[] = [];
+    const tick = async () => {
+      const t0 = performance.now();
+      let wait = LIVE_EVERY_MS;
+      try {
+        const f = await readLiveFrame(sizes);
+        if (stop) return;
+        setFrame(f);
+        setError("");
+        times.push(t0);
+        while (times.length > 2 && t0 - times[0] > 1000) times.shift();
+        setFps(times.length > 1 ? ((times.length - 1) * 1000) / (t0 - times[0]) : null);
+      } catch (e) {
+        if (stop) return;
+        setError(e instanceof Error ? e.message : String(e));
+        setFps(null);
+        times.length = 0;
+        wait = 1000; // the backend may not have written an image yet: try again in a second
+      }
+      timer = window.setTimeout(() => void tick(), Math.max(0, wait - (performance.now() - t0)));
+    };
+    void tick();
+    return () => { stop = true; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, key]);
+  return { frame: on && sizes ? frame : null, error: on && sizes ? error : "", fps: on && sizes ? fps : null };
+}
+
+export function ImageDisplayPage({ state, onState, cmd, liveSizes }: {
+  state: VcRun; onState: (p: Partial<VcRun>) => void; cmd: Cmd;
+  /** Run mode: image sizes of this virtual channel (tester configuration) for the live image; null = no live image */
+  liveSizes: Array<[number, number]> | null;
+}) {
+  const liveOn = state.live && liveSizes !== null;
+  const live = useLiveImage(liveOn, liveSizes);
   const countOk = Number.isInteger(state.count) && state.count >= 1 && state.count <= 1000;
   const folderOk = state.folder.trim() !== "";
   return (
@@ -107,8 +158,21 @@ export function ImageDisplayPage({ state, onState, cmd }: { state: VcRun; onStat
       </section>
       <section className="card run-card">
         <div className="run-card-head"><h3 className="card-title">Image</h3>
-          {state.imagePath && <code className="muted vc-path" title={state.imagePath}>{state.imagePath}</code>}</div>
-        <ImageViewer url={state.imageUrl} />
+          {liveSizes !== null && (
+            <label className="log-auto live-toggle" title={`Show the backend's live image (shared memory), redrawn every ${LIVE_EVERY_MS} ms`}>
+              <input type="checkbox" checked={state.live} onChange={(e) => onState({ live: e.target.checked })} aria-label="Show the live image" /> Live
+            </label>
+          )}
+          {liveOn
+            ? <span className={`live-state ${live.error ? "bad" : live.frame ? "ok" : ""}`} data-testid="live-state" title={live.error || undefined}>
+                {live.error ? "No live image" : live.frame ? `Live · ${live.fps !== null ? `${live.fps.toFixed(1)} fps` : "…"}` : "Waiting for the live image…"}
+              </span>
+            : state.imagePath && <code className="muted vc-path" title={state.imagePath}>{state.imagePath}</code>}
+        </div>
+        {liveOn && live.error && <div className="log-meta bad" data-testid="live-error">{live.error}</div>}
+        {liveOn
+          ? <ImageViewer frame={live.frame} url={null} empty={live.error ? "No live image" : "Waiting for the live image…"} />
+          : <ImageViewer url={state.imageUrl} frame={null} />}
       </section>
       {state.saved.length > 0 && (
         <section className="card run-card">
@@ -129,8 +193,14 @@ const TOOLS: Array<{ id: Tool; icon: UiIconName; title: string }> = [
 ];
 
 /** The image with zoom / pointer / pan / crosshair tools and a status line (size, zoom, pixel). */
-export function ImageViewer({ url }: { url: string | null }) {
+export function ImageViewer({ url, frame = null, empty }: {
+  url: string | null;
+  /** live frame (RGBA), drawn on a canvas instead of the image at url */
+  frame?: LiveFrame | null;
+  empty?: string;
+}) {
   const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
   const pixels = useRef<CanvasRenderingContext2D | null>(null);
   const [tool, setTool] = useState<Tool>("pointer");
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -144,7 +214,19 @@ export function ImageViewer({ url }: { url: string | null }) {
     const s = Math.min(el.clientWidth / w, el.clientHeight / h, 1) || 1;
     setView({ s, x: (el.clientWidth - w * s) / 2, y: (el.clientHeight - h * s) / 2 });
   };
-  useEffect(() => { setSize(null); setAt(null); }, [url]);
+  useEffect(() => { if (!frame) { setSize(null); setAt(null); } }, [url, frame === null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // live frame: draw it, and fit the view when its size changes
+  useEffect(() => {
+    const c = canvas.current;
+    if (!frame || !c) return;
+    if (c.width !== frame.width || c.height !== frame.height) { c.width = frame.width; c.height = frame.height; }
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.putImageData(new ImageData(frame.data, frame.width, frame.height), 0, 0);
+    pixels.current = ctx;
+    if (!size || size.w !== frame.width || size.h !== frame.height) { setSize({ w: frame.width, h: frame.height }); fit(frame.width, frame.height); }
+  }, [frame]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onLoad = (img: HTMLImageElement) => {
     const w = img.naturalWidth, h = img.naturalHeight;
@@ -171,7 +253,7 @@ export function ImageViewer({ url }: { url: string | null }) {
     const px = Math.floor((cx - view.x) / view.s), py = Math.floor((cy - view.y) / view.s);
     if (px < 0 || py < 0 || px >= size.w || py >= size.h) { setAt(null); return; }
     let rgb: number[] = [];
-    try { rgb = Array.from(pixels.current?.getImageData(px, py, 1, 1).data.slice(0, 3) ?? []); } catch { rgb = []; }
+    if (!frame) try { rgb = Array.from(pixels.current?.getImageData(px, py, 1, 1).data.slice(0, 3) ?? []); } catch { rgb = []; }
     setAt({ x: cx, y: cy, px, py, rgb });
   };
   const onDown = (e: React.MouseEvent) => {
@@ -182,9 +264,16 @@ export function ImageViewer({ url }: { url: string | null }) {
   };
   const onWheel = (e: React.WheelEvent) => { if (!size) return; const { cx, cy } = local(e); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, cx, cy); };
 
-  const status = !url ? "No image yet – press Refresh Image or Save Image."
+  // live: the value under a still pointer follows the frames
+  const rgbAt = (a: NonNullable<typeof at>): number[] => {
+    if (!frame) return a.rgb;
+    const i = (a.py * frame.width + a.px) * 4;
+    return a.px < frame.width && a.py < frame.height ? [frame.data[i], frame.data[i + 1], frame.data[i + 2]] : [];
+  };
+  const shown = frame !== null || url !== null;
+  const status = !shown ? (empty ?? "No image yet – press Refresh Image or Save Image.")
     : !size ? "Loading the image…"
-    : `${size.w} × ${size.h} px · ${Math.round(view.s * 100)} %` + (at ? ` · x ${at.px}, y ${at.py}` + (at.rgb.length ? ` · RGB (${at.rgb.join(", ")})` : "") : "");
+    : `${size.w} × ${size.h} px · ${Math.round(view.s * 100)} %` + (at ? ` · x ${at.px}, y ${at.py}` + (rgbAt(at).length ? ` · RGB (${rgbAt(at).join(", ")})` : "") : "");
   return (
     <div className="viewer" data-testid="image-viewer">
       <div className="viewer-tools" role="toolbar" aria-label="Image tools">
@@ -199,10 +288,13 @@ export function ImageViewer({ url }: { url: string | null }) {
       </div>
       <div className={`viewer-box tool-${tool}`} ref={box} onMouseMove={onMove} onMouseDown={onDown} onWheel={onWheel}
         onMouseUp={() => { drag.current = null; }} onMouseLeave={() => { drag.current = null; setAt(null); }}>
-        {url ? (
+        {frame ? (
+          <canvas ref={canvas} aria-label="Live image of this virtual channel" role="img"
+            style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, imageRendering: view.s >= 4 ? "pixelated" : "auto" }} />
+        ) : url ? (
           <img src={url} alt="Frame of this virtual channel" draggable={false} onLoad={(e) => onLoad(e.currentTarget)}
             style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`, imageRendering: view.s >= 4 ? "pixelated" : "auto" }} />
-        ) : <div className="viewer-empty muted"><Icon name="image" size={28} />No image</div>}
+        ) : <div className="viewer-empty muted"><Icon name="image" size={28} />{empty ?? "No image"}</div>}
         {tool === "crosshair" && at && <>
           <div className="viewer-cross h" style={{ top: at.y }} /><div className="viewer-cross v" style={{ left: at.x }} />
         </>}

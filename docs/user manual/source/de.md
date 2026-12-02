@@ -503,7 +503,11 @@ Im Run-Modus hat ein **virtueller Kanal** die Seiten **Configuration**, **Image 
 * **Save Image** speichert das aktuelle Bild als Bitmap, **Save Raw** als Rohdaten (Big Endian,
   `.bin`). Beides speichert das Backend im Ordner **Save to**, einem Ordner auf dem Backend-PC
   (Vorgabe `C:\log`; Vision Studio merkt sich den letzten).
-* **Show Image** schaltet die Bildanzeige des Backends auf diesen virtuellen Kanal um.
+* Wenn Sie im Run-Modus einen virtuellen Kanal auswählen, schaltet Vision Studio die Bildanzeige
+  des Backends auf ihn um. **Show Image** tut das erneut von Hand.
+* Mit **Live** zeigt der Betrachter das Live-Bild des Backends, alle 33 ms neu gezeichnet aus
+  seinem Shared Memory auf diesem PC. Breite und Höhe stammen vom virtuellen Kanal in der
+  Tester-Konfiguration. Ohne **Live** sehen Sie stattdessen das zuletzt gespeicherte Bild.
 * **Refresh Image** zeigt das neueste Bild, ohne es zu speichern.
 * **Save Multiple** speichert **# of Images** Bilder nacheinander im **Format** BMP, RAW oder
   BMP + RAW. Beim ersten Fehler hört es auf.

@@ -56,6 +56,8 @@ export interface RunEditor {
   onVc: (id: string, patch: Partial<VcRun>) => void;
   fetchFrames: (vc: CNode) => Promise<void>;
   saveElCsv: (vc: CNode) => void;
+  /** Image sizes of a virtual channel (tester configuration) for the live image. */
+  vcSizes: (vc: CNode) => Array<[number, number]>;
   camera: (id: string) => CameraRun;
   channel: (id: string) => ChannelRun;
   /** Live frame information of a camera model (by its node id). */
@@ -211,7 +213,7 @@ export function Editor(props: EditorProps) {
             return <>
               <RunPages pages={VC_PAGES} page={page} onPage={(p) => run.onPage("testerVc", p)} />
               {page === "config" ? <LockedConfig>{config}</LockedConfig>
-                : page === "image" ? <ImageDisplayPage state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} cmd={cmd} />
+                : page === "image" ? <ImageDisplayPage key={node.id} state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} cmd={cmd} liveSizes={run.vcSizes(node)} />
                 : page === "el" ? <ElInfoPage state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} cmd={cmd} onCsv={() => run.saveElCsv(node)} />
                 : <FrameAnalysisPage key={node.id} state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} device={String(ch?.params.channelName ?? "")}
                     vc={Number.isFinite(vcNo) ? vcNo : null} onFetch={() => run.fetchFrames(node)} />}

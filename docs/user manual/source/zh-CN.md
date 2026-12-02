@@ -346,7 +346,8 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 在运行模式下，**虚拟通道**有以下页面：**Configuration**、**Image Display**、**Embedded Line Info** 和 **Frame Analysis**。
 
 * **Save Image** 将当前帧保存为位图，**Save Raw** 保存为原始数据（大端序，`.bin`）。两者都由后端保存在 **Save to** 指定的文件夹中，该文件夹位于后端 PC 上（默认 `C:\log`；Vision Studio 会记住上次使用的文件夹）。
-* **Show Image** 将后端的图像显示切换到此虚拟通道。
+* 在运行模式下选择虚拟通道时，Vision Studio 会将后端的图像显示切换到该通道。**Show Image** 可手动再次执行此操作。
+* 勾选 **Live** 时，查看器显示后端的实时图像，每 33 毫秒从本 PC 上的共享内存重新绘制一次。宽度和高度取自测试器配置中的该虚拟通道。取消勾选 **Live** 可查看最近保存的图像。
 * **Refresh Image** 显示最新一帧，但不保存。
 * **Save Multiple** 按 **Format**（BMP、RAW 或 BMP + RAW）依次保存 **# of Images** 帧，遇到第一个错误即停止。
 * 已保存的文件列在按钮下方。当 Vision Studio 能读取该文件时（同一台 PC 或通过共享文件夹），最后一张图像会显示在查看器中。

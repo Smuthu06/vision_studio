@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  TOPIC, frameGrabPayload, showImagePayload, imagePayload, readCommandReply, readElInfo, replyImage, replyPaths, saveElPayload, toCsv,
+  TOPIC, frameGrabPayload, showImagePayload, vcImageSizes, decodeLiveFrame, imagePayload, readCommandReply, readElInfo, replyImage, replyPaths, saveElPayload, toCsv,
 } from "../core/vision";
 import { frameQuery, frameSeries, parseQueryReply } from "../core/measurements";
 
@@ -73,5 +73,24 @@ describe("show image", () => {
   it("names the virtual channel as vc<n>", () => {
     expect(showImagePayload("sample", "front", 0)).toEqual({ cameraModels: "sample", channelName: "front", virtualChannel: "vc0" });
     expect(showImagePayload("sample", "front", 3).virtualChannel).toBe("vc3");
+  });
+});
+
+describe("live image", () => {
+  it("takes the debayer size first, then the Image frame output", () => {
+    const vc = { debayerConfiguration: { imageSize: { width: 1632, height: 1290 } },
+      frameInfo: { frameOutput: [{ name: "Header", xSize: 1824, ySize: 2 }, { name: "Image", xSize: 1824, ySize: 1536 }] } };
+    expect(vcImageSizes(vc)).toEqual([[1632, 1290], [1824, 1536]]);
+    expect(vcImageSizes({ debayerConfiguration: {}, frameInfo: { frameOutput: [{ name: "Image", xSize: 640, ySize: 480 }] } })).toEqual([[640, 480]]);
+    expect(vcImageSizes({ debayerConfiguration: { imageSize: { width: 640, height: 480 } }, frameInfo: { frameOutput: [{ name: "Image", xSize: 640, ySize: 480 }] } })).toEqual([[640, 480]]);
+    expect(vcImageSizes(null)).toEqual([]);
+  });
+  it("decodes the reader's frame", () => {
+    const buf = new ArrayBuffer(8 + 2 * 1 * 4);
+    const v = new DataView(buf); v.setUint32(0, 2, true); v.setUint32(4, 1, true);
+    new Uint8Array(buf, 8).set([1, 2, 3, 255, 4, 5, 6, 255]);
+    const f = decodeLiveFrame(buf);
+    expect([f.width, f.height, Array.from(f.data)]).toEqual([2, 1, [1, 2, 3, 255, 4, 5, 6, 255]]);
+    expect(() => decodeLiveFrame(buf.slice(0, 12))).toThrow(/short frame/);
   });
 });

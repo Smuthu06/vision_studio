@@ -12,6 +12,8 @@
  *   POST /api/nats/request   {subject, payload}  request/reply (vision.loadTesterConfig), this PC only
  *   GET  /api/nats/subscribe?subject=vision.frameInfo.<cm>.<ch|*>  server-sent events, this PC only
  *   GET  /api/image?path=<file>             an image the backend saved (bmp/png/jpg/gif/webp), this PC only
+ *   GET  /api/shm?sizes=WxH,…               live image (shared memory) as width, height (u32 LE) + RGBA, this PC only;
+ *                                           the dev server reads the Linux stand-in file $VS_SHM_DIR or /dev/shm/<name>
  *   GET  /api/manual/<code>                 user manual PDF ([app] manual_dir; falls back to docs/user manual)
  *
  * Folders come from the INI ([app] *_dir), resolved against the INI's folder:
@@ -74,8 +76,9 @@ export function benchConfig(root: string) {
   // the built app has release/VisionStudio/manual; without a build use the repository's PDFs
   const manualDir = fs.existsSync(at(app.manual_dir)) ? at(app.manual_dir) : path.join(root, "docs/user manual");
   const nats = { url: app["nats.url"] || "nats://127.0.0.1:4222", timeoutMs: Number(app["nats.timeout_ms"]) || 5000 };
+  const sharedMemory = app["image.shared_memory"] || "Local\\SharedImageMemory";
   return {
-    nats, ini, base, uiConfig: at(app.ui_config), folders, manualDir };
+    nats, ini, base, uiConfig: at(app.ui_config), folders, manualDir, sharedMemory };
 }
 
 const validName = (name: string, ext: string) =>
@@ -233,6 +236,26 @@ export function benchApi(root: string): Plugin {
         if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return send(res, 404, `${file} was not found on this PC`, "text/plain");
         res.setHeader("Cache-Control", "no-store");
         return send(res, 200, fs.readFileSync(file), type);
+      }
+      if (p === "/api/shm") {
+        if (req.method !== "GET") return send(res, 405, "Method not allowed", "text/plain");
+        if (!local) return send(res, 403, "The live image is shown only on the PC running Vision Studio", "text/plain");
+        const sizes = (new URL(req.url ?? "", "http://x").searchParams.get("sizes") ?? "").split(",")
+          .map((s) => s.trim().split(/x/i).map(Number)).filter(([w, h]) => Number.isInteger(w) && Number.isInteger(h) && w > 0 && h > 0);
+        const file = path.join(process.env.VS_SHM_DIR || "/dev/shm", cfg.sharedMemory.replace(/\\/g, "_"));
+        if (process.platform === "win32") return send(res, 501, "The dev server can't read Windows shared memory – use the Vision Studio program", "text/plain");
+        if (!fs.existsSync(file)) return send(res, 404, `the shared memory ${cfg.sharedMemory} does not exist yet – the backend has not written an image`, "text/plain");
+        const bytes = fs.readFileSync(file);
+        const need = ([w, h]: number[]) => w * h * 4;
+        const pick = sizes.find((s) => need(s) <= bytes.length && bytes.length - need(s) < 4096) ?? sizes.find((s) => need(s) <= bytes.length);
+        if (!pick) return send(res, 404, sizes.length ? `the shared memory holds ${bytes.length} bytes, but ${sizes[0][0]} × ${sizes[0][1]} pixels need ${need(sizes[0])} bytes – check the image size in the tester configuration`
+          : "the tester configuration has no image width and height for this virtual channel", "text/plain");
+        const [w, h] = pick;
+        const out = Buffer.alloc(8 + w * h * 4);
+        out.writeUInt32LE(w, 0); out.writeUInt32LE(h, 4);
+        for (let i = 0; i < w * h * 4; i += 4) { out[8 + i] = bytes[i + 2]; out[9 + i] = bytes[i + 1]; out[10 + i] = bytes[i]; out[11 + i] = 255; }
+        res.setHeader("Cache-Control", "no-store");
+        return send(res, 200, out, "application/octet-stream");
       }
       if (p === "/api/nats/subscribe") {
         const subject = new URL(req.url ?? "", "http://x").searchParams.get("subject") ?? "";

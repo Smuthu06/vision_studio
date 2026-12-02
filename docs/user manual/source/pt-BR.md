@@ -496,7 +496,11 @@ No modo Run, um **canal virtual** tem as páginas **Configuration**, **Image Dis
 * **Save Image** salva o quadro atual como bitmap, **Save Raw** como dados brutos (big endian,
   `.bin`). O backend salva os dois na pasta de **Save to**, uma pasta no PC do backend (padrão
   `C:\log`; o Vision Studio lembra a última).
-* **Show Image** muda a exibição de imagem do backend para este canal virtual.
+* Ao selecionar um canal virtual no modo Run, o Vision Studio muda a exibição de imagem do backend
+  para ele. **Show Image** faz isso de novo manualmente.
+* Com **Live** marcado, o visualizador mostra a imagem ao vivo do backend, redesenhada a cada
+  33 ms a partir da memória compartilhada neste PC. A largura e a altura vêm do canal virtual na
+  configuração do testador. Desmarque **Live** para ver a última imagem salva.
 * **Refresh Image** mostra o quadro mais recente sem salvá-lo.
 * **Save Multiple** salva **# of Images** quadros um após o outro, no **Format** BMP, RAW ou
   BMP + RAW. Ele para no primeiro erro.

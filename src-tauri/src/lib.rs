@@ -10,6 +10,7 @@ mod manual;
 mod nats;
 mod snap_env;
 mod projects;
+mod shm;
 mod ui_config;
 mod web;
 
@@ -104,6 +105,16 @@ fn manual_open(manuals: State<'_, Arc<manual::Manuals>>, code: String) -> Result
     manuals.inner().open_in_browser(&code)
 }
 
+/// Image Display (desktop mode): the current frame of the backend's shared memory, as
+/// width, height (u32 LE) + RGBA. `sizes`: candidate [width, height] from the tester configuration.
+#[tauri::command]
+async fn shm_read(cfg: State<'_, Config>, sizes: Vec<(u32, u32)>) -> Result<tauri::ipc::Response, String> {
+    let name = cfg.shared_memory.clone();
+    tauri::async_runtime::spawn_blocking(move || shm::read(&name, &sizes).map(|f| tauri::ipc::Response::new(f.into_bytes())))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -113,7 +124,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open])
+        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, shm_read])
         .setup(move |app| {
             let mut extra = Vec::new();
             if let Ok(d) = app.path().app_config_dir() { extra.push(d); }
@@ -135,6 +146,7 @@ pub fn run() {
             app.manage(Subscriptions::default());
             let manuals = Arc::new(manual::Manuals::new(cfg.manual_dir_path()));
             eprintln!("Vision Studio: user manuals in {}", manuals.dir().display());
+            eprintln!("Vision Studio: live image from shared memory {}", cfg.shared_memory);
             app.manage(manuals);
             match cfg.mode {
                 Mode::Desktop => open_desktop_window(app, &cfg)?,
@@ -183,7 +195,7 @@ fn start_web_mode(app: &mut App, cfg: &Config) -> tauri::Result<()> {
     let folders = app.state::<Arc<Folders>>().inner().clone();
     let nats = app.state::<Arc<nats::Nats>>().inner().clone();
     let manuals = app.state::<Arc<manual::Manuals>>().inner().clone();
-    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals) {
+    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone()) {
         let handle = app.handle().clone();
         app.dialog()
             .message(format!("{msg}\n\nChange [web] port in the INI file (or close the program using it) and start Vision Studio again."))

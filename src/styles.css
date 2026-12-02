@@ -997,3 +997,11 @@ textarea.run-input.run-text { height: auto; padding: 8px 10px; resize: vertical;
 .mini-value { position: absolute; right: 8px; top: 8px; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600;
   background: var(--bg-panel); border: 1px solid var(--border-strong); font-variant-numeric: tabular-nums; pointer-events: none; }
 .mini-none { position: absolute; left: 50%; top: 45%; transform: translateX(-50%); font-size: 12px; }
+/* live image (shared memory) */
+.viewer-box canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; }
+.live-toggle { margin-left: auto; }
+.live-state { font-size: 12px; font-variant-numeric: tabular-nums; padding: 2px 8px; border-radius: 99px; background: var(--bg-hover); color: var(--text-2); white-space: nowrap; }
+.live-state.ok { background: var(--ok-soft); color: var(--ok); }
+.live-state.ok::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; }
+.live-state.bad { background: var(--err-soft); color: var(--err); }
+.log-meta.bad { color: var(--err); }

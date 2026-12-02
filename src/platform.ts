@@ -4,6 +4,8 @@
  *  - Web:     File System Access API where available (Chrome/Edge – real "Save"),
  *             otherwise <input type=file> for opening and a download for saving.
  */
+import { decodeLiveFrame, type LiveFrame } from "./core/vision";
+
 export const isDesktop: boolean = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 export const platformName = isDesktop ? "Desktop" : "Web";
 
@@ -490,6 +492,21 @@ export async function loadImageFile(path: string): Promise<string> {
   if (!r.ok) throw new Error(r.status === 404 && !(r.headers.get("content-type") ?? "").includes("text/plain")
     ? "This page has no Vision Studio program behind it to read the image" : (await r.text()) || `HTTP ${r.status}`);
   return URL.createObjectURL(await r.blob());
+}
+
+/**
+ * The current frame of the backend's shared memory (Image Display, every 33 ms). Desktop: the
+ * shm_read command; web mode: GET api/shm (only on the PC running Vision Studio).
+ */
+export async function readLiveFrame(sizes: Array<[number, number]>): Promise<LiveFrame> {
+  if (isDesktop) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    try { return decodeLiveFrame(await invoke<ArrayBuffer>("shm_read", { sizes })); } catch (e) { throw toError(e); }
+  }
+  const r = await fetch(`api/shm?sizes=${encodeURIComponent(sizes.map(([w, h]) => `${w}x${h}`).join(","))}`, { cache: "no-store" });
+  if (!r.ok) throw new Error(r.status === 404 && !(r.headers.get("content-type") ?? "").includes("text/plain")
+    ? "This page has no Vision Studio program behind it to read the live image" : (await r.text()) || `HTTP ${r.status}`);
+  return decodeLiveFrame(await r.arrayBuffer());
 }
 
 /** Save a CSV table: desktop asks where (Save As); a browser saves or downloads it. */

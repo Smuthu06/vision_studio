@@ -477,7 +477,11 @@ In Run mode a **virtual channel** has the pages **Configuration**, **Image Displ
 * **Save Image** saves the current frame as a bitmap, **Save Raw** as raw data (big endian, `.bin`).
   Both are saved by the backend in the folder of **Save to**, a folder on the backend PC
   (default `C:\log`; Vision Studio remembers the last one).
-* **Show Image** switches the backend's image display to this virtual channel.
+* When you select a virtual channel in Run mode, Vision Studio switches the backend's image
+  display to it. **Show Image** does this again by hand.
+* With **Live** on, the viewer shows the backend's live image, redrawn every 33 ms from its shared
+  memory on this PC. The width and height come from the virtual channel in the tester
+  configuration. Turn **Live** off to see the last saved image instead.
 * **Refresh Image** shows the latest frame without saving it.
 * **Save Multiple** saves **# of Images** frames one after the other, in the **Format** BMP, RAW
   or BMP + RAW. It stops at the first error.

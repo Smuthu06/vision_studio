@@ -13,7 +13,8 @@ use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 /// Start the server on a background thread. Returns an error message if the
 /// address cannot be bound (e.g. the port is already in use).
-pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>, shm_name: String) -> Result<(), String> {
     let addr = if host.contains(':') && !host.starts_with('[') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
     let server = Server::http(&addr).map_err(|e| format!("Could not start the web server on {addr}: {e}"))?;
     thread::Builder::new()
@@ -25,6 +26,9 @@ pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<St
                     handle_ui_config(&store, request);
                 } else if path == "/api/image" {
                     let response = image_response(&request);
+                    let _ = request.respond(response);
+                } else if path == "/api/shm" {
+                    let response = shm_response(&request, &shm_name);
                     let _ = request.respond(response);
                 } else if path == "/api/nats/subscribe" {
                     // own thread: the stream stays open while the page listens
@@ -257,6 +261,29 @@ fn image_response(request: &Request) -> Response<std::io::Cursor<Vec<u8>>> {
         },
         Ok(m) if m.is_file() => text(413, format!("{path} is larger than 128 MB")),
         _ => text(404, format!("{path} was not found on this PC")),
+    }
+}
+
+/// GET /api/shm?sizes=1632x1290,1824x1536 → the backend's live image (shared memory) as width,
+/// height (u32 LE) + RGBA. Only from the PC running Vision Studio: the memory is on this PC.
+fn shm_response(request: &Request, name: &str) -> Response<std::io::Cursor<Vec<u8>>> {
+    let peer_loopback = request.remote_addr().map(|a| is_loopback_ip(a.ip())).unwrap_or(false);
+    let host = request.headers().iter().find(|h| h.field.equiv("Host")).map(|h| h.value.as_str().to_string());
+    let text = |status: u16, msg: String| Response::from_data(msg.into_bytes()).with_status_code(StatusCode(status))
+        .with_header(Header::from_bytes(&b"Content-Type"[..], &b"text/plain; charset=utf-8"[..]).expect("header"));
+    if request.method() != &Method::Get {
+        return text(405, "Method not allowed".into());
+    }
+    if !is_local(peer_loopback, host.as_deref()) {
+        return text(403, "The live image is shown only on the PC running Vision Studio".into());
+    }
+    let sizes = request.url().split_once('?').map(|(_, q)| q).unwrap_or("").split('&')
+        .find_map(|kv| kv.strip_prefix("sizes=")).and_then(decode_segment).unwrap_or_default();
+    match crate::shm::read(name, &crate::shm::parse_sizes(&sizes)) {
+        Ok(frame) => Response::from_data(frame.into_bytes())
+            .with_header(Header::from_bytes(&b"Content-Type"[..], &b"application/octet-stream"[..]).expect("header"))
+            .with_header(Header::from_bytes(&b"Cache-Control"[..], &b"no-store"[..]).expect("header")),
+        Err(msg) => text(404, msg),
     }
 }
 
