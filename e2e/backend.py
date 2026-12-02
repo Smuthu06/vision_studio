@@ -238,8 +238,67 @@ with sync_playwright() as p:
     page.screenshot(path=f"{OUT}/run_channel_i2c.png")
     page.locator(".run-page", has_text="Status").click()
     page.screenshot(path=f"{OUT}/run_channel_status.png")
+    # I2C worker: Configuration · I2C Transactions · Register Monitoring · Error Count · Temperature
     node("I2C Worker")
-    assert page.locator("fieldset.run-locked").count() == 1 and page.locator(".run-pages").count() == 0
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == \
+        ["Configuration", "I2C Transactions", "Register Monitoring", "Error Count", "Temperature"]
+    assert page.locator(".run-page.on").inner_text().strip() == "Register Monitoring"
+    log = page.locator("[data-testid=log-registers]")
+    assert "Not fetched yet" in log.get_by_test_id("log-meta").inner_text()
+    log.get_by_test_id("log-fetch").click()
+    page.wait_for_function("() => /\\d+ rows/.test(document.querySelector('[data-testid=log-meta]').innerText)")
+    q = commands()[-1]
+    assert q == {"subject": "vision.measurements.query_measurements", "payload": {"query":
+        "SELECT * FROM measurement_data WHERE device = 'Front' AND record = 'I2C_RegisterMonitor' ORDER BY timestamp DESC LIMIT 5000;",
+        "return_data": True}}, q
+    assert "failed" in log.get_by_test_id("log-meta").inner_text(), "the fake logs a failing monitor"
+    first = log.locator(".log-row[data-row='0']").inner_text()
+    assert "0x6D 0x81 0xC0" in first and "0x33" in first and "FRAME_COUNTER" in first and "Passed" in first, first
+    assert log.locator(".log-row.bad").count() > 0
+    # Fetch Options: All → no LIMIT
+    log.locator("select[aria-label='Fetch options']").select_option("all")
+    log.get_by_test_id("log-fetch").click()
+    page.wait_for_function("() => document.querySelector('[data-testid=log-fetch]').getAttribute('aria-busy') === 'false'")
+    page.wait_for_timeout(200)
+    assert commands()[-1]["payload"]["query"].endswith("ORDER BY timestamp DESC;"), commands()[-1]
+    # I2C Transactions: double-encoded metadata → command, operation, read data
+    page.locator(".run-page", has_text="I2C Transactions").click()
+    tr = page.locator("[data-testid=log-transactions]")
+    tr.get_by_test_id("log-fetch").click()
+    page.wait_for_function("() => /\\d+ rows/.test(document.querySelector('[data-testid=log-meta]').innerText)")
+    row0 = tr.locator(".log-row[data-row='0']").inner_text()
+    assert "0x34 0x1F 0x41" in row0 and "Read" in row0 and row0.rstrip().endswith("0x5"), row0
+    # Error Count
+    page.locator(".run-page", has_text="Error Count").click()
+    ec = page.locator("[data-testid=log-errorCount]")
+    ec.get_by_test_id("log-fetch").click()
+    page.wait_for_function("() => /\\d+ rows/.test(document.querySelector('[data-testid=log-meta]').innerText)")
+    assert "SER DECODING ERROR" in ec.locator(".log-row[data-row='0']").inner_text()
+    # Temperature: table + chart (limits from the row's config), auto fetch every second
+    page.locator(".run-page", has_text="Temperature").click()
+    tp = page.locator("[data-testid=log-temperature]")
+    assert "No temperature readings" in tp.get_by_test_id("temp-chart").inner_text()
+    n = len(commands())
+    tp.locator("input[aria-label='Enable auto fetch']").check()
+    page.wait_for_selector("[data-testid=temp-chart] svg path")
+    page.wait_for_timeout(2300)
+    tp.locator("input[aria-label='Enable auto fetch']").uncheck()
+    assert len(commands()) - n >= 2, ("auto fetch", len(commands()) - n)
+    chart = tp.get_by_test_id("temp-chart")
+    assert chart.locator("[data-series]").count() == 2 and "IMAGER_TEMP max 105" in chart.inner_text(), chart.inner_text()
+    chart.locator("svg").hover(position={"x": 300, "y": 100})
+    page.wait_for_selector(".chart-tip")
+    assert "PMIC_TEMP" in page.locator(".chart-tip").inner_text()
+    imager = tp.locator(".log-row", has_text="IMAGER_TEMP").first.inner_text()
+    assert "-40" in imager and "105" in imager, imager
+    page.screenshot(path=f"{OUT}/run_worker_temperature.png")
+    # a backend error is shown on the tab
+    set_mode("error")
+    tp.get_by_test_id("log-fetch").click()
+    page.wait_for_function("() => /Catalog Error/.test(document.querySelector('[data-testid=log-meta]').innerText)")
+    set_mode("ok")
+    page.locator(".run-page", has_text="Configuration").click()
+    assert page.locator("fieldset.run-locked").count() == 1
     if page.locator(".backend-log").count() == 0:
         page.locator(".bottom-tabs .tab", has_text="Backend").click()
     logtext = page.locator(".backend-log").inner_text()
@@ -276,6 +335,29 @@ with sync_playwright() as p:
     assert "Stopped" in last_entry(page).inner_text()
     assert page.locator(".run-pages").count() == 0 and page.locator("fieldset.run-locked").count() == 0
     assert field_input("Device Resource").is_enabled(), "editable again after Stop"
+
+    # the tester edits its own I2C checking config; the project file is not changed
+    proj = os.path.join(BENCH, "configurations", "project_configuration")
+    proj_before = {f: open(os.path.join(proj, f), "rb").read() for f in os.listdir(proj)}
+    node("I2C Worker")
+    page.locator(".editor select").first.select_option("Monitoring & Checking")
+    cfg = page.get_by_test_id("i2c-checking-config")
+    assert "edit here to change it for this tester only" in cfg.inner_text() or "add monitors here" in cfg.inner_text(), cfg.inner_text()
+    cfg.locator(".tab", has_text="Temperature").click()
+    cfg.get_by_role("button", name="Add Sensor").first.click()
+    page.wait_for_timeout(200)
+    assert "saved in the tester file, the project is not changed" in page.get_by_test_id("i2c-checking-source").inner_text()
+    page.keyboard.press("Control+s")
+    page.wait_for_timeout(800)
+    with open(TESTER, encoding="utf-8") as f:
+        w = json.load(f)["cameraTester"]["testModes"][0]["cameraModels"][0]["channelConfiguration"][0]["i2cWorker"]
+    assert w["i2cWorkerMode"] == "Monitoring & Checking" and len(w["i2cCheckingConfig"]["temperature_monitor"]) >= 1, w
+    assert {f: open(os.path.join(proj, f), "rb").read() for f in os.listdir(proj)} == proj_before, "project files unchanged"
+    if page.get_by_test_id("i2c-checking-reset").count():
+        page.get_by_test_id("i2c-checking-reset").click()
+    page.locator(".editor select").first.select_option("Monitoring")
+    page.keyboard.press("Control+s")
+    page.wait_for_timeout(500)
 
     # 2. backend refuses → not started, its message is shown
     set_mode("error")

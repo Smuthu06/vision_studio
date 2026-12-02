@@ -199,7 +199,7 @@ each have a *Project* and a *Tester* entry.
 | Mode | Mode, Multiple Display (`multiple_display`) |
 | Camera Model | Camera Model, Camera Model Name (`name`), Device Manufacturer (`manufacturer`), Device Model, Device Mode (8in / 4in/4out / 4in; set from the bit file name), Device Resource (e.g. `PXI1Slot2`), Bit File (`fpgaBitFile`, `*.lvbitx` in `bitfile_dir`), Datalogger Configuration (`dataloggerCommands`, `*.json` in `datalogger_dir`), FPGA Board Defaults (`fpgaBoardName`) |
 | Channel | Channel, Channel Name, PoC Mode (Internal / Auxiliary / None), Streaming Mode (Single / Continuous), I2C Commands File (`i2cCommands`, `*.txt` in `i2c_dir`); PassthroughMode adds the Output card (channel, name, PoC mode, I2C commands, SO CSI data lanes and data rate); Cybersecurity (enable, LV Class) |
-| I2C Worker | I2C Worker Mode (Monitoring / Monitoring & Checking), Pause Time (ms); with Monitoring & Checking the panel shows the I2C Checking Config (read-only, from the project's I2C Monitoring) |
+| I2C Worker | I2C Worker Mode (Monitoring / Monitoring & Checking), Pause Time (ms); with Monitoring & Checking the panel shows the I2C Checking Config (Register Monitor, Error Counters, Temperature Monitor), editable for this tester: the first edit copies the project's I2C Monitoring into the worker, *Reset to project* drops the copy. The project is never changed |
 | Virtual Channel | Virtual Channel (from the camera model's Frame Information; written as `VC<n>`), Name, Debayer Configuration (`cameraDebayer`) |
 | Frame Analysis Worker | Frame Verification |
 
@@ -213,7 +213,7 @@ written when saving:
 | `eeprom`, `imagerAddress`, `eepromHashRegAddress`, `lenghtHash` | the project camera model, when EMCfeature is enabled |
 | `gpioRouting` | the camera model's Passthrough Hardware (PassthroughMode) |
 | `frameInfo` | the project virtual channel |
-| `i2cWorker.i2cCheckingConfig` | the project's I2C Monitoring of the camera model when the worker mode is Monitoring & Checking; `null` with Monitoring |
+| `i2cWorker.i2cCheckingConfig` | with Monitoring & Checking: the worker's own copy (edited in the tester, kept when the file is opened again), else the project's I2C Monitoring of the camera model; `null` with Monitoring |
 | `fpgaDefaults` | Settings › FPGA board defaults: `SI_Ref_Clk_Freq_(Hz)`, `SO_Ref_Clk_Freq_(Hz)`, `Frames_on_DMA_Buffer`, `Frame_Sync_Window_(# of Frames)`, `Frame_Sync_Tolerance_(us)`, `LLP_FIFO_Depth`, and `Routing_signals` (`[{Source, Destination}]`), as in the CTP's own files |
 | `debayerConfiguration` | Settings › Debayer configurations, as in the CTP's own files: `imageSize`; `inputFormat` / `outputFormat` with `dataSize`, `bitDepthPerChannel`, `useBigEndian`, `ImageFormat` and `"Image Format Settings": {Format_Parameter_1}`; `conversionParams.Conv_Param_1`; `deviceList {preferred, alternative}` |
 | `channelInfo` | the channels |
@@ -331,6 +331,20 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
   * Camera model: **Configuration** (locked), **Status**, **Pulse**.
   * Channel: **Configuration**, **Status** (First valid frame, Camera power, Send file, Power
     measurements, Connect, Streaming status) and **I2C Transaction**.
+* **I2C worker log tabs** (Run mode): **I2C Transactions**, **Register Monitoring**,
+  **Error Count** and **Temperature** (table + chart) show the backend's measurement log
+  (CTP DuckDB log format, table `measurement_data`). Each tab has *Fetch Options* (Latest 5000 /
+  Latest 10000 / All), *Enable Auto Fetch?* with *Interval (Sec)* (runs while the tab is shown) and
+  *Fetch*, which sends `vision.measurements.query_measurements`
+  `{"query":"SELECT * FROM measurement_data WHERE device = '<Channel Name>' AND record = '<record>' ORDER BY timestamp DESC LIMIT 5000;","return_data":true}`
+  with record `I2C_Transaction`, `I2C_RegisterMonitor`, `I2C_Error_Count` or `I2C_Temperature`.
+  * The reply is the list of rows. `metadata` may be JSON or JSON text holding JSON (double-encoded).
+  * The tables are virtualized, so 10 000 rows stay fast.
+  * Temperature limits come from the row's `metadata.config` (`Min Limit` / `Max Limit`), else from
+    the tester's Temperature Monitor row whose *Description* matches the sensor name
+    (`measurement_type` without the `<device>_` prefix).
+  * NATS limits a message to 1 MB by default (`max_payload`). With *All* on a long run, the backend's
+    reply can exceed it.
 * **I2C Transaction input:** Input Data takes hex bytes in any usual notation (`AC03`,
   `0xAC 0x03`, `AC,03`) and is sent as one hex string. Number of Bytes to Read is sent as
   `number_of_bits_to_read` (the key of the specification) for reads, 0 for writes.

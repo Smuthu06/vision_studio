@@ -900,3 +900,54 @@ textarea.run-input.run-text { height: auto; padding: 8px 10px; resize: vertical;
 .run-form textarea.run-input.run-text { min-height: 96px; }
 .run-form .run-response.run-text { min-height: 96px; }
 @media (max-width: 760px) { .run-form { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- Run mode › I2C worker: measurement-log tabs ---- */
+.log-fetch-bar { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; }
+.log-fetch-bar .run-field select { width: 200px; }
+.log-fetch-bar .log-interval { width: 100px; }
+.log-auto { display: flex; align-items: center; gap: 8px; height: 36px; font-size: 13px; cursor: pointer; }
+.log-auto input { width: 16px; height: 16px; accent-color: var(--accent); }
+.log-meta { margin-top: 10px; font-size: 12.5px; color: var(--text-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.log-meta.bad { color: var(--err); }
+.log-failed { color: var(--err); font-weight: 600; }
+.log-table-card { overflow: hidden; }
+.log-title { padding: 10px 14px; font-weight: 600; font-size: 13px; border-bottom: 1px solid var(--border); }
+.log-table { height: 480px; overflow: auto; font-size: 12.5px; position: relative; }
+.log-row { display: grid; align-items: center; height: 28px; box-sizing: border-box; border-bottom: 1px solid var(--border); }
+.log-row.odd { background: var(--bg-hover); }
+.log-row.bad .log-cell { color: var(--err); }
+.log-head { position: sticky; top: 0; z-index: 2; background: var(--bg-panel); font-weight: 600; color: var(--text-2);
+  box-shadow: 0 1px 0 var(--border-strong); }
+.log-cell { padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log-cell.num { text-align: right; font-variant-numeric: tabular-nums; }
+.log-cell.mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+.log-empty { padding: 28px; text-align: center; }
+.log-status { display: inline-flex; align-items: center; gap: 5px; }
+.log-status.ok { color: var(--ok); }
+.log-status.bad { color: var(--err); font-weight: 600; }
+/* chart (reference palette of the dataviz method, light / dark) */
+.viz-root { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647; }
+[data-theme="dark"] .viz-root, :root:not([data-theme="light"]) .viz-root { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+  --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263; }
+[data-theme="light"] .viz-root { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647; }
+.temp-chart { position: relative; }
+.temp-chart svg { display: block; overflow: visible; }
+.temp-chart .grid { stroke: var(--border); stroke-width: 1; }
+.temp-chart .tick { fill: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.temp-chart .direct { fill: var(--text-2); font-size: 11.5px; }
+.temp-chart .limit line { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 5 4; }
+.temp-chart .crosshair line { stroke: var(--text-3); stroke-width: 1; }
+.temp-chart .ring { stroke: var(--bg-panel); stroke-width: 2; }
+.chart-legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; color: var(--text-2); }
+.chart-legend span, .chart-tip .tip-row { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i, .chart-tip i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.chart-tip { position: absolute; pointer-events: none; min-width: 180px; padding: 8px 10px; border-radius: 8px; font-size: 12px;
+  background: var(--bg-panel); border: 1px solid var(--border-strong); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.chart-tip .tip-time { color: var(--text-3); margin-bottom: 4px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; }
+.chart-tip .tip-row { display: flex; justify-content: space-between; gap: 12px; }
+.chart-tip .tip-row span { flex: 1; color: var(--text-2); }
+.chart-empty { padding: 28px; text-align: center; }
+.run-pages { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.run-page { white-space: nowrap; flex: none; }

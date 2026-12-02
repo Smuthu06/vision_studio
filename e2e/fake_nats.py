@@ -18,13 +18,14 @@ The backend's behaviour is read from --mode-file before every request (default "
 In mode "error" the commands are refused too (connect: code 500; pulse configuration: invalid).
 Each received payload is written to <record>/request_<n>.json.
 """
-import argparse, asyncio, json, os
+import argparse, asyncio, json, os, time
 
 SUBJECT = "vision.loadTesterConfig"
 COMMANDS = {"vision.channel.connect", "vision.logging.startStop", "vision.logging.pauseResume", "vision.channel.i2cCheck",
             "vision.start.pulse", "vision.stop.pulse", "vision.set.pulse.configuration",
             "vision.channel.getFirstFrame", "vision.channel.getvoltage", "vision.channel.getCurrent",
-            "vision.channel.sendI2CFile", "vision.channel.sendI2C", "vision.channel.powerEnable", "vision.channel.powerDisable"}
+            "vision.channel.sendI2CFile", "vision.channel.sendI2C", "vision.channel.powerEnable", "vision.channel.powerDisable",
+            "vision.measurements.query_measurements"}
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=14222)
 ap.add_argument("--record", required=True)
@@ -153,6 +154,16 @@ async def command(subject: str, payload: bytes, reply: str | None):
         found = os.path.isfile(p.get("filepath", ""))
         code, status = (500, "Failed") if bad else (200, "Done") if found else (404, "file not found")
         body = json.dumps({"code": code, "data": {"cameraModel": p.get("cameraModel"), "channelName": p.get("channelName"), "status": status}})
+    elif subject == "vision.measurements.query_measurements":
+        import re
+        q = p.get("query", "")
+        dev = re.search(r"device\s*=\s*'((?:[^']|'')*)'", q)
+        rec = re.search(r"record\s*=\s*'((?:[^']|'')*)'", q)
+        lim = re.search(r"LIMIT\s+(\d+)", q, re.I)
+        if bad or not (dev and rec) or p.get("return_data") is not True:
+            body = json.dumps({"status": "error", "message": "Binder Error: query not understood" if not bad else "Catalog Error: Table measurement_data does not exist"})
+        else:
+            body = json.dumps(log_rows(dev.group(1).replace("''", "'"), rec.group(1).replace("''", "'"), int(lim.group(1)) if lim else None))
     elif subject in ("vision.channel.powerEnable", "vision.channel.powerDisable"):
         what = "enabled" if subject.endswith("Enable") else "disabled"
         body = json.dumps({"code": 500, "data": {"response": "no power supply"}} if bad
@@ -174,6 +185,58 @@ async def command(subject: str, payload: bytes, reply: str | None):
     else:  # i2cCheck, start / stop pulse
         body = json.dumps({"status": "error", "message": "channel not connected"} if bad else {"status": "ok"})
     await deliver(reply, body.encode())
+
+
+STARTED = time.time()
+REGISTERS = [("FRAME_COUNTER", "0x6D 0x81 0xC0", "0x33", "Passed", 109, [129, 192]),
+             ("DES GMSL2 LINK LOCK STATUS", "0x51 0x0 0x13", "0xDA", "Passed", 81, [0, 19]),
+             ("SER VDD OV ERR Link A", "0x81 0x0 0x9", "0x35", "Failed", 129, [0, 9])]
+COUNTERS = [("SER DECODING ERROR", "0x81 0x0 0x1B", "0x0"), ("DES CRC ERROR", "0x51 0x0 0x22", "0x2")]
+SENSORS = [("PMIC_TEMP", 41.0, None), ("IMAGER_TEMP", 55.0, {"Min Limit": -40, "Max Limit": 105, "Description": "IMAGER_TEMP"})]
+
+
+def log_rows(device: str, record: str, limit):
+    """Newest first: one cycle per second since the fake started (at least 120 cycles)."""
+    import math
+    now = time.time()
+    cycles = max(120, int(now - STARTED))
+    rows = []
+    counter = 2000000
+    for c in range(cycles):
+        t = now - c
+        ts = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(t)) + f".{int((t % 1) * 1e6):06d}"
+        base = {"uuid": "", "timestamp": ts, "socket_id": 0, "dut_id": device, "device": device, "serial_number": "",
+                "attachments": "", "record": record, "measurement_template": "", "units": ""}
+        if record == "I2C_RegisterMonitor":
+            for name, cmd, resp, status, slave, regs in REGISTERS:
+                rows.append({**base, "measurement_type": f"{device}_{name.replace(' ', '_')}_None", "measurement_value": int(resp, 16),
+                             "status": status, "metadata": json.dumps({"command": cmd, "response": resp, "config": {
+                                 "Mode": "Read", "Slave Address": slave, "Register(s)": regs, "Mask": 0, "Expectation": 0,
+                                 "Error String": name, "Link Options": "None", "Bit Mode": "16-Bit", "Read Bytes": 1}})})
+        elif record == "I2C_Error_Count":
+            for name, cmd, resp in COUNTERS:
+                rows.append({**base, "measurement_type": f"{device}_{name.replace(' ', '_')}_None", "measurement_value": int(resp, 16) + (cycles - c) // 30,
+                             "status": "Passed", "metadata": {"command": cmd, "response": resp, "config": {"Error Description": name}}})
+        elif record == "I2C_Temperature":
+            for name, base_t, conf in SENSORS:
+                v = round(base_t + 3 * math.sin((t - STARTED) / 20), 2)
+                meta = {"command": "0x35 0x10", "response": hex(int(v))}
+                if conf:
+                    meta["config"] = conf
+                rows.append({**base, "measurement_type": f"{device}_{name}", "measurement_value": v, "units": "C",
+                             "status": "Passed", "metadata": json.dumps(meta)})
+        elif record == "I2C_Transaction":
+            meta = {"slave address": 52, "registers": [31, 65], "read data": 5 + c % 3, "mode": "Read",
+                    "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + f".{int((t % 1) * 1e6):06d}Z",
+                    "raw_data": [{"Start Flag": True, "End Flag": False, "Data": 582, "Data Lenght": 12, "Event": 1, "Error": 0, "timestamp": 11}]}
+            rows.append({**base, "measurement_type": f"MSIL_SVC_{device}_I2C_Transaction", "measurement_value": 0.0,
+                         "status": "Skipped", "metadata": json.dumps(json.dumps(meta))})  # double-encoded
+        if limit and len(rows) >= limit:
+            break
+    for r in rows:
+        counter -= 1
+        r["row_counter"] = counter
+    return rows[:limit] if limit else rows
 
 
 async def publish_frames():

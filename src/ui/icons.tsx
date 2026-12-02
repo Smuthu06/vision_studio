@@ -260,6 +260,8 @@ const P: Record<string, ReactNode> = {
   warning: <><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></>,
   refresh: <><path d="M20 11a8 8 0 0 0-14.3-4.6L3 9" /><path d="M3 4v5h5" /><path d="M4 13a8 8 0 0 0 14.3 4.6L21 15" /><path d="M21 20v-5h-5" /></>,
   power: <><path d="M12 3v9" /><path d="M6.4 6.6a8 8 0 1 0 11.2 0" /></>,
+  download: <><path d="M12 4v11" /><path d="M7 10l5 5 5-5" /><path d="M5 20h14" /></>,
+  thermo: <><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z" /><path d="M12 9v7" /></>,
   bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,
   meter: <><path d="M4 17a8 8 0 1 1 16 0" /><path d="M12 17l4-5" /><circle cx="12" cy="17" r="1.2" /></>,
   board: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 9h4v6H7zM15 9h2M15 12h2M15 15h2" /></>,

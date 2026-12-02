@@ -325,9 +325,11 @@ When all channels are in use, Vision Studio refuses with a message.
 ## The I2C worker
 
 The **I2C Worker Mode** is **Monitoring** or **Monitoring & Checking**. With
-**Monitoring & Checking** the editor shows the **I2C Checking Config**. It is read-only and comes
-from the I2C Monitoring of the project camera model. If that camera model has no I2C monitoring,
-you get a warning.
+**Monitoring & Checking** the editor shows the **I2C Checking Config**: the **Register Monitor**,
+**Error Counters** and **Temperature Monitor** the worker checks. They start as a copy of the I2C
+Monitoring of the project camera model, and you can edit them here for this tester: the first edit
+makes the tester's own copy, saved in the tester file. The project is never changed.
+**Reset to project** goes back to the project's I2C Monitoring.
 
 ![The I2C worker with Monitoring & Checking](images/17_i2c_worker_checking.png)
 
@@ -444,6 +446,28 @@ and **Execute**. The backend's answer appears in **Response**.
 > `vision.channel.sendI2CFile` (with the full path of the file), `vision.channel.getvoltage`,
 > `vision.channel.getCurrent` and `vision.channel.sendI2C`. The I2C response is shown in hex and
 > decimal, for example `0x37 (55)`.
+
+## I2C worker: measurement log
+
+In Run mode the **I2C Worker** of a channel has the pages **Configuration**,
+**I2C Transactions**, **Register Monitoring**, **Error Count** and **Temperature**. They show what
+the backend logs for this channel in its measurement database:
+
+* **Fetch Options** (**Latest 5000**, **Latest 10000** or **All**), **Enable Auto Fetch?** with
+  **Interval (Sec)**, and **Fetch**. Each page sends a query on
+  `vision.measurements.query_measurements` for the rows of this channel (the **Channel Name**) and
+  shows them newest first. Auto fetch runs while the page is shown.
+* **I2C Transactions:** timestamp, command (slave address and registers), operation and slave
+  output.
+* **Register Monitoring:** timestamp, command, slave output, error string and status. Failed rows
+  are shown in red, and the line above the table counts them.
+* **Error Count:** the same columns plus the counter value.
+* **Temperature:** a chart of every sensor over time, with the minimum and maximum limits as
+  dashed lines (hover for the values), and a table with the actual, minimum and maximum
+  temperature, error and status. The limits come from the logged row, or else from the
+  **Temperature Monitor** row whose **Description** matches the sensor.
+
+![The Temperature page of an I2C worker](images/25_run_worker_temperature.png)
 
 # Keyboard shortcuts
 

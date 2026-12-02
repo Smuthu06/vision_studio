@@ -343,9 +343,11 @@ lehnt Vision Studio mit einer Meldung ab.
 ## Der I2C-Worker
 
 Der **I2C Worker Mode** ist **Monitoring** oder **Monitoring & Checking**. Bei
-**Monitoring & Checking** zeigt der Editor die **I2C Checking Config**. Sie ist schreibgeschützt
-und stammt aus dem I2C Monitoring des Kameramodells im Projekt. Hat dieses Kameramodell kein
-I2C-Monitoring, erhalten Sie eine Warnung.
+**Monitoring & Checking** zeigt der Editor die **I2C Checking Config**: die **Register Monitor**,
+**Error Counters** und **Temperature Monitor**, die der Worker prüft. Sie beginnen als Kopie des
+I2C Monitoring des Kameramodells im Projekt und lassen sich hier für diesen Tester bearbeiten: Die
+erste Änderung legt die eigene Kopie des Testers an, die in der Testerdatei gespeichert wird. Das
+Projekt wird nie geändert. **Reset to project** kehrt zum I2C Monitoring des Projekts zurück.
 
 ![Der I2C-Worker mit Monitoring & Checking](images/17_i2c_worker_checking.png)
 
@@ -470,6 +472,28 @@ Ein I2C-Lese- oder -Schreibzugriff auf dem Kanal: **Slave Address** (hex), **Mod
 > `vision.channel.sendI2CFile` (mit dem vollständigen Pfad der Datei), `vision.channel.getvoltage`,
 > `vision.channel.getCurrent` und `vision.channel.sendI2C`. Die I2C-Antwort erscheint hexadezimal
 > und dezimal, z. B. `0x37 (55)`.
+
+## I2C-Worker: Messprotokoll
+
+Im Run-Modus hat der **I2C Worker** eines Kanals die Seiten **Configuration**,
+**I2C Transactions**, **Register Monitoring**, **Error Count** und **Temperature**. Sie zeigen,
+was das Backend für diesen Kanal in seiner Messdatenbank protokolliert:
+
+* **Fetch Options** (**Latest 5000**, **Latest 10000** oder **All**), **Enable Auto Fetch?** mit
+  **Interval (Sec)** und **Fetch**. Jede Seite sendet eine Abfrage auf
+  `vision.measurements.query_measurements` nach den Zeilen dieses Kanals (**Channel Name**) und
+  zeigt sie, die neuesten zuerst. Das automatische Abrufen läuft, solange die Seite angezeigt wird.
+* **I2C Transactions:** Zeitstempel, Befehl (Slave-Adresse und Register), Operation und
+  Slave-Ausgabe.
+* **Register Monitoring:** Zeitstempel, Befehl, Slave-Ausgabe, Fehlertext und Status.
+  Fehlgeschlagene Zeilen erscheinen rot, die Zeile über der Tabelle zählt sie.
+* **Error Count:** dieselben Spalten und dazu der Zählerwert.
+* **Temperature:** ein Diagramm jedes Sensors über die Zeit, mit Minimal- und Maximalgrenze als
+  gestrichelte Linien (Werte beim Darüberfahren), und eine Tabelle mit tatsächlicher, minimaler
+  und maximaler Temperatur, Fehler und Status. Die Grenzen stammen aus der protokollierten Zeile,
+  sonst aus der Zeile des **Temperature Monitor**, deren **Description** zum Sensor passt.
+
+![Die Seite Temperature eines I2C-Workers](images/25_run_worker_temperature.png)
 
 # Tastenkürzel
 

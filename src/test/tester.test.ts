@@ -3,7 +3,7 @@ import { produce } from "immer";
 import sample from "../assets/sample.json";
 import { cascadeTesterCamera, defaultCatalog, optionsFor, type Catalog, type TesterContext } from "../core/catalog";
 import { configFileName } from "../core/filename";
-import { exportTester, i2cCheckingMonitoring, schemaIssues } from "../core/ctpTester";
+import { exportTester, i2cCheckingMonitoring, importCameraTester, schemaIssues } from "../core/ctpTester";
 import Ajv from "ajv";
 import schema from "../assets/tester_configuration.schema.json";
 import {
@@ -275,6 +275,36 @@ describe("tester configuration (CTP cameraTester schema)", () => {
     const out2 = exportTester(t, c2) as any;
     expect(out2.cameraTester.testModes[0].cameraModels[0].channelConfiguration[0].i2cWorker.i2cCheckingConfig).toBeNull();
     expect(schemaIssues(t, c2).filter((i) => i.nodeId === w.id).map((i) => i.severity)).toEqual(["warning"]);
+  });
+
+  it("lets the tester edit its own I2C checking config without changing the project", () => {
+    const c = ctx();
+    const { t, ch } = complete(c);
+    const w = ch.children.find((x) => x.type === "i2cWorker")!;
+    w.params.i2cWorkerMode = "Monitoring & Checking";
+    const idx = new TreeIndex(t);
+    const before = i2cCheckingMonitoring(w, idx, c);
+    expect(before.own).toBe(false);
+    const projectJson = JSON.stringify(before.projectConfig);
+    // the tester's copy: one temperature sensor more
+    w.params.checkingConfig = structuredClone(before.projectConfig);
+    w.params.checkingConfig.temperature_monitor.push({ Mode: "Read", "Slave Address": 0x35, "Register(s)_IntegerBit": [1], "Register(s)_FractionBit": [2],
+      "Min Limit": 90, "Max Limit": 10, Value: 0, Description: "PMIC", "Link Options": "Link A" });
+    const after = i2cCheckingMonitoring(w, idx, c);
+    expect(after.own).toBe(true);
+    expect(JSON.stringify(after.projectConfig)).toBe(projectJson); // the project is untouched
+    const out = exportTester(t, c) as any;
+    const cfg = out.cameraTester.testModes[0].cameraModels[0].channelConfiguration[0].i2cWorker.i2cCheckingConfig;
+    expect(cfg.temperature_monitor).toHaveLength(after.projectConfig!.temperature_monitor.length + 1);
+    // the copy gets the project's checks (Min Limit above Max Limit)
+    expect(validateTree(t, idx, c).some((i) => i.nodeId === w.id && i.table === "temperature_monitor" && i.severity === "error")).toBe(true);
+    // opening the saved tester keeps the copy; Monitoring only writes null and keeps the copy for later
+    const back = importCameraTester(out).root;
+    const w2 = (function find(n: CNode): CNode | undefined { return n.type === "i2cWorker" ? n : n.children.map(find).find(Boolean); })(back)!;
+    expect(w2.params.checkingConfig.temperature_monitor).toHaveLength(cfg.temperature_monitor.length);
+    w.params.i2cWorkerMode = "Monitoring";
+    expect((exportTester(t, c) as any).cameraTester.testModes[0].cameraModels[0].channelConfiguration[0].i2cWorker.i2cCheckingConfig).toBeNull();
+    expect(w.params.checkingConfig).toBeTruthy();
   });
 
   it("reuses the written camera models for the schema check only while nothing changed", () => {

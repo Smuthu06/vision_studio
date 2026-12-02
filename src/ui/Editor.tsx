@@ -11,10 +11,12 @@ import { bitFileDeviceMode, featureEnabled, fieldsInMode, findChild, optionRecor
 import { FEATURE_EMC } from "../core/schema";
 import { i2cCheckingMonitoring } from "../core/ctpTester";
 import {
-  CAMERA_PAGES, CHANNEL_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages,
+  CAMERA_PAGES, CHANNEL_PAGES, WORKER_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages,
   type CameraRun, type ChannelRun, type LiveFrames, type PulseRun, type RunCommand, type RunPage,
 } from "./RunPanels";
 import { DEFS } from "../core/model";
+import { sensorLimits, type LogKind } from "../core/measurements";
+import { I2cLogPage, type LogTabState } from "./LogPanels";
 
 /** Table spec with its catalog-backed columns turned into dropdowns. */
 const resolvedTable = (t: TableSpec, c: Catalog): TableSpec =>
@@ -39,10 +41,15 @@ export interface EditorProps {
   run?: RunEditor;
 }
 
+export type PagedType = "testerCamera" | "testerChannel" | "i2cWorker";
 export interface RunEditor {
-  /** The page shown for camera models / channels (kept while moving between nodes of a type). */
-  page: (type: "testerCamera" | "testerChannel") => RunPage;
-  onPage: (type: "testerCamera" | "testerChannel", p: RunPage) => void;
+  /** The page shown for camera models / channels / I2C workers (kept while moving between nodes of a type). */
+  page: (type: PagedType) => RunPage;
+  onPage: (type: PagedType, p: RunPage) => void;
+  /** I2C worker log tabs: state per worker and tab, and the fetch. */
+  log: (workerId: string, kind: LogKind) => LogTabState;
+  onLog: (workerId: string, kind: LogKind, patch: Partial<LogTabState>) => void;
+  fetchLog: (worker: CNode, kind: LogKind) => Promise<void>;
   camera: (id: string) => CameraRun;
   channel: (id: string) => ChannelRun;
   /** Live frame information of a camera model (by its node id). */
@@ -188,8 +195,19 @@ export function Editor(props: EditorProps) {
           </>;
           const run = props.run;
           if (!run) return config;
-          const paged = node.type === "testerCamera" || node.type === "testerChannel";
+          const paged = node.type === "testerCamera" || node.type === "testerChannel" || node.type === "i2cWorker";
           if (!paged) return <LockedConfig>{config}</LockedConfig>;
+          if (node.type === "i2cWorker") {
+            const page = WORKER_PAGES.includes(run.page("i2cWorker")) ? run.page("i2cWorker") : "registers";
+            const kind = page as LogKind;
+            const { config: checking } = i2cCheckingMonitoring(node, idx, props.catalog);
+            return <>
+              <RunPages pages={WORKER_PAGES} page={page} onPage={(p) => run.onPage("i2cWorker", p)} />
+              {page === "config" ? <LockedConfig>{config}</LockedConfig>
+                : <I2cLogPage key={`${node.id}:${kind}`} kind={kind} state={run.log(node.id, kind)} sensors={sensorLimits(checking)}
+                    onState={(p) => run.onLog(node.id, kind, p)} onFetch={() => run.fetchLog(node, kind)} />}
+            </>;
+          }
           const type = node.type as "testerCamera" | "testerChannel";
           const pages = type === "testerCamera" ? CAMERA_PAGES : CHANNEL_PAGES;
           const page = pages.includes(run.page(type)) ? run.page(type) : "status";
@@ -384,39 +402,54 @@ function VirtualChannelSection({ node, issues, rowsFor, focus, catalog }: Editor
 }
 
 /**
- * I2C Worker: with "Monitoring & Checking" the worker checks the values against the camera model's
- * I2C Monitoring of the project (saved as i2cCheckingConfig). Shown read-only – it is edited in the project.
+ * I2C Worker: with "Monitoring & Checking" the worker checks the values against an I2C checking
+ * config – the project's I2C Monitoring of the camera model, editable here for this tester. The
+ * first edit makes a copy on the worker (params.checkingConfig), saved in the tester file only;
+ * the project is never changed. Reset to project drops the copy.
  */
-function I2cCheckingSection({ node, idx, catalog }: EditorProps & { rowsFor: RowsFor }) {
+function I2cCheckingSection({ node, idx, catalog, issues, mutate }: EditorProps & { rowsFor: RowsFor }) {
   const [tab, setTab] = useState(0);
-  const { checking, monitoring, cameraModel } = i2cCheckingMonitoring(node, idx, catalog);
+  const { checking, cameraModel, projectConfig, config, own } = i2cCheckingMonitoring(node, idx, catalog);
   if (!checking) return null;
   const tables = DEFS.monitoring.tables!;
   const t = tables[Math.min(tab, tables.length - 1)];
-  const project = catalog.ctx?.project;
+  const rowsOf = (c: Json | undefined, key: string): Json[] => (Array.isArray(c?.[key]) ? c![key] : []);
+  const differs = own && projectConfig !== undefined && JSON.stringify(config) !== JSON.stringify(projectConfig);
+  const edit = (key: string) => (fn: (rows: Json[]) => void, opts?: { key?: string; create?: boolean }) =>
+    mutate(node.id, (params: Json) => {
+      if (!params.checkingConfig || typeof params.checkingConfig !== "object")
+        params.checkingConfig = structuredClone(projectConfig ?? { register_monitor: [], error_count: [], temperature_monitor: [] });
+      const c = params.checkingConfig;
+      if (!Array.isArray(c[key])) c[key] = [];
+      fn(c[key]);
+    }, opts?.key ? `${node.id}:checking:${opts.key}` : undefined);
+  const reset = () => mutate(node.id, (params: Json) => { delete params.checkingConfig; });
+  const who = cameraModel ? `'${cameraModel}'` : "the camera model";
   return (
     <section className="card card-flush" data-testid="i2c-checking-config">
       <div className="card-title-row" style={{ padding: "12px 16px 0" }}>
         <h3 className="card-title">I2C Checking Config</h3>
-        <span className="muted">From the project's I2C Monitoring of {cameraModel ? `'${cameraModel}'` : "the camera model"} · edit it in the project</span>
+        <span className="muted" data-testid="i2c-checking-source">
+          {own
+            ? `${differs ? "Edited for this tester – differs from the project" : projectConfig ? "This tester's copy – same as the project" : "This tester's own monitors"} · saved in the tester file, the project is not changed`
+            : projectConfig
+              ? `From the project's I2C Monitoring of ${who} · edit here to change it for this tester only`
+              : `${who} has no I2C Monitoring in the project · add monitors here for this tester`}
+        </span>
+        {own && projectConfig !== undefined && (
+          <button className="btn btn-sm" onClick={reset} title="Use the project's I2C Monitoring again (drops this tester's copy)" data-testid="i2c-checking-reset">
+            <Icon name="undo" size={14} />Reset to project
+          </button>
+        )}
       </div>
-      {!project?.root ? (
-        <p className="muted" style={{ padding: "8px 16px 16px" }}>The project of this tester is not loaded, so its I2C Monitoring can't be shown.</p>
-      ) : !monitoring ? (
-        <p className="muted" style={{ padding: "8px 16px 16px" }}>The camera model has no I2C Monitoring in the project. Add it there to define what is checked.</p>
-      ) : (
-        <>
-          <div className="tabs" role="tablist">
-            {tables.map((s, i) => (
-              <button key={s.key} role="tab" aria-selected={i === tab} className={`tab ${i === tab ? "active" : ""}`} onClick={() => setTab(i)}>
-                {s.icon && <NodeIcon name={s.icon as IconName} size={16} />}{s.title}<span className="count">{(monitoring.params[s.key] ?? []).length}</span>
-              </button>
-            ))}
-          </div>
-          <DataTable key={t.key} spec={t} rows={monitoring.params[t.key]} tableId={`i2cCheck-${t.key}`} issues={[]} onRows={() => {}}
-            hideTitle readOnly disabledHint={`No ${t.itemName.toLowerCase()}s in the project.`} />
-        </>
-      )}
+      <div className="tabs" role="tablist">
+        {tables.map((s, i) => (
+          <button key={s.key} role="tab" aria-selected={i === tab} className={`tab ${i === tab ? "active" : ""}`} onClick={() => setTab(i)}>
+            {s.icon && <NodeIcon name={s.icon as IconName} size={16} />}{s.title}<span className="count">{rowsOf(config, s.key).length}</span>
+          </button>
+        ))}
+      </div>
+      <DataTable key={t.key} spec={t} rows={rowsOf(config, t.key)} tableId={t.key} issues={own ? issues : []} onRows={edit(t.key)} hideTitle />
     </section>
   );
 }

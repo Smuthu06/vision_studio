@@ -4,6 +4,7 @@
  *
  *   Camera model: Configuration · Status · Pulse
  *   Channel:      Configuration · Status · I2C Transaction
+ *   I2C worker:   Configuration · I2C Transactions · Register Monitoring · Error Count · Temperature (LogPanels.tsx)
  */
 import { useState, type ReactNode } from "react";
 import type { CNode } from "../core/model";
@@ -88,15 +89,21 @@ export const COMMAND_TITLE: Record<RunCommand, string> = {
 export const STALE_MS = 2000;
 
 // ------------------------------------------------------------------------------------ pages
-export type RunPage = "config" | "status" | "pulse" | "i2c";
+export type RunPage = "config" | "status" | "pulse" | "i2c" | "transactions" | "registers" | "errorCount" | "temperature";
 const PAGE: Record<RunPage, { label: string; icon: UiIconName }> = {
   config: { label: "Configuration", icon: "gear" },
   status: { label: "Status", icon: "activity" },
   pulse: { label: "Pulse", icon: "pulse" },
   i2c: { label: "I2C Transaction", icon: "swap" },
+  transactions: { label: "I2C Transactions", icon: "list" },
+  registers: { label: "Register Monitoring", icon: "activity" },
+  errorCount: { label: "Error Count", icon: "warning" },
+  temperature: { label: "Temperature", icon: "thermo" },
 };
 export const CAMERA_PAGES: RunPage[] = ["config", "status", "pulse"];
 export const CHANNEL_PAGES: RunPage[] = ["config", "status", "i2c"];
+/** I2C worker: its configuration and the measurement-log tabs. */
+export const WORKER_PAGES: RunPage[] = ["config", "transactions", "registers", "errorCount", "temperature"];
 
 /** The page switch of camera models and channels in Run mode. */
 export function RunPages({ pages, page, onPage }: { pages: RunPage[]; page: RunPage; onPage: (p: RunPage) => void }) {

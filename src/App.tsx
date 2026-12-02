@@ -18,6 +18,9 @@ import {
   COMMAND_TITLE, NOT_YET, i2cPath, newCameraRun, newChannelRun, noLive, type CameraRun, type ChannelRun, type LiveFrames, type PulseRun,
   type RunCommand, type RunPage,
 } from "./ui/RunPanels";
+import { LOG_TITLE, QUERY_TOPIC, buildQuery, parseQueryReply, queryPayload, type LogKind } from "./core/measurements";
+import { newLogTab, type LogTabState } from "./ui/LogPanels";
+import type { PagedType } from "./ui/Editor";
 import {
   TOPIC, channelPayload, connectPayload, firstFrames, i2cResponseText, replyNumber, sendI2cFilePayload, sendI2cPayload, frameInfoSubject, i2cCheckPayload, loggingPayload, parseFrameInfo, pulseConfigPayload,
   pulsePayload, readCommandReply, subjectToken, type CommandReply,
@@ -478,7 +481,8 @@ function Studio() {
   const runMode = run === "running";
   lockedRef.current = runMode;
   lockedNotice.current = () => toast("The configuration is locked while running – Stop to edit it", "info");
-  const [runPages, setRunPages] = useState<Record<"testerCamera" | "testerChannel", RunPage>>({ testerCamera: "status", testerChannel: "status" });
+  const [runPages, setRunPages] = useState<Record<PagedType, RunPage>>({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers" });
+  const [logs, setLogs] = useState<Record<string, LogTabState>>({});
   const [cameraRuns, setCameraRuns] = useState<Record<string, CameraRun>>({});
   const [channelRuns, setChannelRuns] = useState<Record<string, ChannelRun>>({});
   const [live, setLive] = useState<Record<string, LiveFrames>>({});
@@ -486,8 +490,8 @@ function Studio() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (run === "running") {
-      setCameraRuns({}); setChannelRuns({}); setLive({}); setBusy(new Set());
-      setRunPages({ testerCamera: "status", testerChannel: "status" });
+      setCameraRuns({}); setChannelRuns({}); setLive({}); setBusy(new Set()); setLogs({});
+      setRunPages({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers" });
     }
   }, [run]);
   const cameraRun = (id: string) => cameraRuns[id] ?? newCameraRun();
@@ -553,6 +557,36 @@ function Studio() {
       body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply\n${reply.pretty}` });
     if (!reply.ok) toast(`${title}: ${reply.message}`, "error");
     return reply;
+  };
+
+  // ---- I2C worker log tabs: vision.measurements.query_measurements --------------------------------
+  const logKey = (id: string, kind: LogKind) => `${id}:${kind}`;
+  const onLog = (id: string, kind: LogKind, patch: Partial<LogTabState>) =>
+    setLogs((m) => ({ ...m, [logKey(id, kind)]: { ...(m[logKey(id, kind)] ?? newLogTab()), ...patch } }));
+  const logsRef = useRef(logs);
+  logsRef.current = logs;
+  /** Fetch one tab: the rows of this channel (device = Channel Name) and record, newest first. */
+  const fetchLog = async (worker: CNode, kind: LogKind) => {
+    const ch = idx.ancestor(worker, "testerChannel");
+    const device = String(ch?.params.channelName ?? "");
+    const tab = logsRef.current[logKey(worker.id, kind)] ?? newLogTab();
+    if (tab.busy) return;
+    if (!device) { onLog(worker.id, kind, { error: "The channel has no Channel Name to query the log by" }); return; }
+    const query = buildQuery(device, kind, tab.limit);
+    onLog(worker.id, kind, { busy: true });
+    const r = await natsRequest(QUERY_TOPIC, JSON.stringify(queryPayload(query)));
+    if (!r.ok) {
+      onLog(worker.id, kind, { busy: false, error: `${r.failure.message}` });
+      return;
+    }
+    try {
+      const rows = parseQueryReply(r.reply.payload);
+      onLog(worker.id, kind, { busy: false, rows, at: Date.now(), elapsedMs: r.reply.elapsedMs, error: null });
+    } catch (e) {
+      onLog(worker.id, kind, { busy: false, error: `The backend's reply: ${(e as Error).message}` });
+      log({ level: "error", title: `${LOG_TITLE[kind]} – ${device}: ${(e as Error).message}`, subject: QUERY_TOPIC, server: r.reply.server,
+        elapsedMs: r.reply.elapsedMs, body: `Request\n${query}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
+    }
   };
 
   /** A command of the run pages: sent to the vision backend over NATS (request/reply). */
@@ -1061,6 +1095,7 @@ function Studio() {
           <Editor node={selected} idx={idx} issues={byNode.get(selected.id) ?? []} mutate={mutate} onNodeMenu={(n, x, y) => openContext(n, x, y)}
             onSelect={select} focus={focus} toast={toast} detailsOpen={detailsOpen} catalog={catalog}
             run={runMode ? { page: (t) => runPages[t], onPage: (t, p) => setRunPages((m) => ({ ...m, [t]: p })),
+              log: (id, kind) => logs[logKey(id, kind)] ?? newLogTab(), onLog, fetchLog,
               camera: cameraRun, channel: channelRun, live: (id) => live[id] ?? noLive(), now, onChannel, onPulse,
               onCommand: (n, c) => void runCommand(n, c), busy: (n, c) => busy.has(busyKey(n, c)),
               i2cFiles: testerCtx?.i2cFiles ?? null, i2cDir: testerCtx?.dirs.i2c } : undefined} />

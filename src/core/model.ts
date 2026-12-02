@@ -878,7 +878,7 @@ export const DEFS: Record<NodeType, NodeDef> = {
 
   i2cWorker: {
     type: "i2cWorker", title: "I2C Worker", icon: "ic", deletable: false,
-    description: "Worker that reads the I2C traffic of the channel while the bench runs: monitoring only, or monitoring and checking. With Monitoring & Checking, the register, error-count and temperature monitors of the project's I2C Monitoring of the camera model are shown here and saved as i2cCheckingConfig; with Monitoring only, i2cCheckingConfig is saved as null.",
+    description: "Worker that reads the I2C traffic of the channel while the bench runs: monitoring only, or monitoring and checking. With Monitoring & Checking, the register, error-count and temperature monitors are shown here and saved as i2cCheckingConfig: taken from the project's I2C Monitoring of the camera model, and editable for this tester (the project is not changed). With Monitoring only, i2cCheckingConfig is saved as null.",
     fields: [
       { key: "i2cWorkerMode", label: "I2C Worker Mode", kind: "enum", options: I2C_WORKER_OPTIONS, help: "Monitoring, or Monitoring & Checking" },
       { key: "pauseTime", label: "Pause Time (ms)", kind: "int", min: 0, max: 600000, help: "Pause between two I2C cycles in milliseconds" },
@@ -886,7 +886,10 @@ export const DEFS: Record<NodeType, NodeDef> = {
     jsonOrder: ["i2cWorkerMode", "pauseTime"],
     defaultParams: () => ({ i2cWorkerMode: I2C_WORKER_OPTIONS[0], pauseTime: 100 }),
     label: () => "I2C Worker",
-    summary: (n) => `${n.params.i2cWorkerMode} · ${n.params.pauseTime} ms`,
+    summary: (n) => `${n.params.i2cWorkerMode} · ${n.params.pauseTime} ms${n.params.checkingConfig ? " · own checking config" : ""}`,
+    // the tester's own checking config gets the checks of the project's I2C Monitoring
+    checks: (n) => (n.params.i2cWorkerMode === I2C_WORKER_OPTIONS[1] && n.params.checkingConfig && typeof n.params.checkingConfig === "object"
+      ? monitoringChecks({ ...n, params: n.params.checkingConfig }) : []),
   },
 
   testerVc: {

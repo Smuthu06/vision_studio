@@ -245,7 +245,7 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 ## I2C 工作单元
 
-**I2C Worker Mode** 可以是 **Monitoring** 或 **Monitoring & Checking**。选择 **Monitoring & Checking** 时，编辑器会显示 **I2C Checking Config**。该配置为只读，来自项目相机型号的 I2C Monitoring。如果该相机型号没有 I2C 监控，会显示警告。
+**I2C Worker Mode** 可以是 **Monitoring** 或 **Monitoring & Checking**。选择 **Monitoring & Checking** 时，编辑器会显示 **I2C Checking Config**：工作单元要检查的 **Register Monitor**、**Error Counters** 和 **Temperature Monitor**。它们最初是项目相机型号 I2C Monitoring 的副本，可以在这里针对本测试台进行编辑：第一次编辑会生成测试台自己的副本，并保存在测试台文件中。项目永远不会被更改。**Reset to project** 会恢复为项目的 I2C Monitoring。
 
 ![选择 Monitoring & Checking 的 I2C 工作单元](images/17_i2c_worker_checking.png)
 
@@ -328,6 +328,18 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 ![通道的 I2C Transaction 页面](images/24_run_channel_i2c.png)
 
 > **注意：** 通道命令使用以下 NATS 主题：`vision.channel.getFirstFrame`、`vision.channel.powerEnable` / `vision.channel.powerDisable`（取决于 **State**）、`vision.channel.sendI2CFile`（附带文件的完整路径）、`vision.channel.getvoltage`、`vision.channel.getCurrent` 和 `vision.channel.sendI2C`。I2C 应答以十六进制和十进制显示，例如 `0x37 (55)`。
+
+## I2C 工作单元：测量日志
+
+在运行模式下，通道的 **I2C Worker** 有以下页面：**Configuration**、**I2C Transactions**、**Register Monitoring**、**Error Count** 和 **Temperature**。它们显示后端在测量数据库中为该通道记录的内容：
+
+* **Fetch Options**（**Latest 5000**、**Latest 10000** 或 **All**）、带 **Interval (Sec)** 的 **Enable Auto Fetch?** 以及 **Fetch**。每个页面在 `vision.measurements.query_measurements` 上发送查询，获取该通道（**Channel Name**）的记录，并按从新到旧显示。显示页面时自动获取。
+* **I2C Transactions：** 时间戳、命令（从机地址和寄存器）、操作和从机输出。
+* **Register Monitoring：** 时间戳、命令、从机输出、错误字符串和状态。失败的行以红色显示，表格上方一行会统计其数量。
+* **Error Count：** 相同的列，另加计数值。
+* **Temperature：** 每个传感器随时间变化的图表，最小和最大限值以虚线显示（悬停可查看数值），以及包含实际、最小和最大温度、错误和状态的表格。限值来自日志行，否则来自 **Description** 与传感器名称匹配的 **Temperature Monitor** 行。
+
+![I2C 工作单元的 Temperature 页面](images/25_run_worker_temperature.png)
 
 # 键盘快捷键
 

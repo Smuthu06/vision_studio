@@ -23,6 +23,8 @@ export const TOPIC = {
   sendI2c: "vision.channel.sendI2C",
   powerEnable: "vision.channel.powerEnable",
   powerDisable: "vision.channel.powerDisable",
+  // I2C worker › log tabs (see measurements.ts)
+  queryMeasurements: "vision.measurements.query_measurements",
 } as const;
 
 /** Subjects Vision Studio may send requests to. */

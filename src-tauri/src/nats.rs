@@ -35,6 +35,7 @@ pub const ALLOWED_SUBJECTS: &[&str] = &[
     "vision.channel.sendI2C",
     "vision.channel.powerEnable",
     "vision.channel.powerDisable",
+    "vision.measurements.query_measurements",
 ];
 
 /// Subscriptions are allowed on vision.frameInfo.<cameraModel>.<channel or *> only.

@@ -235,21 +235,39 @@ export const I2C_CHECKING = "Monitoring & Checking";
  * camera model (register / error-count / temperature monitors). Only used – and shown – when
  * the worker mode is "Monitoring & Checking"; otherwise the file carries `null`.
  */
-export function i2cCheckingMonitoring(w: CNode, idx: { ancestor: (n: CNode, t: never) => CNode | null }, catalog: Catalog): { checking: boolean; monitoring: CNode | undefined; cameraModel: Json } {
+export function i2cCheckingMonitoring(w: CNode, idx: { ancestor: (n: CNode, t: never) => CNode | null }, catalog: Catalog): {
+  checking: boolean; monitoring: CNode | undefined; cameraModel: Json;
+  /** The project's I2C Monitoring as JSON ({register_monitor, error_count, temperature_monitor}). */
+  projectConfig: Json | undefined;
+  /** What the worker checks: its own copy (edited in the tester), else the project's. */
+  config: Json | undefined;
+  own: boolean;
+} {
   const cam = idx.ancestor(w, "testerCamera" as never);
   const pc = cam ? makeCtx(catalog).projectCamera(cam.params.cameraModel) : undefined;
-  return { checking: w.params.i2cWorkerMode === I2C_CHECKING, monitoring: pc ? findChild(pc, "monitoring") : undefined, cameraModel: cam?.params.cameraModel };
+  const monitoring = pc ? findChild(pc, "monitoring") : undefined;
+  const projectConfig = monitoring ? nodeToJson(monitoring) : undefined;
+  const own = isMonitoringConfig(w.params.checkingConfig);
+  return { checking: w.params.i2cWorkerMode === I2C_CHECKING, monitoring, cameraModel: cam?.params.cameraModel, projectConfig,
+    config: own ? w.params.checkingConfig : projectConfig, own };
 }
+
+/** An I2C checking config: {register_monitor, error_count, temperature_monitor} (lists). */
+export const isMonitoringConfig = (v: unknown): v is Json =>
+  !!v && typeof v === "object" && !Array.isArray(v) && ["register_monitor", "error_count", "temperature_monitor"].some((k) => Array.isArray((v as Json)[k]));
 
 function exportI2cWorker(w: CNode | undefined, pc: CNode | undefined): Json {
   if (!w) return { i2cWorkerMode: "Monitoring", pauseTime: 100, i2cCheckingConfig: null };
   const s = src(w);
   const checking = w.params.i2cWorkerMode === I2C_CHECKING;
   const mon = pc ? findChild(pc, "monitoring") : undefined;
+  // the tester's own copy (edited in the tester) wins; it never changes the project
+  const config = isMonitoringConfig(w.params.checkingConfig) ? structuredClone(w.params.checkingConfig)
+    : mon ? nodeToJson(mon) as Json : s.i2cCheckingConfig ?? null;
   return stable({
     i2cWorkerMode: w.params.i2cWorkerMode ?? "Monitoring",
     pauseTime: toInt(w.params.pauseTime) ?? 0,
-    i2cCheckingConfig: !checking ? null : mon ? nodeToJson(mon) as Json : s.i2cCheckingConfig ?? null,
+    i2cCheckingConfig: !checking ? null : config,
   }, s);
 }
 
@@ -344,7 +362,9 @@ function importChannel(cc: Json, pass: boolean): CNode {
   });
   const w = inp.i2cWorker;
   ch.children.push(mk("i2cWorker", w && typeof w === "object"
-    ? { i2cWorkerMode: w.i2cWorkerMode ?? "Monitoring", pauseTime: w.pauseTime ?? 0, ...keep(w, ["i2cWorkerMode", "pauseTime"]) }
+    ? { i2cWorkerMode: w.i2cWorkerMode ?? "Monitoring", pauseTime: w.pauseTime ?? 0, ...keep(w, ["i2cWorkerMode", "pauseTime"]),
+        // the file's checking config is the tester's own copy from now on
+        ...(isMonitoringConfig(w.i2cCheckingConfig) ? { checkingConfig: structuredClone(w.i2cCheckingConfig) } : {}) }
     : DEFS.i2cWorker.defaultParams()));
   for (const v of Array.isArray(inp.vcConfiguration) ? inp.vcConfiguration : []) {
     const items: Json[] = Array.isArray(v.frameAnalysisWorker) ? v.frameAnalysisWorker : [];
@@ -380,9 +400,16 @@ function i2cCheckingIssues(root: CNode, catalog: Catalog): Issue[] {
     const pc = x.projectCamera(cam.params.cameraModel);
     if (!pc) continue;
     const mon = findChild(pc, "monitoring");
-    const rows = mon ? ["register_monitor", "error_count", "temperature_monitor"].reduce((a, k) => a + (Array.isArray(mon.params[k]) ? mon.params[k].length : 0), 0) : 0;
+    const count = (c: Json | undefined) => (c ? ["register_monitor", "error_count", "temperature_monitor"].reduce((a, k) => a + (Array.isArray(c[k]) ? c[k].length : 0), 0) : 0);
+    const rows = count(mon?.params);
     for (const ch of cam.children) for (const w of ch.children) {
-      if (w.type !== "i2cWorker" || w.params.i2cWorkerMode !== I2C_CHECKING || rows) continue;
+      if (w.type !== "i2cWorker" || w.params.i2cWorkerMode !== I2C_CHECKING) continue;
+      if (isMonitoringConfig(w.params.checkingConfig)) {
+        if (!count(w.params.checkingConfig)) out.push({ severity: WARNING, nodeId: w.id, field: "i2cWorkerMode",
+          message: "The I2C checking config of this worker has no monitors – nothing to check" });
+        continue;
+      }
+      if (rows) continue;
       out.push({
         severity: WARNING, nodeId: w.id, field: "i2cWorkerMode",
         message: mon ? `Camera model '${cam.params.cameraModel}' has no monitors in the project's I2C Monitoring – nothing to check`

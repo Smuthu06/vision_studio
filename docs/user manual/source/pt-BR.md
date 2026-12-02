@@ -339,9 +339,11 @@ canal SO livre. Quando todos os canais estão em uso, o Vision Studio recusa com
 ## O I2C worker
 
 O **I2C Worker Mode** é **Monitoring** ou **Monitoring & Checking**. Com
-**Monitoring & Checking**, o editor mostra a **I2C Checking Config**. Ela é somente leitura e
-vem do I2C Monitoring do modelo de câmera do projeto. Se esse modelo de câmera não tiver
-monitoramento I2C, você recebe um aviso.
+**Monitoring & Checking**, o editor mostra a **I2C Checking Config**: os **Register Monitor**,
+**Error Counters** e **Temperature Monitor** que o worker verifica. Eles começam como uma cópia do
+I2C Monitoring do modelo de câmera do projeto e podem ser editados aqui para este tester: a
+primeira edição cria a cópia própria do tester, salva no arquivo do tester. O projeto nunca é
+alterado. **Reset to project** volta ao I2C Monitoring do projeto.
 
 ![O I2C worker com Monitoring & Checking](images/17_i2c_worker_checking.png)
 
@@ -462,6 +464,29 @@ de 8 Bit ou 16 Bit), **Operation** (Read ou Write), **Number of Bytes to Read**,
 > `vision.channel.sendI2CFile` (com o caminho completo do arquivo), `vision.channel.getvoltage`,
 > `vision.channel.getCurrent` e `vision.channel.sendI2C`. A resposta I2C aparece em hexadecimal e
 > decimal, por exemplo `0x37 (55)`.
+
+## I2C worker: log de medições
+
+No modo Run, o **I2C Worker** de um canal tem as páginas **Configuration**, **I2C Transactions**,
+**Register Monitoring**, **Error Count** e **Temperature**. Elas mostram o que o backend registra
+para este canal no seu banco de medições:
+
+* **Fetch Options** (**Latest 5000**, **Latest 10000** ou **All**), **Enable Auto Fetch?** com
+  **Interval (Sec)** e **Fetch**. Cada página envia uma consulta em
+  `vision.measurements.query_measurements` pelas linhas deste canal (o **Channel Name**) e as
+  mostra das mais recentes para as mais antigas. A busca automática roda enquanto a página está
+  aberta.
+* **I2C Transactions:** data e hora, comando (endereço do escravo e registradores), operação e
+  saída do escravo.
+* **Register Monitoring:** data e hora, comando, saída do escravo, texto do erro e status. As
+  linhas com falha aparecem em vermelho, e a linha acima da tabela as conta.
+* **Error Count:** as mesmas colunas e o valor do contador.
+* **Temperature:** um gráfico de cada sensor ao longo do tempo, com os limites mínimo e máximo
+  como linhas tracejadas (passe o mouse para ver os valores), e uma tabela com a temperatura real,
+  mínima e máxima, erro e status. Os limites vêm da linha registrada ou, se não houver, da linha
+  do **Temperature Monitor** cuja **Description** corresponde ao sensor.
+
+![A página Temperature de um I2C worker](images/25_run_worker_temperature.png)
 
 # Atalhos de teclado
 
