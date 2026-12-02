@@ -54,12 +54,10 @@ pub fn choose_size(sizes: &[(u32, u32)], available: usize) -> Result<(u32, u32),
 
 /// BGRA (0xAARRGGBB little endian) → RGBA, fully opaque.
 pub fn bgra_to_rgba(src: &[u8]) -> Vec<u8> {
-    let mut out = vec![0u8; src.len() / 4 * 4];
-    for (d, s) in out.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
-        d[0] = s[2];
-        d[1] = s[1];
-        d[2] = s[0];
-        d[3] = 255;
+    let (pixels, _) = src.as_chunks::<4>();
+    let mut out = Vec::with_capacity(pixels.len() * 4);
+    for &[b, g, r, _] in pixels {
+        out.extend_from_slice(&[r, g, b, 255]);
     }
     out
 }
