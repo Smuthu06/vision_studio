@@ -15,11 +15,11 @@ import { initialState, useAppStore, type Action, type Recipe } from "./state/sto
 import { StartScreen } from "./ui/StartScreen";
 import { readReply, type BackendEntry } from "./ui/BackendLog";
 import {
-  COMMAND_TITLE, NOT_YET, newCameraRun, newChannelRun, noLive, type CameraRun, type ChannelRun, type LiveFrames, type PulseRun,
+  COMMAND_TITLE, NOT_YET, i2cPath, newCameraRun, newChannelRun, noLive, type CameraRun, type ChannelRun, type LiveFrames, type PulseRun,
   type RunCommand, type RunPage,
 } from "./ui/RunPanels";
 import {
-  TOPIC, connectPayload, firstFrames, frameInfoSubject, i2cCheckPayload, loggingPayload, parseFrameInfo, pulseConfigPayload,
+  TOPIC, channelPayload, connectPayload, firstFrames, i2cResponseText, replyNumber, sendI2cFilePayload, sendI2cPayload, frameInfoSubject, i2cCheckPayload, loggingPayload, parseFrameInfo, pulseConfigPayload,
   pulsePayload, readCommandReply, subjectToken, type CommandReply,
 } from "./core/vision";
 import { Editor, type FocusRequest } from "./ui/Editor";
@@ -621,6 +621,41 @@ function Studio() {
             const reply = await command(t, cmd === "pulseStart" ? TOPIC.pulseStart : TOPIC.pulseStop, pulsePayload(camName, chName(ch)));
             if (reply?.ok) onPulse(cam.id, { running: cmd === "pulseStart" });
           }
+          break;
+        }
+        case "firstFrame": case "getVoltage": case "getCurrent": {
+          const [topic, keys, field] = {
+            firstFrame: [TOPIC.getFirstFrame, ["first frame", "firstFrame", "first_frame"], "firstFrameMs"],
+            getVoltage: [TOPIC.getVoltage, ["voltage", "Voltage"], "voltage"],
+            getCurrent: [TOPIC.getCurrent, ["current", "Current"], "current"],
+          }[cmd] as [string, string[], "firstFrameMs" | "voltage" | "current"];
+          const reply = await command(title, topic, channelPayload(camName, chName(node)));
+          if (!reply?.ok) break;
+          const value = replyNumber(reply, ...keys);
+          if (value === null) toast(`${COMMAND_TITLE[cmd]}: the reply has no ${keys[0]} value`, "error");
+          else onChannel(node.id, { [field]: value });
+          break;
+        }
+        case "sendFile": {
+          const ch = channelRun(node.id);
+          const filepath = i2cPath(testerCtx?.dirs.i2c, ch.i2cFile);
+          if (!filepath) break;
+          onChannel(node.id, { fileDone: null, fileResponse: "Sending…" });
+          const reply = await command(title, TOPIC.sendI2cFile, sendI2cFilePayload(camName, chName(node), filepath));
+          onChannel(node.id, reply
+            ? { fileDone: reply.ok, fileResponse: reply.ok ? `${reply.message === "done" ? "Done" : reply.message} – ${ch.i2cFile}` : reply.message }
+            : { fileDone: false, fileResponse: "No reply from the backend" });
+          break;
+        }
+        case "i2cExecute": {
+          const t = channelRun(node.id).i2c;
+          const patch = (p: Partial<ChannelRun["i2c"]>) =>
+            setChannelRuns((m) => { const c = m[node.id] ?? newChannelRun(); return { ...m, [node.id]: { ...c, i2c: { ...c.i2c, ...p } } }; });
+          patch({ response: "" });
+          const reply = await command(title, TOPIC.sendI2c,
+            sendI2cPayload(camName, chName(node), { operation: t.operation, slave: t.slave, mode: t.mode, data: t.input, count: t.bytes }));
+          if (!reply) { patch({ response: "No reply from the backend" }); break; }
+          patch({ response: reply.ok ? i2cResponseText(reply) ?? reply.message : `Refused: ${reply.message}` });
           break;
         }
         default:

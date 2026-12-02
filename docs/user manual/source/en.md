@@ -441,9 +441,11 @@ and **Execute**. The backend's answer appears in **Response**.
 
 The **Utilities** and **FTTI I2C** pages are reserved for later functions.
 
-> **Note:** In this release the commands of **First valid frame**, **Camera power**,
-> **Send file**, **Power measurements** and **I2C Transaction** are written to the **Backend**
-> tab but not sent yet. Their NATS topics follow in a later release.
+> **Note:** In this release **Camera power** is written to the **Backend** tab but not sent yet;
+> its NATS topic follows in a later release. The other channel commands are sent:
+> `vision.channel.getFirstFrame`, `vision.channel.getvoltage`, `vision.channel.getCurrent`,
+> `vision.channel.sendI2CFile` (with the full path of the file) and `vision.channel.sendI2C`. The
+> I2C response is shown in hex and decimal, for example `0x37 (55)`.
 
 # Keyboard shortcuts
 

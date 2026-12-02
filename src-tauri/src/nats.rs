@@ -28,6 +28,11 @@ pub const ALLOWED_SUBJECTS: &[&str] = &[
     "vision.start.pulse",
     "vision.stop.pulse",
     "vision.set.pulse.configuration",
+    "vision.channel.getFirstFrame",
+    "vision.channel.getvoltage",
+    "vision.channel.getCurrent",
+    "vision.channel.sendI2CFile",
+    "vision.channel.sendI2C",
 ];
 
 /// Subscriptions are allowed on vision.frameInfo.<cameraModel>.<channel or *> only.

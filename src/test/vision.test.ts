@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  channelPayload, hexBytes, i2cResponseText, replyNumber, sendI2cFilePayload, sendI2cPayload,
   connectPayload, defaultPulseConfig, firstFrames, frameInfoSubject, i2cCheckPayload, loggingPayload, parseFrameInfo,
   parseLoose, pulseConfigPayload, pulseConfigProblems, pulsePayload, readCommandReply, REQUEST_SUBJECTS, subjectToken, TOPIC,
 } from "../core/vision";
@@ -51,6 +52,39 @@ describe("vision backend commands", () => {
     expect(readCommandReply('{"status":500,"data":{"status":"camera not found"}}')).toMatchObject({ ok: false, message: "camera not found" });
     expect(readCommandReply('{"status":"error","message":"no camera"}')).toMatchObject({ ok: false, message: "no camera" });
     expect(readCommandReply("")).toMatchObject({ ok: true, message: "(empty reply)" });
+  });
+
+  it("builds and reads the channel commands of the specification", () => {
+    expect(channelPayload("sample", "front")).toEqual({ cameraModel: "sample", channelName: "front" });
+    expect(TOPIC.getFirstFrame).toBe("vision.channel.getFirstFrame");
+    expect(TOPIC.getVoltage).toBe("vision.channel.getvoltage");
+    expect(TOPIC.getCurrent).toBe("vision.channel.getCurrent");
+    const ff = readCommandReply('{"code":200, "data":{"cameraModel":"sample","channelName":"front", "first frame":123.9}}');
+    expect(ff.ok).toBe(true);
+    expect(replyNumber(ff, "first frame")).toBe(123.9);
+    expect(replyNumber(readCommandReply('{"code":200, "data":{"cameraModel":"sample","channelName":"front", "current":0.73}}'), "current")).toBe(0.73);
+    expect(replyNumber(readCommandReply('{"code":200, "data":{"cameraModel":"sample","channelName":"front", "voltage":9.73}}'), "voltage")).toBe(9.73);
+    expect(replyNumber(readCommandReply('{"code":200,"data":{}}'), "voltage")).toBeNull();
+    expect(readCommandReply('{"code":500,"data":{"status":"no power supply"}}')).toMatchObject({ ok: false, message: "no power supply" });
+    expect(sendI2cFilePayload("sample", "front", "c:\\path\\to\\file.txt"))
+      .toEqual({ cameraModel: "sample", channelName: "front", filepath: "c:\\path\\to\\file.txt" });
+  });
+
+  it("builds the I2C transaction exactly as specified and reads its response", () => {
+    const p = sendI2cPayload("sample", "front", { operation: "Read", slave: "5e", mode: "8 Bit", data: "0xAC 0x03", count: 1 });
+    expect(JSON.stringify(p)).toBe('{"i2c":[{"operation":"Read","slave":"0x5E","bit":"","data":"AC03","number_of_bits_to_read":1,'
+      + '"mode":"8 Bit","mask":"","expectation":"","name":""}],"cameraModel":"sample","channelName":"front"}');
+    expect(sendI2cPayload("s", "f", { operation: "Write", slave: "50", mode: "16 Bit", data: "AC03 0E", count: 4 }).i2c[0])
+      .toMatchObject({ operation: "Write", slave: "0x50", data: "AC030E", number_of_bits_to_read: 0, mode: "16 Bit" });
+    expect(hexBytes("AC03")).toBe("AC03");
+    expect(hexBytes("0xac,0x3")).toBe("AC03");
+    expect(hexBytes("zz")).toBeNull();
+    expect(hexBytes("")).toBeNull();
+    const r = readCommandReply('{"response":[{"mode":"read","mask":"","expectation":"","response":[55],"name":""}]}');
+    expect(r.ok).toBe(true);
+    expect(i2cResponseText(r)).toBe("0x37 (55)");
+    expect(i2cResponseText(readCommandReply('{"response":[{"response":[1,255],"name":"id"}]}'))).toBe("id: 0x01 (1) 0xFF (255)");
+    expect(i2cResponseText(readCommandReply('{"status":"ok"}'))).toBeNull();
   });
 
   it("reads frame information", () => {

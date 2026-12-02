@@ -13,9 +13,14 @@ export const TOPIC = {
   loggingPauseResume: "vision.logging.pauseResume",
   i2cCheck: "vision.channel.i2cCheck",
   pulseStart: "vision.start.pulse",
-  // The specification gives vision.start.pulse for Stop too; assumed to be a copy slip.
   pulseStop: "vision.stop.pulse",
   pulseConfig: "vision.set.pulse.configuration",
+  // channel › Status and I2C Transaction
+  getFirstFrame: "vision.channel.getFirstFrame",
+  getVoltage: "vision.channel.getvoltage", // lower-case "v", as specified
+  getCurrent: "vision.channel.getCurrent",
+  sendI2cFile: "vision.channel.sendI2CFile",
+  sendI2c: "vision.channel.sendI2C",
 } as const;
 
 /** Subjects Vision Studio may send requests to. */
@@ -33,6 +38,44 @@ export const connectPayload = (cameraModel: string, channelNames: string[]) => (
 export const loggingPayload = (cameraModel: string, action: "start" | "stop" | "pause" | "resume") => ({ cameraModel, Action: action });
 export const i2cCheckPayload = (cameraModel: string, channel: string, state: boolean) => ({ cameraModel, channel, state });
 export const pulsePayload = (cameraModel: string, channelName: string) => ({ cameraModel, channelName });
+/** Get first frame / voltage / current of a channel. */
+export const channelPayload = (cameraModel: string, channelName: string) => ({ cameraModel, channelName });
+export const sendI2cFilePayload = (cameraModel: string, channelName: string, filepath: string) => ({ cameraModel, channelName, filepath });
+
+/** One I2C transaction of the I2C Transaction page. */
+export interface I2cRequest {
+  operation: "Read" | "Write";
+  /** Slave address, hex without 0x (e.g. "5E"). */
+  slave: string;
+  mode: "8 Bit" | "16 Bit";
+  /** Register address (and data to write) as hex bytes, in any of "AC03", "0xAC 0x03", "AC,03". */
+  data: string;
+  /** Number of Bytes to Read (sent as number_of_bits_to_read, the key of the specification). */
+  count: number;
+}
+
+/** Hex bytes in any usual notation → one upper-case hex string ("0xAC 0x03" → "AC03"); null if not hex bytes. */
+export function hexBytes(text: string): string | null {
+  const parts = text.trim().split(/[\s,;]+/).filter(Boolean).map((p) => p.replace(/^0x/i, ""));
+  const joined = parts.map((p) => (p.length % 2 ? `0${p}` : p)).join("");
+  return parts.length && /^[0-9a-f]+$/i.test(joined) ? joined.toUpperCase() : null;
+}
+
+export const sendI2cPayload = (cameraModel: string, channelName: string, t: I2cRequest) => ({
+  i2c: [{
+    operation: t.operation,
+    slave: `0x${t.slave.replace(/^0x/i, "").toUpperCase().padStart(2, "0")}`,
+    bit: "",
+    data: hexBytes(t.data) ?? "",
+    number_of_bits_to_read: t.operation === "Read" ? t.count : 0,
+    mode: t.mode,
+    mask: "",
+    expectation: "",
+    name: "",
+  }],
+  cameraModel,
+  channelName,
+});
 
 export const PULSE_MODES = ["Forward_PXI_Trig", "Continuous"] as const;
 export const SERDES_IDS = ["None", "Serializer", "Deserializer"] as const;
@@ -144,6 +187,38 @@ export function firstFrames(reply: CommandReply, requested: string[]): Record<st
     if (times[i] !== null && times[i] !== undefined && Number.isFinite(v)) out[n] = v;
   });
   return out;
+}
+
+/** A number from a reply's data (`data.<key>`, or the reply itself), e.g. "first frame", "voltage". */
+export function replyNumber(reply: CommandReply, ...keys: string[]): number | null {
+  for (const o of [reply.data, reply.json]) {
+    if (!o) continue;
+    for (const k of keys) {
+      const v = Array.isArray(o[k]) ? (o[k] as unknown[])[0] : o[k];
+      const n = typeof v === "string" && v.trim() ? Number(v) : v;
+      if (typeof n === "number" && Number.isFinite(n)) return n;
+    }
+  }
+  return null;
+}
+
+/**
+ * The answer of an I2C transaction: {"response":[{"mode":"read",…,"response":[55],…}]}.
+ * Values are shown as hex and decimal: "0x37 (55)". Null when the reply has no response list.
+ */
+export function i2cResponseText(reply: CommandReply): string | null {
+  const list = reply.json?.response;
+  if (!Array.isArray(list)) return null;
+  const hex = (v: unknown) => {
+    const n = typeof v === "string" && /^0x/i.test(v) ? parseInt(v, 16) : Number(v);
+    return Number.isInteger(n) && n >= 0 ? `0x${n.toString(16).toUpperCase().padStart(2, "0")} (${n})` : String(v);
+  };
+  return list.map((t) => {
+    const o: Record<string, unknown> = isObj(t) ? t : { response: t };
+    const vals = Array.isArray(o.response) ? o.response : o.response === undefined ? [] : [o.response];
+    const name = typeof o.name === "string" && o.name ? `${o.name}: ` : "";
+    return `${name}${vals.length ? vals.map(hex).join(" ") : "(no data)"}`;
+  }).join("\n");
 }
 
 // ------------------------------------------------------------------------------ frame info

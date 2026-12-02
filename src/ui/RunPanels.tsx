@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from "react";
 import type { CNode } from "../core/model";
 import {
-  OUTPUT_ENABLE_COUNT, PULSE_MODES, SERDES_IDS, defaultPulseConfig, pulseConfigProblems, type FrameRow, type PulseConfig,
+  OUTPUT_ENABLE_COUNT, PULSE_MODES, SERDES_IDS, defaultPulseConfig, hexBytes, pulseConfigProblems, type FrameRow, type PulseConfig,
 } from "../core/vision";
 import { Icon, type UiIconName } from "./icons";
 
@@ -171,8 +171,11 @@ function Indicator({ value, unit, label, testId, wide }: { value: string; unit?:
 const fmt = (v: number | null, digits = 3) => (v === null ? "—" : Number.isInteger(v) ? String(v) : v.toFixed(digits));
 
 /** Commands whose NATS topic isn't specified yet: they are logged, not sent. */
-export const NOT_YET: ReadonlySet<RunCommand> = new Set(["firstFrame", "cameraPower", "sendFile", "getVoltage", "getCurrent", "i2cExecute"]);
+export const NOT_YET: ReadonlySet<RunCommand> = new Set(["cameraPower"]);
 const pendingTitle = "The NATS topic of this command follows – for now it is written to the Backend log, not sent";
+/** Full path of a file in the I2C folder, with the folder's own separator. */
+export const i2cPath = (dir: string | undefined, file: string) =>
+  file && dir ? `${dir.replace(/[\\/]+$/, "")}${dir.includes("\\") ? "\\" : "/"}${file}` : "";
 
 // ------------------------------------------------------------------------------- camera model
 export function CameraStatus({ node, state, live, now, cmd }: {
@@ -288,8 +291,7 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
   node: CNode; camera: CNode | undefined; state: ChannelRun; live: LiveFrames; now: number;
   i2cFiles: string[] | null; i2cDir: string | undefined; onState: (patch: Partial<ChannelRun>) => void; cmd: Cmd;
 }) {
-  const sep = i2cDir?.includes("\\") ? "\\" : "/";
-  const full = state.i2cFile && i2cDir ? `${i2cDir.replace(/[\\/]+$/, "")}${sep}${state.i2cFile}` : "";
+  const full = i2cPath(i2cDir, state.i2cFile);
   const name = String(node.params.channelName ?? "");
   return (
     <div className="run-status" data-testid="channel-status">
@@ -298,7 +300,7 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
           <Field label="First Frame time (ms)">
             <Indicator value={fmt(state.firstFrameMs)} unit="ms" label="1st frame time in milliseconds" testId="first-frame-time" wide />
           </Field>
-          <CmdButton cmd={cmd} c="firstFrame" icon="clock" label="Execute" title={pendingTitle} exec />
+          <CmdButton cmd={cmd} c="firstFrame" icon="clock" label="Execute" exec />
         </div>
       </Card>
       <Card title="Camera power">
@@ -332,17 +334,17 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
         <div className="path-full muted" title={full || i2cDir}>{full || (i2cDir ? `Folder: ${i2cDir}` : "")}</div>
         <div className="run-row">
           <Field label="Response" grow><output className="run-response" data-testid="file-response">{state.fileResponse}</output></Field>
-          <CmdButton cmd={cmd} c="sendFile" icon="send" label="Execute" disabled={!state.i2cFile} title={pendingTitle} exec />
+          <CmdButton cmd={cmd} c="sendFile" icon="send" label="Execute" disabled={!state.i2cFile} title={state.i2cFile ? `Send ${full}` : "Choose an I2C text file first"} exec />
         </div>
       </Card>
       <Card title="Power measurements">
         <div className="run-row">
           <Field label="Voltage (V)"><Indicator value={fmt(state.voltage)} unit="V" label="Voltage in volts" testId="voltage" /></Field>
-          <CmdButton cmd={cmd} c="getVoltage" icon="bolt" label="Get Voltage" title={pendingTitle} exec />
+          <CmdButton cmd={cmd} c="getVoltage" icon="bolt" label="Get Voltage" exec />
         </div>
         <div className="run-row">
           <Field label="Current (A)"><Indicator value={fmt(state.current)} unit="A" label="Current in amperes" testId="current" /></Field>
-          <CmdButton cmd={cmd} c="getCurrent" icon="meter" label="Get Current" title={pendingTitle} exec />
+          <CmdButton cmd={cmd} c="getCurrent" icon="meter" label="Get Current" exec />
         </div>
       </Card>
       <Card title="Streaming status" actions={<div className="run-row">
@@ -363,11 +365,11 @@ export function ChannelI2c({ state, onState, cmd }: { state: ChannelRun; onState
   const set = (patch: Partial<I2cTransaction>) => onState({ i2c: { ...t, ...patch } });
   const slaveOk = /^[0-9a-f]{1,2}$/i.test(t.slave) && parseInt(t.slave, 16) <= 0x7f;
   const bytesOk = Number.isInteger(t.bytes) && t.bytes >= 1 && t.bytes <= 256;
-  const dataOk = t.operation === "Read" || /^\s*(0x)?[0-9a-f]{1,2}([\s,;]+(0x)?[0-9a-f]{1,2})*\s*$/i.test(t.input);
+  const dataOk = hexBytes(t.input) !== null;
   const problems = [
     !slaveOk && "Slave Address must be a hex number 0–7F",
     t.operation === "Read" && !bytesOk && "Number of Bytes to Read must be 1–256",
-    !dataOk && "Input Data must be hex bytes, e.g. 0x2E 0x0E",
+    !dataOk && (t.input.trim() ? "Input Data must be hex bytes, e.g. AC03 or 0xAC 0x03" : "Enter the register address (and the data to write) in Input Data"),
   ].filter(Boolean) as string[];
   return (
     <div className="run-status" data-testid="channel-i2c">
@@ -396,7 +398,7 @@ export function ChannelI2c({ state, onState, cmd }: { state: ChannelRun; onState
           </Field>
           <Field label="Input Data" wide>
             <textarea className="run-input run-text" aria-label="Input data" rows={4} spellCheck={false} value={t.input}
-              placeholder={t.operation === "Write" ? "Register address and data, e.g. 0x2E 0x0E" : "Register address, e.g. 0x2E"}
+              placeholder={t.operation === "Write" ? "Register address and data, e.g. AC03 0E" : "Register address, e.g. AC03"}
               onChange={(e) => set({ input: e.target.value })} />
           </Field>
           <Field label="Response" wide>
@@ -405,7 +407,7 @@ export function ChannelI2c({ state, onState, cmd }: { state: ChannelRun; onState
         </div>
         {problems.length > 0 && <div className="run-problems" role="alert"><Icon name="warning" size={14} />{problems.join(" · ")}</div>}
         <div className="run-controls run-controls-end">
-          <CmdButton cmd={cmd} c="i2cExecute" icon="send" label="Execute" primary disabled={problems.length > 0} title={pendingTitle} exec />
+          <CmdButton cmd={cmd} c="i2cExecute" icon="send" label="Execute" primary disabled={problems.length > 0} exec />
         </div>
       </Card>
     </div>

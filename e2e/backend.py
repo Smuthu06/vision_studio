@@ -194,28 +194,56 @@ with sync_playwright() as p:
     chs.locator(".btn", has_text="Connect").click()
     page.wait_for_timeout(300)
     assert commands()[-1]["payload"] == {"cameraModels": "Capture_Camera", "channelNames": ["Front"]} and len(commands()) == n + 1
-    # commands without a topic yet: written to the log, nothing sent
+    chan = {"cameraModel": "Capture_Camera", "channelName": "Front"}
+    # Get first frame / voltage / current: the values of the replies
+    for btn, subject, testid, value in [(("First valid frame", "Execute"), "vision.channel.getFirstFrame", "first-frame-time", "123.900"),
+                                        (("Power measurements", "Get Voltage"), "vision.channel.getvoltage", "voltage", "9.730"),
+                                        (("Power measurements", "Get Current"), "vision.channel.getCurrent", "current", "0.730")]:
+        chs.locator(".run-card", has_text=btn[0]).locator(".btn", has_text=btn[1]).click()
+        page.wait_for_function(f"() => document.querySelector('[data-testid={testid}]').innerText.startsWith('{value}')")
+        assert commands()[-1] == {"subject": subject, "payload": chan}, commands()[-1]
+    # Send file: the full path of the chosen I2C file; Completed? lights up
+    send = chs.locator(".run-card", has_text="Send file")
+    assert send.locator(".btn", has_text="Execute").is_disabled(), "no file chosen yet"
     chs.locator("select[aria-label='I2C text file']").select_option("front_init.txt")
-    assert chs.locator(".path-full").inner_text().replace("\\", "/").endswith("configurations/i2c_configuration/front_init.txt")
-    for t in ["Get Voltage", "Get Current"]:
-        chs.locator(".btn", has_text=t).click()
+    full = chs.locator(".path-full").inner_text()
+    assert full.replace("\\", "/").endswith("configurations/i2c_configuration/front_init.txt")
+    send.locator(".btn", has_text="Execute").click()
+    page.wait_for_selector("[data-testid=file-done].on")
+    assert commands()[-1] == {"subject": "vision.channel.sendI2CFile", "payload": {**chan, "filepath": full}}, commands()[-1]
+    assert "Done" in page.locator("[data-testid=file-response]").inner_text()
+    # Camera power has no topic yet: written to the log, nothing sent
+    n = len(commands())
+    chs.locator(".run-card", has_text="Camera power").locator(".btn", has_text="Execute").click()
+    page.wait_for_timeout(300)
+    assert len(commands()) == n, "camera power is not sent yet"
+    # I2C Transaction: vision.channel.sendI2C, response shown as hex and decimal
     page.locator(".run-page", has_text="I2C Transaction").click()
     i2c = page.locator("[data-testid=channel-i2c]")
     i2c.locator("input[aria-label='Slave address (hex)']").fill("zz")
     assert i2c.locator(".btn", has_text="Execute").is_disabled()
-    i2c.locator("input[aria-label='Slave address (hex)']").fill("50")
+    i2c.locator("input[aria-label='Slave address (hex)']").fill("5e")
+    i2c.locator("select[aria-label='Register address mode']").select_option("8 Bit")
+    i2c.locator("textarea[aria-label='Input data']").fill("0xAC 0x03")
+    i2c.locator("input[aria-label='Number of bytes to read']").fill("2")
     i2c.locator(".btn", has_text="Execute").click()
+    page.wait_for_function("() => document.querySelector('[data-testid=i2c-response]').innerText.includes('0x37 (55)')")
+    assert i2c.get_by_test_id("i2c-response").inner_text() == "0x37 (55) 0x38 (56)"
+    assert commands()[-1] == {"subject": "vision.channel.sendI2C", "payload": {"i2c": [{"operation": "Read", "slave": "0x5E", "bit": "", "data": "AC03",
+        "number_of_bits_to_read": 2, "mode": "8 Bit", "mask": "", "expectation": "", "name": ""}], **chan}}, commands()[-1]
+    page.screenshot(path=f"{OUT}/run_channel_i2c.png")
     page.locator(".run-page", has_text="Utilities").click()
     assert page.locator("[data-testid=channel-utilities]").count() == 1
     page.locator(".run-page", has_text="Status").click()
-    assert len(commands()) == n + 1, "nothing sent for commands without a topic"
+    page.screenshot(path=f"{OUT}/run_channel_status.png")
     node("I2C Worker")
     assert page.locator("fieldset.run-locked").count() == 1 and page.locator(".run-pages").count() == 0
     if page.locator(".backend-log").count() == 0:
         page.locator(".bottom-tabs .tab", has_text="Backend").click()
     logtext = page.locator(".backend-log").inner_text()
     for t in ["Connect all – Capture_Camera: connected", "Start logging – Capture_Camera: Done", "Set pulse configuration – Capture_Camera › Front: valid configuration",
-              "Get voltage – Capture_Camera › Front (not sent", "I2C transaction – Capture_Camera › Front (not sent"]:
+              "Get voltage – Capture_Camera › Front: status 200", "Send I2C file – Capture_Camera › Front: Done",
+              "Camera power – Capture_Camera › Front (not sent", "I2C transaction – Capture_Camera › Front: done"]:
         assert t in logtext, (t, logtext)
     # the backend refuses a command → state unchanged, its message shown
     set_mode("error")

@@ -459,9 +459,12 @@ de 8 Bit ou 16 Bit), **Operation** (Read ou Write), **Number of Bytes to Read**,
 
 As páginas **Utilities** e **FTTI I2C** estão reservadas para funções futuras.
 
-> **Observação:** Nesta versão, os comandos de **First valid frame**, **Camera power**,
-> **Send file**, **Power measurements** e **I2C Transaction** são registrados na aba
-> **Backend**, mas ainda não são enviados. Os assuntos NATS deles virão em uma versão futura.
+> **Observação:** Nesta versão, **Camera power** é registrado na aba **Backend**, mas ainda não
+> é enviado; o assunto NATS dele virá em uma versão futura. Os outros comandos do canal são
+> enviados: `vision.channel.getFirstFrame`, `vision.channel.getvoltage`,
+> `vision.channel.getCurrent`, `vision.channel.sendI2CFile` (com o caminho completo do arquivo) e
+> `vision.channel.sendI2C`. A resposta I2C aparece em hexadecimal e decimal, por exemplo
+> `0x37 (55)`.
 
 # Atalhos de teclado
 

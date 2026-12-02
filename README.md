@@ -309,6 +309,10 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
 | Camera model › Pulse | Update | `vision.set.pulse.configuration` | `{"Pulse Configuration Cluster":{"T_High_0.1us":…,"T_Low_0.1us":…,"GPIO_Settings":{"SERDES_ID":…,"GPIO":…,"Output_Enable":[12 × bool]},"Pulse_Mode":…},"Cluster":{"cameraModel":…,"channelName":…}}` |
 | | Start / Stop | `vision.start.pulse` / `vision.stop.pulse` | `{"cameraModel":"sample","channelName":"front"}` |
 | Channel › Status | Connect | `vision.channel.connect` | `{"cameraModels":"sample","channelNames":["front"]}` |
+| | First valid frame › Execute | `vision.channel.getFirstFrame` | `{"cameraModel":"sample","channelName":"front"}` → `data["first frame"]` (ms) |
+| | Get Voltage / Get Current | `vision.channel.getvoltage` / `vision.channel.getCurrent` | same → `data.voltage` (V) / `data.current` (A) |
+| | Send file › Execute | `vision.channel.sendI2CFile` | `{"cameraModel":…,"channelName":…,"filepath":"<full path of the .txt>"}`; success lights *Completed?* |
+| Channel › I2C Transaction | Execute | `vision.channel.sendI2C` | `{"i2c":[{"operation":"Read","slave":"0x5E","bit":"","data":"AC03","number_of_bits_to_read":1,"mode":"8 Bit","mask":"","expectation":"","name":""}],"cameraModel":…,"channelName":…}` → `{"response":[{…,"response":[55]}]}`, shown as `0x37 (55)` |
 
 * **Replies** are read leniently. The specification's malformed connect reply
   `{"code":200,{"data":{…}}}`, and a reply without its opening brace, are both understood. The
@@ -327,9 +331,11 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
   * Channel: **Configuration**, **Status** (First valid frame, Camera power, Send file, Power
     measurements, Connect, Streaming status), **I2C Transaction**, **Utilities** and **FTTI I2C**.
     Utilities and FTTI I2C are placeholders for now.
-* **No topic yet:** Get 1st Frame Time, Camera power, Send file, Get Voltage / Current and the
-  I2C transaction log what they would do in the Backend tab; nothing is sent until their topics
-  are defined.
+* **No topic yet:** Camera power logs what it would do in the Backend tab; nothing is sent until
+  its topic is defined.
+* **I2C Transaction input:** Input Data takes hex bytes in any usual notation (`AC03`,
+  `0xAC 0x03`, `AC,03`) and is sent as one hex string. Number of Bytes to Read is sent as
+  `number_of_bits_to_read` (the key of the specification) for reads, 0 for writes.
 * **Allowed subjects:** the program sends requests only to these subjects (`ALLOWED_SUBJECTS` in
   `src-tauri/src/nats.rs`, `TOPIC` in `src/core/vision.ts`) and subscribes only to
   `vision.frameInfo.<cameraModel>.<channel|*>`.
