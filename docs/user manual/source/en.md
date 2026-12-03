@@ -482,7 +482,8 @@ In Run mode a **virtual channel** has the pages **Configuration**, **Image Displ
 * With **Live** on, the viewer shows the backend's live image, redrawn every 33 ms from its shared
   memory on this PC. The width and height come from the virtual channel in the tester
   configuration. Turn **Live** off to see the last saved image instead.
-* **Refresh Image** shows the latest frame without saving it.
+* **Refresh Image** shows the latest frame without saving it. It is available only when the
+  channel's **Streaming Mode** is **Single**; for **Continuous** it is disabled.
 * **Save Multiple** saves **# of Images** frames one after the other, in the **Format** BMP, RAW
   or BMP + RAW. It stops at the first error.
 * The saved files are listed under the buttons. The last image is shown in the viewer when

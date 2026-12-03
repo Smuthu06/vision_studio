@@ -213,7 +213,8 @@ export function Editor(props: EditorProps) {
             return <>
               <RunPages pages={VC_PAGES} page={page} onPage={(p) => run.onPage("testerVc", p)} />
               {page === "config" ? <LockedConfig>{config}</LockedConfig>
-                : page === "image" ? <ImageDisplayPage key={node.id} state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} cmd={cmd} liveSizes={run.vcSizes(node)} />
+                : page === "image" ? <ImageDisplayPage key={node.id} state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} cmd={cmd} liveSizes={run.vcSizes(node)}
+                    streamingMode={String(ch?.params.streamingMode ?? "")} />
                 : page === "el" ? <ElInfoPage state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} cmd={cmd} onCsv={() => run.saveElCsv(node)} />
                 : <FrameAnalysisPage key={node.id} state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} device={String(ch?.params.channelName ?? "")}
                     vc={Number.isFinite(vcNo) ? vcNo : null} onFetch={() => run.fetchFrames(node)} />}

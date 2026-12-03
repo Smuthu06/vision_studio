@@ -501,7 +501,8 @@ No modo Run, um **canal virtual** tem as páginas **Configuration**, **Image Dis
 * Com **Live** marcado, o visualizador mostra a imagem ao vivo do backend, redesenhada a cada
   33 ms a partir da memória compartilhada neste PC. A largura e a altura vêm do canal virtual na
   configuração do testador. Desmarque **Live** para ver a última imagem salva.
-* **Refresh Image** mostra o quadro mais recente sem salvá-lo.
+* **Refresh Image** mostra o quadro mais recente sem salvá-lo. Só fica disponível quando o
+  **Streaming Mode** do canal é **Single**; em **Continuous** fica desativado.
 * **Save Multiple** salva **# of Images** quadros um após o outro, no **Format** BMP, RAW ou
   BMP + RAW. Ele para no primeiro erro.
 * Os arquivos salvos aparecem abaixo dos botões. A última imagem aparece no visualizador quando o

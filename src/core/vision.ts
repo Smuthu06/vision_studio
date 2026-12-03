@@ -351,6 +351,9 @@ export function toCsv(header: string[], rows: string[][]): string {
 }
 
 // ------------------------------------------------------------------ live image (shared memory)
+/** Refresh Image takes a new single frame: only for channels in the Single streaming mode. */
+export const refreshAllowed = (streamingMode: unknown): boolean => String(streamingMode ?? "").trim().toLowerCase() === "single";
+
 /** A frame of the backend's shared memory, ready for a canvas (RGBA). */
 export interface LiveFrame { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer> }
 

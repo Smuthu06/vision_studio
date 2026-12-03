@@ -320,7 +320,7 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
 | Virtual channel › Image Display | Save Image / Save Raw | `vision.channel.frameGrab` | `{"cameraModels":"sample","channelName":"front","type":"Image"` or `"Raw_BigEndian","path":"c:\\log"}` → `{"status":200,"data":{"cameraModel":…,"data":[{"channel":…,"":"c:\\log\\SVS-CH0_In (10).bmp"}]}}`; the saved file is listed and the image shown |
 | | Save Multiple | `vision.channel.frameGrab` × # of Images | Format BMP / RAW / BMP + RAW; one request after the other, stops at the first failure |
 | | Show Image | `vision.show.imageDisplay` | `{"cameraModels":"sample","channelName":"front","virtualChannel":"vc0"}`: switches the backend's image display (shared memory) to this virtual channel. Sent automatically when a virtual channel is selected in Run mode (reply not specified yet) |
-| | Refresh Image | `vision.image.refresh` | `{"cameraModels":…,"channelName":…}`; an image path or base64 image anywhere in the reply is shown |
+| | Refresh Image | `vision.image.refresh` | `{"cameraModels":…,"channelName":…}`; an image path or base64 image anywhere in the reply is shown. Enabled only when the channel's Streaming Mode is Single (disabled for Continuous) |
 | Virtual channel › Embedded Line Info | Get EL Info | `vision.image.getELInfo` | `{"cameraModels":…,"channelName":…}` → `{"code":200,"response":{"EL_Response":[{"Name","EL Data","Calculated Value"}],"EL Raw":[[…]],"Bitwise Monitoring":[{"Name","Hex Value","Binary Value","Errors"}]}}` |
 | | Save Lines | `vision.image.saveEL` | `{"cameraModel":…,"channelName":…,"line_position":1,"number_of _frame":1}` (keys as specified) → fills the EL table |
 

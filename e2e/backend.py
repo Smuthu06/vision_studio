@@ -353,6 +353,7 @@ with sync_playwright() as p:
     page.get_by_test_id("show-image").click()
     page.wait_for_function("() => /switched/.test(document.querySelector('[data-testid=image-message]').innerText)")
     assert commands()[-1] == {"subject": "vision.show.imageDisplay", "payload": {"cameraModels": "Capture_Camera", "channelName": "Front", "virtualChannel": "vc0"}}, commands()[-1]
+    assert page.get_by_test_id("refresh-image").is_enabled(), "Refresh Image: the Front channel streams in Single mode"
     page.get_by_test_id("refresh-image").click()
     page.wait_for_function("() => /Refreshed/.test(document.querySelector('[data-testid=image-message]').innerText)")
     assert commands()[-1] == {"subject": "vision.image.refresh", "payload": {"cameraModels": "Capture_Camera", "channelName": "Front"}}, commands()[-1]

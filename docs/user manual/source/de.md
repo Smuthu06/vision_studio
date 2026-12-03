@@ -508,7 +508,8 @@ Im Run-Modus hat ein **virtueller Kanal** die Seiten **Configuration**, **Image 
 * Mit **Live** zeigt der Betrachter das Live-Bild des Backends, alle 33 ms neu gezeichnet aus
   seinem Shared Memory auf diesem PC. Breite und Höhe stammen vom virtuellen Kanal in der
   Tester-Konfiguration. Ohne **Live** sehen Sie stattdessen das zuletzt gespeicherte Bild.
-* **Refresh Image** zeigt das neueste Bild, ohne es zu speichern.
+* **Refresh Image** zeigt das neueste Bild, ohne es zu speichern. Es ist nur verfügbar, wenn der
+  **Streaming Mode** des Kanals **Single** ist; bei **Continuous** ist es deaktiviert.
 * **Save Multiple** speichert **# of Images** Bilder nacheinander im **Format** BMP, RAW oder
   BMP + RAW. Beim ersten Fehler hört es auf.
 * Die gespeicherten Dateien stehen unter den Schaltflächen. Das letzte Bild erscheint im

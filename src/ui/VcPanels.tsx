@@ -12,7 +12,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FRAME_SIGNALS, frameSeries, type FrameSignal, type LogRow, type SeriesPoint } from "../core/measurements";
-import type { ElInfo, LiveFrame } from "../core/vision";
+import { refreshAllowed, type ElInfo, type LiveFrame } from "../core/vision";
 import { readLiveFrame } from "../platform";
 import { Icon, type UiIconName } from "./icons";
 import type { RunCommand } from "./RunPanels";
@@ -120,8 +120,10 @@ function useLiveImage(on: boolean, sizes: Array<[number, number]> | null) {
   return { frame: on && sizes ? frame : null, error: on && sizes ? error : "", fps: on && sizes ? fps : null };
 }
 
-export function ImageDisplayPage({ state, onState, cmd, liveSizes }: {
+export function ImageDisplayPage({ state, onState, cmd, liveSizes, streamingMode }: {
   state: VcRun; onState: (p: Partial<VcRun>) => void; cmd: Cmd;
+  /** the channel's Streaming Mode: Refresh Image only in Single */
+  streamingMode: string;
   /** Run mode: image sizes of this virtual channel (tester configuration) for the live image; null = no live image */
   liveSizes: Array<[number, number]> | null;
 }) {
@@ -136,7 +138,9 @@ export function ImageDisplayPage({ state, onState, cmd, liveSizes }: {
           <div className="vc-group">
             <CmdButton cmd={cmd} c="saveImage" icon="image" label="Save Image" disabled={!folderOk} testId="save-image" />
             <CmdButton cmd={cmd} c="saveRaw" icon="file" label="Save Raw" disabled={!folderOk} testId="save-raw" />
-            <CmdButton cmd={cmd} c="refreshImage" icon="refresh" label="Refresh Image" testId="refresh-image" />
+            <CmdButton cmd={cmd} c="refreshImage" icon="refresh" label="Refresh Image" testId="refresh-image" disabled={!refreshAllowed(streamingMode)}
+              title={refreshAllowed(streamingMode) ? "Take a new frame (Single streaming mode)"
+                : `Refresh Image is available only when the channel's Streaming Mode is Single (this channel: ${streamingMode || "not set"})`} />
             <CmdButton cmd={cmd} c="showImage" icon="image" label="Show Image" testId="show-image" />
           </div>
           <div className="vc-group">

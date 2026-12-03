@@ -26,7 +26,7 @@ import {
   TOPIC, channelPayload, connectPayload, firstFrames, i2cResponseText, replyNumber, sendI2cFilePayload, sendI2cPayload, frameInfoSubject, i2cCheckPayload, loggingPayload, parseFrameInfo, pulseConfigPayload,
   pulsePayload, readCommandReply, subjectToken, type CommandReply,
   frameGrabPayload, imagePayload, showImagePayload, readElInfo, replyImage, replyPaths, saveElPayload, toCsv, type GrabType,
-  vcImageSizes,
+  vcImageSizes, refreshAllowed,
 } from "./core/vision";
 import { Editor, type FocusRequest } from "./ui/Editor";
 import { AppLogo, Icon } from "./ui/icons";
@@ -805,6 +805,7 @@ function Studio() {
         }
         case "refreshImage": {
           const ch = idx.ancestor(node, "testerChannel");
+          if (!refreshAllowed(ch?.params.streamingMode)) break;   // Single streaming mode only (the button is disabled)
           const reply = await command(title, TOPIC.imageRefresh, imagePayload(camName, String(ch?.params.channelName ?? "")));
           if (!reply) { onVc(node.id, { imageMessage: "No reply from the backend" }); break; }
           if (!reply.ok) { onVc(node.id, { imageMessage: `Refused: ${reply.message}` }); break; }

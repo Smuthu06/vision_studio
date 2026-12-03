@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  TOPIC, frameGrabPayload, showImagePayload, vcImageSizes, decodeLiveFrame, imagePayload, readCommandReply, readElInfo, replyImage, replyPaths, saveElPayload, toCsv,
+  TOPIC, frameGrabPayload, showImagePayload, refreshAllowed, vcImageSizes, decodeLiveFrame, imagePayload, readCommandReply, readElInfo, replyImage, replyPaths, saveElPayload, toCsv,
 } from "../core/vision";
 import { frameQuery, frameSeries, parseQueryReply } from "../core/measurements";
 
@@ -92,5 +92,15 @@ describe("live image", () => {
     const f = decodeLiveFrame(buf);
     expect([f.width, f.height, Array.from(f.data)]).toEqual([2, 1, [1, 2, 3, 255, 4, 5, 6, 255]]);
     expect(() => decodeLiveFrame(buf.slice(0, 12))).toThrow(/short frame/);
+  });
+});
+
+describe("refresh image", () => {
+  it("is allowed only in the Single streaming mode", () => {
+    expect(refreshAllowed("Single")).toBe(true);
+    expect(refreshAllowed(" single ")).toBe(true);
+    expect(refreshAllowed("Continuous")).toBe(false);
+    expect(refreshAllowed("")).toBe(false);
+    expect(refreshAllowed(undefined)).toBe(false);
   });
 });
