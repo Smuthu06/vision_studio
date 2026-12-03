@@ -65,7 +65,7 @@ By default all folders are inside the program's folder, so the portable folder c
 anywhere: for `C:\AutomationTools\VisionStudio-portable\VisionStudio.exe` the configurations are
 in `C:\AutomationTools\VisionStudio-portable\configurations\project_configuration`,
 `…\tester_configuration` and `…\i2c_configuration`, the bit files in
-`C:\AutomationTools\VisionStudio-portable\fpga_bitfile` and the datalogger files in
+`C:\AutomationTools\VisionStudio-portable\configurations\fpga_bitfile` and the datalogger files in
 `…\datalogger_configuration`.
 
 Paths are relative to the folder of the INI file. If a value is invalid, Vision Studio names the
@@ -555,6 +555,7 @@ On macOS use **Cmd** instead of **Ctrl**.
 | **Save** downloads the file instead of writing it | You use web mode from another PC. Save on the PC that runs Vision Studio. |
 | The status bar shows *No folder access* | The page has no Vision Studio program behind it. Start the program and open its address. |
 | **Start** is disabled | Open a tester configuration. Start is not available for projects. |
+| Warning *… the values saved in this file are used* (project, FPGA board defaults, debayer configuration) | A tester file carries the project's values, the FPGA board defaults and the debayer configurations. When the project file or the Settings entry it names is missing on this PC, Vision Studio warns and uses the saved values; **Start** still works. Add the project or the Settings entry to edit those values again. |
 | *Nothing is listening* or a timeout after **Start** | The vision backend is not running or `[nats] url` points to the wrong server. Check the INI file. |
 | A bit file gives a warning | The bit file is built for another capture card or IO density. Choose the matching file. |
 | A dropdown value is shown as a warning | The value is not in the Settings list. Add it in **Settings** or choose another value. |

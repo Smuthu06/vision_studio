@@ -1,8 +1,8 @@
 """End-to-end: tester configuration against the real exe in web mode.
 
 Bench layout (portable folder, see README): <bench>/<exe + ini>, <bench>/configurations/
-project_configuration/{sample_v1.0.0.json (EMCfeature on), noemc_v1.0.0.json}, <bench>/fpga_bitfile/*.lvbitx,
-<bench>/datalogger_configuration/*.json, <bench>/configurations/i2c_configuration/*.txt.
+project_configuration/{sample_v1.0.0.json (EMCfeature on), noemc_v1.0.0.json}, <bench>/configurations/fpga_bitfile/*.lvbitx,
+<bench>/configurations/datalogger_configuration/*.json, <bench>/configurations/i2c_configuration/*.txt.
 
 Usage: python e2e/tester.py http://127.0.0.1:8766/ /path/to/bench
 """
@@ -91,7 +91,7 @@ with sync_playwright() as p:
     assert options(field(page, "Device Model")) == ["NI1487"]
     assert [o.split(" – ")[0] for o in options(field(page, "Device Mode"))][:3] == ["8in", "4in/4out", "4in"]
     bits = options(field(page, "Bit File"))
-    assert sorted(b for b in bits if b.endswith(".lvbitx")) == sorted(os.listdir(f"{BENCH}/fpga_bitfile")), bits
+    assert sorted(b for b in bits if b.endswith(".lvbitx")) == sorted(os.listdir(f"{BENCH}/configurations/fpga_bitfile")), bits
     assert "front_logger.json" in options(field(page, "Datalogger Configuration"))
     field(page, "Camera Model Name").fill("Front_Left")
     field(page, "Device Resource").fill("PXI1Slot2")
@@ -206,8 +206,8 @@ with sync_playwright() as p:
     m = t["testModes"][0]
     assert m["mode"] == "CaptureMode" and m["multiple_display"] is True and m["features"] == ["DataLogger", "EMCFeatures"], m
     cam = m["cameraModels"][0]
-    # full paths in the platform's own form (C:\bench\fpga_bitfile\… on Windows)
-    bitfile = os.path.join(os.path.realpath(f"{BENCH}/fpga_bitfile"), "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx")
+    # full paths in the platform's own form (C:\bench\configurations\fpga_bitfile\… on Windows)
+    bitfile = os.path.join(os.path.realpath(f"{BENCH}/configurations/fpga_bitfile"), "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx")
     assert os.path.normcase(cam["fpgaBitFile"]) == os.path.normcase(bitfile), (cam["fpgaBitFile"], bitfile)
     assert cam["deviceMode"] == "4in/4out" and cam["deviceResource"] == "PXI1Slot2" and cam["fpgaDefaults"]["Frames_on_DMA_Buffer"] == 20
     ch = cam["channelConfiguration"][0]

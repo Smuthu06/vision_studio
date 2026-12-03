@@ -66,8 +66,8 @@ jobs:
           try { Invoke-RestMethod "http://127.0.0.1:18080/api/files/project/sample_v1.0.0.json" -Method Put -Body $cfg -ContentType "application/json" -Headers @{ "X-Vision-Studio" = "1" }; $kept = $false }
           catch { $kept = $_.Exception.Response.StatusCode.value__ -eq 409 }
           # tester folders: bit files are listed, never written
-          New-Item -ItemType Directory -Force release\VisionStudio\fpga_bitfile | Out-Null
-          Set-Content release\VisionStudio\fpga_bitfile\FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx "x"
+          New-Item -ItemType Directory -Force release\VisionStudio\configurations\fpga_bitfile | Out-Null
+          Set-Content release\VisionStudio\configurations\fpga_bitfile\FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx "x"
           $bits = Invoke-RestMethod "http://127.0.0.1:18080/api/files/bitfile"
           New-Item -ItemType Directory -Force release\VisionStudio\configurations\i2c_configuration | Out-Null
           Set-Content release\VisionStudio\configurations\i2c_configuration\front_init.txt "0x40 0x01"

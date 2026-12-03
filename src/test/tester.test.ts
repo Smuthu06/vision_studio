@@ -241,6 +241,40 @@ describe("tester configuration (CTP cameraTester schema)", () => {
     expect(msgs).toContain("error: Channel SI0 is used more than once in this camera model");
   });
 
+  it("is self-contained: a missing project or Settings entry only warns when the file has the values", () => {
+    const c = ctx();
+    const { doc } = complete(c);
+    const saved = exportTester(doc.root, c);
+    saved.cameraTester.testModes[0].cameraModels[0].fpgaBoardName = "Board2";   // not in Settings
+    saved.cameraTester.testModes[0].cameraModels[0].fpgaDefaults = { "SI_Ref_Clk_Freq_(Hz)": 25000000 };
+    const vcj = saved.cameraTester.testModes[0].cameraModels[0].channelConfiguration[0].vcConfiguration[0];
+    vcj.cameraDebayer = "MSIL_SVC";
+    vcj.debayerConfiguration = { ...vcj.debayerConfiguration, imageSize: { width: 1280, height: 960 } };
+    const debayer = structuredClone(vcj.debayerConfiguration);
+    const opened = importCameraTester(saved).root;
+    // the project file is gone and the Settings know neither Board2 nor MSIL_SVC
+    const gone = ctx({ projectFiles: [], project: { name: "sample_v1.0.0.json", root: null, error: "gone" } }, null);
+    const issues = validateTree(opened, new TreeIndex(opened), gone);
+    const errors = issues.filter((i) => i.severity === "error").map((i) => i.message);
+    expect(errors).toEqual([]);
+    const warn = issues.filter((i) => i.severity === "warning").map((i) => i.message);
+    expect(warn).toContain(`Project Configuration '${opened.params.project}' is not found in the project configuration folder – the values saved in this file are used`);
+    expect(warn).toContain("FPGA Board Defaults 'Board2' is not in Settings › FPGA board defaults – the values saved in this file are used");
+    expect(warn.some((m) => m.startsWith("Debayer Configuration 'MSIL_SVC' is not in Settings"))).toBe(true);
+    // Save / Start write the saved values unchanged
+    const again = exportTester(opened, gone).cameraTester;
+    const cam = again.testModes[0].cameraModels[0];
+    expect(cam.fpgaDefaults).toEqual({ "SI_Ref_Clk_Freq_(Hz)": 25000000 });
+    expect(cam.channelConfiguration[0].vcConfiguration[0].debayerConfiguration).toEqual(debayer);
+    expect(again.project).toEqual(saved.cameraTester.project);
+    expect(again.testModes[0].hardwareInfo).toEqual(saved.cameraTester.testModes[0].hardwareInfo);
+    // a new tester has no saved values: the same references are errors
+    const fresh = complete(c);
+    fresh.cam.params.fpgaBoardName = "Board2";
+    const freshErrors = validateTree(fresh.doc.root, new TreeIndex(fresh.doc.root), c).filter((i) => i.severity === "error").map((i) => i.message);
+    expect(freshErrors.some((m) => m.startsWith("FPGA Board Defaults 'Board2' is not one of"))).toBe(true);
+  });
+
   it("reports what the schema rejects on the node it comes from", () => {
     const c = ctx();
     const { doc, mode, vc } = complete(c);

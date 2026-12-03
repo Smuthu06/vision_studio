@@ -4,7 +4,7 @@ Type check, schema validator check, unit tests, Rust tests, clippy (warnings fai
 then every Playwright suite against the real binary in web mode, each in its own bench folder:
 
     <bench>/<binary> + <binary name>.ini, <bench>/configurations/…   (the portable folder layout)
-    <bench>/configurations/..., fpga_bitfile, datalogger_configuration
+    <bench>/configurations/{project,tester,i2c}_configuration, fpga_bitfile, datalogger_configuration
 
 Usage (from anywhere):
     python e2e/run_all.py                    build, then test

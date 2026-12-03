@@ -706,7 +706,7 @@ export const DEFS: Record<NodeType, NodeDef> = {
       { key: "author", label: "Author", pattern: RE_AUTHOR, hint: "must be a short user name (letters, digits, _ . -)", help: "User identifier, e.g. smuthusa", placeholder: "engineer_user" },
       { key: "emailAddress", label: "Email Address", pattern: RE_EMAIL, hint: "is not a valid email address", help: `Corporate email, e.g. engineer@${CORPORATE_EMAIL_DOMAIN || "company.com"}`, placeholder: `name@${CORPORATE_EMAIL_DOMAIN || "company.com"}` },
       { key: "date", label: "Date", pattern: RE_DATE, hint: "must be DD/MM/YYYY or DD-MM-YYYY", help: "Creation / revision date (DD/MM/YYYY or DD-MM-YYYY)" },
-      { key: "project", label: "Project Configuration", help: "The project JSON (in the project configuration folder) whose modes and camera models this tester uses; saved as project { name, version }", source: "projectFiles", strict: true },
+      { key: "project", label: "Project Configuration", help: "The project JSON (in the project configuration folder) whose modes and camera models this tester uses; saved as project { name, version }", source: "projectFiles", strict: true, embedded: "project" },
     ],
     jsonOrder: ["author", "emailAddress", "date", "applicationName", "version", "project"],
     defaultParams: () => ({ applicationName: "New_Tester", version: "V.1.0.0", author: "", emailAddress: "", date: todayDDMMYYYY(), project: "" }),
@@ -774,7 +774,7 @@ export const DEFS: Record<NodeType, NodeDef> = {
       { key: "deviceResource", label: "Device Resource", help: "PXI chassis resource address, e.g. PXI1Slot2", placeholder: "e.g. PXI1Slot2" },
       { key: "fpgaBitFile", label: "Bit File", help: "FPGA bit file (.lvbitx) from the fpga_bitfile folder; saved with its full path", source: "bitfiles", strict: true },
       { key: "dataloggerCommands", label: "Datalogger Configuration", required: false, help: "Datalogger configuration (.json) from the datalogger_configuration folder; saved with its full path", source: "dataloggers", strict: true },
-      { key: "fpgaBoardName", label: "FPGA Board Defaults", help: "FPGA board (Settings › FPGA board defaults); its values are saved as fpgaDefaults", source: "boardDefaults", strict: true },
+      { key: "fpgaBoardName", label: "FPGA Board Defaults", help: "FPGA board (Settings › FPGA board defaults); its values are saved as fpgaDefaults", source: "boardDefaults", strict: true, embedded: "fpgaDefaults" },
     ],
     childTypes: ["testerChannel"],
     childOptions: (n, idx) => {
@@ -898,7 +898,7 @@ export const DEFS: Record<NodeType, NodeDef> = {
     fields: [
       { key: "virtualChannel", label: "Virtual Channel", kind: "int", help: "Virtual channel of the camera model in the selected project; saved as VC<n>", source: "projectVcs", strict: true },
       { key: "name", label: "Name", pattern: /\S/, hint: "must not be blank", help: "Name of this virtual channel, e.g. Image" },
-      { key: "debayer", label: "Debayer Configuration", help: "Debayer configuration (Settings › Debayer configurations); saved as cameraDebayer + debayerConfiguration", source: "debayerConfigs", strict: true },
+      { key: "debayer", label: "Debayer Configuration", help: "Debayer configuration (Settings › Debayer configurations); saved as cameraDebayer + debayerConfiguration", source: "debayerConfigs", strict: true, embedded: "debayerConfiguration" },
     ],
     childTypes: ["frameAnalysisWorker"],
     jsonOrder: ["virtualChannel", "name", "debayer"],
@@ -1075,6 +1075,12 @@ function monitoringChecks(n: CNode): Issue[] {
   return out;
 }
 
+/** The opened file's saved data for `key` (params.$source[key]) – a non-empty object. */
+const hasEmbedded = (record: Json, key: string): boolean => {
+  const v = record?.$source?.[key];
+  return !!v && typeof v === "object" && Object.keys(v).length > 0;
+};
+
 /**
  * Check a record against specs. Catalog-backed specs: strict ones must use a listed
  * value (error); the others are checked for format and get a warning when unlisted.
@@ -1096,11 +1102,15 @@ export function checkFields(specs: readonly FieldSpec[], record: Json, catalog: 
       if (!offered) { for (const [sev, msg] of checkValue(resolved, value)) out.push([sev, spec.key, msg]); continue; } // list unknown
       const info = SOURCE_INFO[spec.source];
       if (!settings && !offered.length && info.empty && (isRequired(spec) || !isEmpty(value))) {
-        out.push([ERROR, spec.key, `${spec.label}: nothing to choose from – ${info.empty}`]);
+        if (!isEmpty(value) && spec.embedded && hasEmbedded(record, spec.embedded))
+          out.push([WARNING, spec.key, `${spec.label} '${value}' is ${missingHint(spec.source)} – the values saved in this file are used`]);
+        else out.push([ERROR, spec.key, `${spec.label}: nothing to choose from – ${info.empty}`]);
         continue;
       }
       for (const [sev, msg] of checkValue(resolved, value)) {
         if (sev !== ERROR || / is required$/.test(msg)) out.push([sev, spec.key, msg]);
+        else if (spec.embedded && hasEmbedded(record, spec.embedded))   // a reference: the file carries the values
+          out.push([WARNING, spec.key, `${spec.label} '${value}' is ${settings ? `not in ${settings}` : missingHint(spec.source)} – the values saved in this file are used`]);
         else if (settings) out.push([sev, spec.key, `${msg} (add it in ${settings})`]);
         else out.push([sev, spec.key, `${spec.label} '${value}' is ${missingHint(spec.source)}`]);
       }

@@ -127,6 +127,12 @@ export interface FieldSpec {
   width?: number;            // table column width (px)
   source?: CatalogSource;    // options come from the Settings catalog
   strict?: boolean;          // value outside the catalog list = error (else warning)
+  /**
+   * Opened files only: the key under the node's saved file data ($source) that holds what this
+   * reference stands for (e.g. "fpgaDefaults" for the FPGA board name). When present, a value
+   * missing from the list is only a warning: the file's saved values are written and sent.
+   */
+  embedded?: string;
   optionLabels?: Record<string, string>; // display text per option value (filled by resolveSpec)
   requiresFeature?: string;  // editable (and validated) only when a project mode enables this feature
   showIf?: string;           // shown (and validated) only when the (referenced) project enables this feature

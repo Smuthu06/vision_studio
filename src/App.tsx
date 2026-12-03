@@ -441,14 +441,10 @@ function Studio() {
     setRun("starting");
     const doc = stateRef.current.doc;
     const cat = await readyCatalog(doc.root);     // the project + bench folders, also right after opening
+    // The tester is self-contained: without its project file (or a Settings entry it names) the values
+    // saved in the tester are sent. A tester that has no saved values for them gets errors below.
     const proj = cat.ctx?.project;
-    if (!proj?.root) {
-      setRun("idle");
-      const why = proj?.error ?? "no project configuration is chosen";
-      log({ level: "error", title: `Not started: the tester's project can't be read (${why})` });
-      toast(`Not started: the tester's project can't be read – ${why}`, "error");
-      return;
-    }
+    const offline = !proj?.root && !!doc.root.params.project;
     const errList = validateTree(doc.root, new TreeIndex(doc.root), cat).filter((i) => i.severity === "error");
     if (errList.length) {
       setRun("idle");
@@ -460,6 +456,8 @@ function Studio() {
     }
     const payload = documentToText(doc, cat);  // the complete tester JSON, exactly as Save writes it
     setBottomTab("backend");
+    if (offline)
+      log({ level: "info", title: `Project ${doc.root.params.project} not found (${proj?.error ?? "not loaded"}) – sending the project values saved in the tester` });
     log({ level: "info", title: `Start: sending ${targetName} to the vision backend`, subject: NATS_LOAD_TESTER, server: nats?.url });
     const r = await natsRequest(NATS_LOAD_TESTER, payload);
     if (!r.ok) {
@@ -958,7 +956,12 @@ function Studio() {
     return () => window.removeEventListener("focus", onFocus);
   }, [testerProject, loadTesterContext]);
   useEffect(() => { // the project file could not be read: say so once
-    if (testerCtx?.project?.error) toast(`Project configuration: ${testerCtx.project.error}`, "error");
+    if (!testerCtx?.project?.error) return;
+    // an opened tester carries the project's values: then this is only information
+    const saved = stateRef.current.doc?.root.params.$source?.project;
+    if (saved && typeof saved === "object" && Object.keys(saved).length)
+      toast(`Project configuration: ${testerCtx.project.error} – the project values saved in this tester are used`, "info");
+    else toast(`Project configuration: ${testerCtx.project.error}`, "error");
   }, [testerCtx?.project?.error]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const browse = async () => {

@@ -68,7 +68,7 @@ De forma predeterminada, todas las carpetas están dentro de la carpeta del prog
 carpeta portátil puede ir en cualquier lugar: para `C:\AutomationTools\VisionStudio-portable\VisionStudio.exe`
 las configuraciones están en `C:\AutomationTools\VisionStudio-portable\configurations\project_configuration`,
 `…\tester_configuration` y `…\i2c_configuration`, los archivos de bits en
-`C:\AutomationTools\VisionStudio-portable\fpga_bitfile` y los archivos de datalogger en
+`C:\AutomationTools\VisionStudio-portable\configurations\fpga_bitfile` y los archivos de datalogger en
 `…\datalogger_configuration`.
 
 Las rutas son relativas a la carpeta del archivo INI. Si un valor no es válido, Vision Studio
@@ -580,6 +580,7 @@ En macOS usa **Cmd** en lugar de **Ctrl**.
 | **Save** descarga el archivo en lugar de escribirlo | Estás usando el modo web desde otra PC. Guarda en la PC que ejecuta Vision Studio. |
 | La barra de estado muestra *No folder access* | La página no tiene un programa Vision Studio detrás. Inicia el programa y abre su dirección. |
 | **Start** está desactivado | Abre una configuración de tester. Start no está disponible para proyectos. |
+| Advertencia *… the values saved in this file are used* (proyecto, valores predeterminados de la tarjeta FPGA, configuración de debayer) | Un archivo de probador contiene los valores del proyecto, los valores predeterminados de la tarjeta FPGA y las configuraciones de debayer. Si en esta PC falta el archivo del proyecto o la entrada de Settings indicada, Vision Studio advierte y usa los valores guardados; **Start** sigue funcionando. Agrega el proyecto o la entrada de Settings para volver a editar esos valores. |
 | *Nothing is listening* o tiempo agotado después de **Start** | El backend de visión no está en ejecución o `[nats] url` apunta al servidor equivocado. Revisa el archivo INI. |
 | Un archivo de bits genera una advertencia | El archivo de bits se generó para otra tarjeta de captura u otra densidad de IO. Elige el archivo que corresponda. |
 | Un valor de una lista desplegable aparece como advertencia | El valor no está en la lista de Settings. Agrégalo en **Settings** o elige otro valor. |

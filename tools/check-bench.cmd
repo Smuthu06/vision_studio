@@ -169,8 +169,8 @@ if ($ini) {
     $folders = @(
         @{ key = 'app.project_dir';    def = 'configurations/project_configuration';  what = 'Project configurations';  files = '*.json';   write = $true;  need = $true },
         @{ key = 'app.tester_dir';     def = 'configurations/tester_configuration';   what = 'Tester configurations';   files = '*.json';   write = $true;  need = $true },
-        @{ key = 'app.bitfile_dir';    def = 'fpga_bitfile';                          what = 'FPGA bit files';          files = '*.lvbitx'; write = $false; need = $true },
-        @{ key = 'app.datalogger_dir'; def = 'datalogger_configuration';              what = 'Datalogger files';        files = '*.json';   write = $false; need = $true },
+        @{ key = 'app.bitfile_dir';    def = 'configurations/fpga_bitfile';           what = 'FPGA bit files';          files = '*.lvbitx'; write = $false; need = $true },
+        @{ key = 'app.datalogger_dir'; def = 'configurations/datalogger_configuration'; what = 'Datalogger files';        files = '*.json';   write = $false; need = $true },
         @{ key = 'app.i2c_dir';        def = 'configurations/i2c_configuration';      what = 'I2C command files';       files = '*.txt';    write = $false; need = $true },
         @{ key = 'app.manual_dir';     def = 'manual';                                      what = 'User manuals';            files = '*.pdf';    write = $false; need = $false }
     )

@@ -50,7 +50,7 @@ Vision Studio 是同一个程序，可以以两种方式运行：
 | `[Topic Name] topic` | 每个 NATS 主题的第一个词（默认 `vision`）：设置 `topic = xyz` 后，命令发送到 `xyz.channel.connect`、`xyz.loadTesterConfig` 等 |
 | `[image] shared_memory` | 实时图像的共享内存（默认 `Local\SharedImageMemory`） |
 
-默认情况下，所有文件夹都位于程序文件夹内，因此便携文件夹可以放在任意位置：对于 `C:\AutomationTools\VisionStudio-portable\VisionStudio.exe`，配置位于 `C:\AutomationTools\VisionStudio-portable\configurations\project_configuration`、`…\tester_configuration` 和 `…\i2c_configuration`，位文件位于 `C:\AutomationTools\VisionStudio-portable\fpga_bitfile`，数据记录器文件位于 `…\datalogger_configuration`。
+默认情况下，所有文件夹都位于程序文件夹内，因此便携文件夹可以放在任意位置：对于 `C:\AutomationTools\VisionStudio-portable\VisionStudio.exe`，配置位于 `C:\AutomationTools\VisionStudio-portable\configurations\project_configuration`、`…\tester_configuration` 和 `…\i2c_configuration`，位文件位于 `C:\AutomationTools\VisionStudio-portable\configurations\fpga_bitfile`，数据记录器文件位于 `…\datalogger_configuration`。
 
 路径相对于 INI 文件所在的文件夹。如果某个值无效，Vision Studio 会在对话框中列出被忽略的行，并对这些行使用默认值。
 
@@ -400,6 +400,7 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 | **Save** 下载了文件而不是写入文件 | 您正在另一台电脑上使用网页模式。请在运行 Vision Studio 的电脑上保存。 |
 | 状态栏显示 *No folder access* | 页面背后没有运行 Vision Studio 程序。请启动程序并打开其地址。 |
 | **Start** 不可用 | 请打开测试台配置。项目配置不支持 Start。 |
+| 警告 *… the values saved in this file are used*（项目、FPGA 板默认值、去马赛克配置） | 测试器文件包含项目的值、FPGA 板默认值和去马赛克配置。如果本 PC 上缺少项目文件或其引用的 Settings 条目，Vision Studio 会发出警告并使用已保存的值；**Start** 仍可正常使用。添加该项目或 Settings 条目后即可再次编辑这些值。 |
 | 按下 **Start** 后显示 *Nothing is listening* 或超时 | 视觉后端未运行，或 `[nats] url` 指向了错误的服务器。请检查 INI 文件。 |
 | 位文件产生警告 | 该位文件是为其他采集卡或 IO 密度构建的。请选择匹配的文件。 |
 | 下拉列表中的值显示为警告 | 该值不在 Settings 列表中。请在 **Settings** 中添加该值，或选择其他值。 |

@@ -55,8 +55,8 @@ folders it uses. They come from the INI, resolved against its folder:
 * Otherwise `config/vision-studio.ini` is used, treated as if it were in
   `release/VisionStudio/`.
 
-So by default the dev server and the built app both use `<repo>/configurations/…`,
-`<repo>/fpga_bitfile` and `<repo>/datalogger_configuration`. These folders are in
+So by default the dev server and the built app both use
+`release/VisionStudio/configurations/…`. These folders are in
 `.gitignore`. Only the PC running the server can save (`localhost` / `127.0.0.1`). The status
 bar shows the folder Save writes to, or *No folder access* when the page has no backend (a
 static `dist`, a file, or the online demo).
@@ -149,8 +149,8 @@ C:\AutomationTools\VisionStudio-portable\VisionStudio.ini
 C:\AutomationTools\VisionStudio-portable\configurations\project_configuration\   (Save, projects)
 C:\AutomationTools\VisionStudio-portable\configurations\tester_configuration\    (Save, testers)
 C:\AutomationTools\VisionStudio-portable\configurations\i2c_configuration\       (read only)
-C:\AutomationTools\VisionStudio-portable\fpga_bitfile\                            (read only)
-C:\AutomationTools\VisionStudio-portable\datalogger_configuration\                (read only)
+C:\AutomationTools\VisionStudio-portable\configurations\fpga_bitfile\             (read only)
+C:\AutomationTools\VisionStudio-portable\configurations\datalogger_configuration\ (read only)
 ```
 
 Absolute and network paths work too. An INI from before December 2026 still holds the old
@@ -163,8 +163,8 @@ mode = desktop        ; desktop = own window, web = serve the editor to a browse
 ui_config = ui_config.json   ; dropdown lists (File › Settings), may be a network path
 project_dir = configurations/project_configuration   ; where Save writes project configurations
 tester_dir = configurations/tester_configuration     ; where Save writes tester configurations
-bitfile_dir = fpga_bitfile                           ; *.lvbitx offered as Bit File (read only)
-datalogger_dir = datalogger_configuration            ; *.json offered as Datalogger Configuration (read only)
+bitfile_dir = configurations/fpga_bitfile           ; *.lvbitx offered as Bit File (read only)
+datalogger_dir = configurations/datalogger_configuration ; *.json offered as Datalogger Configuration (read only)
 i2c_dir = configurations/i2c_configuration           ; *.txt offered as I2C Initialisation File (read only)
 manual_dir = manual                                        ; user manual PDFs for Help › User manual
 
@@ -319,9 +319,14 @@ shared_memory = Local\SharedImageMemory   ; live image of Run mode › virtual c
   from `xyz.frameInfo.<camera model>.<channel>`. One word of letters, digits, `-` or `_`; an
   invalid value is reported at start-up and `vision` is used. The Backend tab and the Status pages
   show the subjects as sent.
-* **Before sending:** Start waits until the tester's project and bench folders are loaded. It
-  refuses when the project file can't be read or when the configuration has errors, and in those
-  cases nothing is sent.
+* **Before sending:** Start waits until the tester's project and bench folders are loaded, and
+  refuses (nothing is sent) while the configuration has errors.
+* **Self-contained testers:** an opened tester file carries the project's values (modes, camera
+  models, hardware, frame information, I2C monitoring), the FPGA board defaults (`fpgaDefaults`)
+  and the debayer configurations (`debayerConfiguration`). The project file and the Settings
+  entries are references: when one is missing on this PC, the field shows a warning
+  ("… the values saved in this file are used") and Save and Start write the saved values
+  unchanged. Without saved values (a new tester), a missing reference stays an error.
 * **The reply** appears in the **Backend** tab of the bottom panel (time, subject, round-trip,
   reply pretty-printed when JSON) and in a toast. A JSON reply with `"status": "error"` /
   `"failed"` / `"nok"`, or with `"ok": false` / `"success": false`, counts as a refusal; its

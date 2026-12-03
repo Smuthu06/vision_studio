@@ -50,9 +50,9 @@ Tester configurations
   and builds a tester for it: right-click the tester to add modes, a mode to
   add camera models. Save writes <Tester Name>_v<version>.json into
   tester_dir (default configurations/tester_configuration).
-  The Bit File dropdown lists *.lvbitx in bitfile_dir (fpga_bitfile)
+  The Bit File dropdown lists *.lvbitx in bitfile_dir (configurations\fpga_bitfile)
   and Datalogger Configuration lists *.json in datalogger_dir
-  (datalogger_configuration). Device modes, FPGA board defaults and
+  (configurations\datalogger_configuration). Device modes, FPGA board defaults and
   debayer configurations are lists in File > Settings.
   Tester files are written in the CTP format (cameraTester root of
   tester_configuration.schema.json) and checked against that schema.

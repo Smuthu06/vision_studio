@@ -53,8 +53,8 @@ pub struct Config {
 
 pub const DEFAULT_PROJECT_DIR: &str = "configurations/project_configuration";
 pub const DEFAULT_TESTER_DIR: &str = "configurations/tester_configuration";
-pub const DEFAULT_BITFILE_DIR: &str = "fpga_bitfile";
-pub const DEFAULT_DATALOGGER_DIR: &str = "datalogger_configuration";
+pub const DEFAULT_BITFILE_DIR: &str = "configurations/fpga_bitfile";
+pub const DEFAULT_DATALOGGER_DIR: &str = "configurations/datalogger_configuration";
 pub const DEFAULT_I2C_DIR: &str = "configurations/i2c_configuration";
 pub const DEFAULT_MANUAL_DIR: &str = "manual";
 pub const DEFAULT_SHARED_MEMORY: &str = "Local\\SharedImageMemory";

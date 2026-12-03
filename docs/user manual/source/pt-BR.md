@@ -67,7 +67,7 @@ Por padrão, todas as pastas ficam dentro da pasta do programa, então a pasta p
 em qualquer lugar: para `C:\AutomationTools\VisionStudio-portable\VisionStudio.exe` as
 configurações ficam em `C:\AutomationTools\VisionStudio-portable\configurations\project_configuration`,
 `…\tester_configuration` e `…\i2c_configuration`, os arquivos de bits em
-`C:\AutomationTools\VisionStudio-portable\fpga_bitfile` e os arquivos de datalogger em
+`C:\AutomationTools\VisionStudio-portable\configurations\fpga_bitfile` e os arquivos de datalogger em
 `…\datalogger_configuration`.
 
 Os caminhos são relativos à pasta do arquivo INI. Se um valor for inválido, o Vision Studio
@@ -574,6 +574,7 @@ No macOS, use **Cmd** em vez de **Ctrl**.
 | **Save** baixa o arquivo em vez de gravá-lo | Você está usando o modo web de outro PC. Salve no PC que executa o Vision Studio. |
 | A barra de status mostra *No folder access* | A página não tem um programa Vision Studio por trás. Inicie o programa e abra o endereço dele. |
 | **Start** está desativado | Abra uma configuração de tester. Start não está disponível para projetos. |
+| Aviso *… the values saved in this file are used* (projeto, padrões da placa FPGA, configuração de debayer) | Um arquivo de testador contém os valores do projeto, os padrões da placa FPGA e as configurações de debayer. Se o arquivo do projeto ou a entrada de Settings indicada faltar neste PC, o Vision Studio avisa e usa os valores salvos; **Start** continua funcionando. Adicione o projeto ou a entrada de Settings para editar esses valores novamente. |
 | *Nothing is listening* ou tempo esgotado depois de **Start** | O backend de visão não está em execução ou `[nats] url` aponta para o servidor errado. Verifique o arquivo INI. |
 | Um arquivo de bits gera um aviso | O arquivo de bits foi gerado para outra placa de captura ou densidade de IO. Escolha o arquivo correspondente. |
 | Um valor de lista suspensa aparece como aviso | O valor não está na lista de Settings. Adicione-o em **Settings** ou escolha outro valor. |

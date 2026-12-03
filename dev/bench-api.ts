@@ -37,8 +37,8 @@ const DEFAULTS: Record<string, string> = {
   ui_config: "ui_config.json",
   project_dir: "configurations/project_configuration",
   tester_dir: "configurations/tester_configuration",
-  bitfile_dir: "fpga_bitfile",
-  datalogger_dir: "datalogger_configuration",
+  bitfile_dir: "configurations/fpga_bitfile",
+  datalogger_dir: "configurations/datalogger_configuration",
   i2c_dir: "configurations/i2c_configuration",
   manual_dir: "manual",
 };

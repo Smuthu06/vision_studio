@@ -66,7 +66,7 @@ Standardmäßig liegen alle Ordner im Programmordner, sodass der portable Ordner
 kann: Für `C:\AutomationTools\VisionStudio-portable\VisionStudio.exe` liegen die
 Konfigurationen in `C:\AutomationTools\VisionStudio-portable\configurations\project_configuration`,
 `…\tester_configuration` und `…\i2c_configuration`, die Bitdateien in
-`C:\AutomationTools\VisionStudio-portable\fpga_bitfile` und die Datalogger-Dateien in
+`C:\AutomationTools\VisionStudio-portable\configurations\fpga_bitfile` und die Datalogger-Dateien in
 `…\datalogger_configuration`.
 
 Pfade sind relativ zum Ordner der INI-Datei. Ist ein Wert ungültig, nennt Vision Studio die
@@ -582,6 +582,7 @@ Unter macOS verwenden Sie **Cmd** statt **Ctrl**.
 | **Save** lädt die Datei herunter, statt sie zu schreiben | Sie nutzen den Web-Modus von einem anderen PC. Speichern Sie auf dem PC, auf dem Vision Studio läuft. |
 | Die Statusleiste zeigt *No folder access* | Hinter der Seite läuft kein Vision-Studio-Programm. Starten Sie das Programm und öffnen Sie seine Adresse. |
 | **Start** ist deaktiviert | Öffnen Sie eine Testerkonfiguration. Für Projekte ist Start nicht verfügbar. |
+| Warnung *… the values saved in this file are used* (Projekt, FPGA-Board-Vorgaben, Debayer-Konfiguration) | Eine Tester-Datei enthält die Werte des Projekts, die FPGA-Board-Vorgaben und die Debayer-Konfigurationen. Fehlt auf diesem PC die Projektdatei oder der genannte Settings-Eintrag, warnt Vision Studio und verwendet die gespeicherten Werte; **Start** funktioniert trotzdem. Fügen Sie das Projekt oder den Settings-Eintrag hinzu, um diese Werte wieder zu bearbeiten. |
 | *Nothing is listening* oder Zeitüberschreitung nach **Start** | Das Vision-Backend läuft nicht, oder `[nats] url` zeigt auf den falschen Server. Prüfen Sie die INI-Datei. |
 | Eine Bitdatei erzeugt eine Warnung | Die Bitdatei ist für eine andere Capture-Karte oder IO-Dichte gebaut. Wählen Sie die passende Datei. |
 | Ein Wert einer Auswahlliste wird als Warnung angezeigt | Der Wert steht nicht in der Settings-Liste. Fügen Sie ihn in **Settings** hinzu oder wählen Sie einen anderen Wert. |
