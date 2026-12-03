@@ -506,6 +506,10 @@ export async function readLiveFrame(sizes: Array<[number, number]>): Promise<Liv
   const r = await fetch(`api/shm?sizes=${encodeURIComponent(sizes.map(([w, h]) => `${w}x${h}`).join(","))}`, { cache: "no-store" });
   if (!r.ok) throw new Error(r.status === 404 && !(r.headers.get("content-type") ?? "").includes("text/plain")
     ? "This page has no Vision Studio program behind it to read the live image" : (await r.text()) || `HTTP ${r.status}`);
+  if ((r.headers.get("content-type") ?? "").includes("application/json")) {   // no frame (yet): {"error": "…"}
+    const body = await r.json().catch(() => ({}));
+    throw new Error(String(body?.error ?? "no live image"));
+  }
   return decodeLiveFrame(await r.arrayBuffer());
 }
 

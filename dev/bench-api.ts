@@ -243,13 +243,13 @@ export function benchApi(root: string): Plugin {
         const sizes = (new URL(req.url ?? "", "http://x").searchParams.get("sizes") ?? "").split(",")
           .map((s) => s.trim().split(/x/i).map(Number)).filter(([w, h]) => Number.isInteger(w) && Number.isInteger(h) && w > 0 && h > 0);
         const file = path.join(process.env.VS_SHM_DIR || "/dev/shm", cfg.sharedMemory.replace(/\\/g, "_"));
-        if (process.platform === "win32") return send(res, 501, "The dev server can't read Windows shared memory – use the Vision Studio program", "text/plain");
-        if (!fs.existsSync(file)) return send(res, 404, `the shared memory ${cfg.sharedMemory} does not exist yet – the backend has not written an image`, "text/plain");
+        if (process.platform === "win32") return send(res, 200, { error: "The dev server can't read Windows shared memory – use the Vision Studio program" });
+        if (!fs.existsSync(file)) return send(res, 200, { error: `the shared memory ${cfg.sharedMemory} does not exist yet – the backend has not written an image` });
         const bytes = fs.readFileSync(file);
         const need = ([w, h]: number[]) => w * h * 4;
         const pick = sizes.find((s) => need(s) <= bytes.length && bytes.length - need(s) < 4096) ?? sizes.find((s) => need(s) <= bytes.length);
-        if (!pick) return send(res, 404, sizes.length ? `the shared memory holds ${bytes.length} bytes, but ${sizes[0][0]} × ${sizes[0][1]} pixels need ${need(sizes[0])} bytes – check the image size in the tester configuration`
-          : "the tester configuration has no image width and height for this virtual channel", "text/plain");
+        if (!pick) return send(res, 200, { error: sizes.length ? `the shared memory holds ${bytes.length} bytes, but ${sizes[0][0]} × ${sizes[0][1]} pixels need ${need(sizes[0])} bytes – check the image size in the tester configuration`
+          : "the tester configuration has no image width and height for this virtual channel" });
         const [w, h] = pick;
         const out = Buffer.alloc(8 + w * h * 4);
         out.writeUInt32LE(w, 0); out.writeUInt32LE(h, 4);

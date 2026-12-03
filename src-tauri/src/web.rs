@@ -265,7 +265,8 @@ fn image_response(request: &Request) -> Response<std::io::Cursor<Vec<u8>>> {
 }
 
 /// GET /api/shm?sizes=1632x1290,1824x1536 → the backend's live image (shared memory) as width,
-/// height (u32 LE) + RGBA. Only from the PC running Vision Studio: the memory is on this PC.
+/// height (u32 LE) + RGBA, or `{"error": "…"}` (JSON, status 200) when there is no frame to show.
+/// Only from the PC running Vision Studio: the memory is on this PC.
 fn shm_response(request: &Request, name: &str) -> Response<std::io::Cursor<Vec<u8>>> {
     let peer_loopback = request.remote_addr().map(|a| is_loopback_ip(a.ip())).unwrap_or(false);
     let host = request.headers().iter().find(|h| h.field.equiv("Host")).map(|h| h.value.as_str().to_string());
@@ -283,7 +284,10 @@ fn shm_response(request: &Request, name: &str) -> Response<std::io::Cursor<Vec<u
         Ok(frame) => Response::from_data(frame.into_bytes())
             .with_header(Header::from_bytes(&b"Content-Type"[..], &b"application/octet-stream"[..]).expect("header"))
             .with_header(Header::from_bytes(&b"Cache-Control"[..], &b"no-store"[..]).expect("header")),
-        Err(msg) => text(404, msg),
+        // not an HTTP error: waiting for the backend's first image is normal (no console noise)
+        Err(msg) => Response::from_data(serde_json::json!({ "error": msg }).to_string().into_bytes())
+            .with_header(Header::from_bytes(&b"Content-Type"[..], &b"application/json"[..]).expect("header"))
+            .with_header(Header::from_bytes(&b"Cache-Control"[..], &b"no-store"[..]).expect("header")),
     }
 }
 

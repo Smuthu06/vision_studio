@@ -306,6 +306,11 @@ with sync_playwright() as p:
               "Get voltage – Capture_Camera › Front: status 200", "Send I2C file – Capture_Camera › Front: Done",
               "Power disable – Capture_Camera › Front: power disabled sucessfully", "I2C transaction – Capture_Camera › Front: done"]:
         assert t in logtext, (t, logtext)
+    # live image: start as on a fresh PC, before the backend has written any image (Linux stand-in file)
+    if os.name != "nt":
+        stale = os.path.join(os.environ.get("VS_SHM_DIR", "/dev/shm"), "Local_SharedImageMemory")
+        if os.path.exists(stale):
+            os.remove(stale)
     # virtual channel: Configuration · Image Display · Embedded Line Info · Frame Analysis
     node("VC0 – Front")
     assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Image Display", "Embedded Line Info", "Frame Analysis"]
