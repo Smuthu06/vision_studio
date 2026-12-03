@@ -502,7 +502,15 @@ export async function loadImageFile(path: string): Promise<string> {
 export async function readLiveFrame(sizes: Array<[number, number]>): Promise<LiveFrame> {
   if (isDesktop) {
     const { invoke } = await import("@tauri-apps/api/core");
-    try { return decodeLiveFrame(await invoke<ArrayBuffer>("shm_read", { sizes })); } catch (e) { throw toError(e); }
+    let res: unknown;
+    try { res = await invoke<unknown>("shm_read", { sizes }); } catch (e) { throw toError(e); }
+    // raw bytes arrive as an ArrayBuffer; accept a typed array or a number list as well
+    const buf = res instanceof ArrayBuffer ? res
+      : ArrayBuffer.isView(res) ? (res.buffer as ArrayBuffer).slice(res.byteOffset, res.byteOffset + res.byteLength)
+      : Array.isArray(res) ? new Uint8Array(res as number[]).buffer
+      : null;
+    if (!buf) throw new Error(`unexpected answer from the shared memory reader (${Object.prototype.toString.call(res)})`);
+    return decodeLiveFrame(buf);
   }
   const r = await fetch(`api/shm?sizes=${encodeURIComponent(sizes.map(([w, h]) => `${w}x${h}`).join(","))}`, { cache: "no-store" });
   if (!r.ok) throw new Error(r.status === 404 && !(r.headers.get("content-type") ?? "").includes("text/plain")

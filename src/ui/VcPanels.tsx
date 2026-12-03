@@ -376,7 +376,7 @@ function SimpleTable({ head, rows, widths, mono = [], bad, empty, testId }: {
 const SLOT: Record<FrameSignal, number> = { FPS: 1, "Frame Counter": 2, Width: 3, Height: 4 };
 
 export function FrameAnalysisPage({ state, onState, device, vc, onFetch }: {
-  state: VcRun; onState: (p: Partial<VcRun>) => void; device: string; vc: number | null; onFetch: () => Promise<void>;
+  state: VcRun; onState: (p: Partial<VcRun>) => void; device: string; vc: number | null; onFetch: (manual?: boolean) => Promise<void>;
 }) {
   const fetchRef = useRef(onFetch);
   fetchRef.current = onFetch;
@@ -416,7 +416,7 @@ export function FrameAnalysisPage({ state, onState, device, vc, onFetch }: {
               <input type="checkbox" checked={state.frameAuto} onChange={(e) => onState({ frameAuto: e.target.checked })} aria-label="Refresh every 30 seconds" />
               Every {FRAME_EVERY_S} s
             </label>
-            <button className="btn btn-primary run-exec" disabled={state.frameBusy} aria-busy={state.frameBusy} onClick={() => void onFetch()} data-testid="frames-fetch">
+            <button className="btn btn-primary run-exec" disabled={state.frameBusy} aria-busy={state.frameBusy} onClick={() => void onFetch(true)} data-testid="frames-fetch">
               <Icon name={state.frameBusy ? "spinner" : "refresh"} size={15} className={state.frameBusy ? "spin" : undefined} />Refresh
             </button>
           </div>

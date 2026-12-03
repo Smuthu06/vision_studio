@@ -33,7 +33,7 @@ pub const ALLOWED_SUBJECTS: &[&str] = &[
     "vision.stop.pulse",
     "vision.set.pulse.configuration",
     "vision.channel.getFirstFrame",
-    "vision.channel.getvoltage",
+    "vision.channel.getVoltage",
     "vision.channel.getCurrent",
     "vision.channel.sendI2CFile",
     "vision.channel.sendI2C",

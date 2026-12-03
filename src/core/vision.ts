@@ -18,7 +18,7 @@ export const TOPIC = {
   pulseConfig: "vision.set.pulse.configuration",
   // channel › Status and I2C Transaction
   getFirstFrame: "vision.channel.getFirstFrame",
-  getVoltage: "vision.channel.getvoltage", // lower-case "v", as specified
+  getVoltage: "vision.channel.getVoltage", // lower-case "v", as specified
   getCurrent: "vision.channel.getCurrent",
   sendI2cFile: "vision.channel.sendI2CFile",
   sendI2c: "vision.channel.sendI2C",

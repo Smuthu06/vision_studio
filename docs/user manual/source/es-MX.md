@@ -476,7 +476,7 @@ registro de 8 Bit o 16 Bit), **Operation** (Read o Write), **Number of Bytes to 
 
 > **Nota:** Los comandos del canal usan estos asuntos NATS: `vision.channel.getFirstFrame`,
 > `vision.channel.powerEnable` / `vision.channel.powerDisable` (según el **State**),
-> `vision.channel.sendI2CFile` (con la ruta completa del archivo), `vision.channel.getvoltage`,
+> `vision.channel.sendI2CFile` (con la ruta completa del archivo), `vision.channel.getVoltage`,
 > `vision.channel.getCurrent` y `vision.channel.sendI2C`. La respuesta I2C se muestra en
 > hexadecimal y decimal, por ejemplo `0x37 (55)`.
 

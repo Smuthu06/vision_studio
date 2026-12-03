@@ -50,11 +50,11 @@ export interface RunEditor {
   /** I2C worker log tabs: state per worker and tab, and the fetch. */
   log: (workerId: string, kind: LogKind) => LogTabState;
   onLog: (workerId: string, kind: LogKind, patch: Partial<LogTabState>) => void;
-  fetchLog: (worker: CNode, kind: LogKind) => Promise<void>;
+  fetchLog: (worker: CNode, kind: LogKind, manual?: boolean) => Promise<void>;
   /** Virtual channel pages: state per VC node, Frame Analysis fetch, CSV of the EL table. */
   vc: (id: string) => VcRun;
   onVc: (id: string, patch: Partial<VcRun>) => void;
-  fetchFrames: (vc: CNode) => Promise<void>;
+  fetchFrames: (vc: CNode, manual?: boolean) => Promise<void>;
   saveElCsv: (vc: CNode) => void;
   /** Image sizes of a virtual channel (tester configuration) for the live image. */
   vcSizes: (vc: CNode) => Array<[number, number]>;
@@ -217,7 +217,7 @@ export function Editor(props: EditorProps) {
                     streamingMode={String(ch?.params.streamingMode ?? "")} />
                 : page === "el" ? <ElInfoPage state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} cmd={cmd} onCsv={() => run.saveElCsv(node)} />
                 : <FrameAnalysisPage key={node.id} state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} device={String(ch?.params.channelName ?? "")}
-                    vc={Number.isFinite(vcNo) ? vcNo : null} onFetch={() => run.fetchFrames(node)} />}
+                    vc={Number.isFinite(vcNo) ? vcNo : null} onFetch={(manual) => run.fetchFrames(node, manual)} />}
             </>;
           }
           if (node.type === "i2cWorker") {
@@ -228,7 +228,7 @@ export function Editor(props: EditorProps) {
               <RunPages pages={WORKER_PAGES} page={page} onPage={(p) => run.onPage("i2cWorker", p)} />
               {page === "config" ? <LockedConfig>{config}</LockedConfig>
                 : <I2cLogPage key={`${node.id}:${kind}`} kind={kind} state={run.log(node.id, kind)} sensors={sensorLimits(checking)}
-                    onState={(p) => run.onLog(node.id, kind, p)} onFetch={() => run.fetchLog(node, kind)} />}
+                    onState={(p) => run.onLog(node.id, kind, p)} onFetch={(manual) => run.fetchLog(node, kind, manual)} />}
             </>;
           }
           const type = node.type as "testerCamera" | "testerChannel";

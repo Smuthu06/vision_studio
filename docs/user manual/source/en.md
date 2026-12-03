@@ -452,7 +452,7 @@ and **Execute**. The backend's answer appears in **Response**.
 
 > **Note:** The channel commands use these NATS topics: `vision.channel.getFirstFrame`,
 > `vision.channel.powerEnable` / `vision.channel.powerDisable` (by **State**),
-> `vision.channel.sendI2CFile` (with the full path of the file), `vision.channel.getvoltage`,
+> `vision.channel.sendI2CFile` (with the full path of the file), `vision.channel.getVoltage`,
 > `vision.channel.getCurrent` and `vision.channel.sendI2C`. The I2C response is shown in hex and
 > decimal, for example `0x37 (55)`.
 

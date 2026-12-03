@@ -81,7 +81,8 @@ const numOrNull = (v: unknown): number | null => {
  */
 export function parseQueryReply(text: string): LogRow[] {
   let j: unknown;
-  try { j = JSON.parse(text); } catch { throw new Error(text.trim() ? `not JSON: ${text.trim().slice(0, 120)}` : "empty reply"); }
+  if (!text.trim()) return [];          // an empty reply: nothing logged yet
+  try { j = JSON.parse(text); } catch { throw new Error(`not JSON: ${text.trim().slice(0, 120)}`); }
   if (typeof j === "string") { try { j = JSON.parse(j); } catch { /* keep */ } }
   const list = Array.isArray(j) ? j
     : isObj(j) ? [j.data, j.rows, j.result, isObj(j.data) ? (j.data as Record<string, unknown>).rows : undefined].find(Array.isArray) : undefined;

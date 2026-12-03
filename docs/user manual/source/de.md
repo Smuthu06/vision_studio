@@ -478,7 +478,7 @@ Ein I2C-Lese- oder -Schreibzugriff auf dem Kanal: **Slave Address** (hex), **Mod
 
 > **Hinweis:** Die Kanalbefehle verwenden diese NATS-Topics: `vision.channel.getFirstFrame`,
 > `vision.channel.powerEnable` / `vision.channel.powerDisable` (je nach **State**),
-> `vision.channel.sendI2CFile` (mit dem vollständigen Pfad der Datei), `vision.channel.getvoltage`,
+> `vision.channel.sendI2CFile` (mit dem vollständigen Pfad der Datei), `vision.channel.getVoltage`,
 > `vision.channel.getCurrent` und `vision.channel.sendI2C`. Die I2C-Antwort erscheint hexadezimal
 > und dezimal, z. B. `0x37 (55)`.
 

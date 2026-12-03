@@ -197,7 +197,7 @@ with sync_playwright() as p:
     chan = {"cameraModel": "Capture_Camera", "channelName": "Front"}
     # Get first frame / voltage / current: the values of the replies
     for btn, subject, testid, value in [(("First valid frame", "Execute"), "vision.channel.getFirstFrame", "first-frame-time", "123.900"),
-                                        (("Power measurements", "Get Voltage"), "vision.channel.getvoltage", "voltage", "9.730"),
+                                        (("Power measurements", "Get Voltage"), "vision.channel.getVoltage", "voltage", "9.730"),
                                         (("Power measurements", "Get Current"), "vision.channel.getCurrent", "current", "0.730")]:
         chs.locator(".run-card", has_text=btn[0]).locator(".btn", has_text=btn[1]).click()
         page.wait_for_function(f"() => document.querySelector('[data-testid={testid}]').innerText.startsWith('{value}')")
@@ -252,6 +252,10 @@ with sync_playwright() as p:
         "SELECT * FROM measurement_data WHERE device = 'Front' AND record = 'I2C_RegisterMonitor' ORDER BY timestamp DESC LIMIT 5000;",
         "return_data": True}}, q
     assert "failed" in log.get_by_test_id("log-meta").inner_text(), "the fake logs a failing monitor"
+    # a manual Fetch is listed in the Backend tab with the SQL it sent
+    page.wait_for_selector(".backend-entry .be-title:has-text('Register Monitoring – Front:')", state="attached")
+    entry = page.locator(".backend-entry", has=page.locator(".be-title", has_text="Register Monitoring – Front:")).first
+    assert "row(s)" in entry.locator(".be-title").inner_text() and "I2C_RegisterMonitor" in (entry.text_content() or ""), (entry.text_content() or "")[:300]
     first = log.locator(".log-row[data-row='0']").inner_text()
     assert "0x6D 0x81 0xC0" in first and "0x33" in first and "FRAME_COUNTER" in first and "Passed" in first, first
     assert log.locator(".log-row.bad").count() > 0

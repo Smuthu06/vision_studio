@@ -76,7 +76,7 @@ function StatusCell({ status }: { status: string }) {
 /** One log tab: fetch bar + (chart) + table. */
 export function I2cLogPage({ kind, state, sensors, onState, onFetch }: {
   kind: LogKind; state: LogTabState; sensors: SensorLimits[];
-  onState: (patch: Partial<LogTabState>) => void; onFetch: () => Promise<void>;
+  onState: (patch: Partial<LogTabState>) => void; onFetch: (manual?: boolean) => Promise<void>;
 }) {
   // Auto fetch while this tab is shown; never two requests at once.
   const fetchRef = useRef(onFetch);
@@ -125,7 +125,7 @@ export function I2cLogPage({ kind, state, sensors, onState, onFetch }: {
               value={Number.isFinite(state.interval) ? state.interval : ""}
               onChange={(e) => onState({ interval: e.target.value === "" ? NaN : Math.max(1, Math.round(Number(e.target.value))) })} />
           </label>
-          <button className="btn btn-primary run-exec" disabled={state.busy} aria-busy={state.busy} onClick={() => void onFetch()} data-testid="log-fetch">
+          <button className="btn btn-primary run-exec" disabled={state.busy} aria-busy={state.busy} onClick={() => void onFetch(true)} data-testid="log-fetch">
             <Icon name={state.busy ? "spinner" : "download"} size={15} className={state.busy ? "spin" : undefined} />Fetch
           </button>
         </div>

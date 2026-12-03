@@ -57,7 +57,7 @@ describe("vision backend commands", () => {
   it("builds and reads the channel commands of the specification", () => {
     expect(channelPayload("sample", "front")).toEqual({ cameraModel: "sample", channelName: "front" });
     expect(TOPIC.getFirstFrame).toBe("vision.channel.getFirstFrame");
-    expect(TOPIC.getVoltage).toBe("vision.channel.getvoltage");
+    expect(TOPIC.getVoltage).toBe("vision.channel.getVoltage");
     expect(TOPIC.getCurrent).toBe("vision.channel.getCurrent");
     const ff = readCommandReply('{"code":200, "data":{"cameraModel":"sample","channelName":"front", "first frame":123.9}}');
     expect(ff.ok).toBe(true);

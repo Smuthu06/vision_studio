@@ -356,7 +356,7 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
 | | Start / Stop | `vision.start.pulse` / `vision.stop.pulse` | `{"cameraModel":"sample","channelName":"front"}` |
 | Channel › Status | Connect | `vision.channel.connect` | `{"cameraModels":"sample","channelNames":["front"]}` |
 | | First valid frame › Execute | `vision.channel.getFirstFrame` | `{"cameraModel":"sample","channelName":"front"}` → `data["first frame"]` (ms) |
-| | Get Voltage / Get Current | `vision.channel.getvoltage` / `vision.channel.getCurrent` | same → `data.voltage` (V) / `data.current` (A) |
+| | Get Voltage / Get Current | `vision.channel.getVoltage` / `vision.channel.getCurrent` | same → `data.voltage` (V) / `data.current` (A) |
 | | Send file › Execute | `vision.channel.sendI2CFile` | `{"cameraModel":…,"channelName":…,"filepath":"<full path of the .txt>"}`; success lights *Completed?* |
 | | Camera power › Execute | `vision.channel.powerEnable` / `vision.channel.powerDisable` (by State) | `{"cameraModel":"sample","channelName":"front"}` → `data.response` shown in Response |
 | Channel › I2C Transaction | Execute | `vision.channel.sendI2C` | `{"i2c":[{"operation":"Read","slave":"0x5E","bit":"","data":"AC03","number_of_bits_to_read":1,"mode":"8 Bit","mask":"","expectation":"","name":""}],"cameraModel":…,"channelName":…}` → `{"response":[{…,"response":[55]}]}`, shown as `0x37 (55)` |
@@ -416,6 +416,9 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
   `{"query":"SELECT * FROM measurement_data WHERE device = '<Channel Name>' AND record = '<record>' ORDER BY timestamp DESC LIMIT 5000;","return_data":true}`
   with record `I2C_Transaction`, `I2C_RegisterMonitor`, `I2C_Error_Count` or `I2C_Temperature`.
   * The reply is the list of rows. `metadata` may be JSON or JSON text holding JSON (double-encoded).
+  * *Fetch* (and *Refresh* in Frame Analysis) lists the query in the Backend tab: the SQL sent,
+    the number of rows and the start of the reply. Auto fetch only lists failures. An empty reply
+    counts as no rows.
   * The tables are virtualized, so 10 000 rows stay fast.
   * Temperature limits come from the row's `metadata.config` (`Min Limit` / `Max Limit`), else from
     the tester's Temperature Monitor row whose *Description* matches the sensor name

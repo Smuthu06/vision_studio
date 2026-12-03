@@ -23,7 +23,7 @@ import argparse, asyncio, json, os, time
 SUBJECT = "vision.loadTesterConfig"
 COMMANDS = {"vision.channel.connect", "vision.logging.startStop", "vision.logging.pauseResume", "vision.channel.i2cCheck",
             "vision.start.pulse", "vision.stop.pulse", "vision.set.pulse.configuration",
-            "vision.channel.getFirstFrame", "vision.channel.getvoltage", "vision.channel.getCurrent",
+            "vision.channel.getFirstFrame", "vision.channel.getVoltage", "vision.channel.getCurrent",
             "vision.channel.sendI2CFile", "vision.channel.sendI2C", "vision.channel.powerEnable", "vision.channel.powerDisable",
             "vision.measurements.query_measurements", "vision.channel.frameGrab", "vision.image.refresh", "vision.show.imageDisplay",
             "vision.image.getELInfo", "vision.image.saveEL"}
@@ -235,8 +235,8 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
             data = {"cameraModels": p.get("cameraModels"), "channelNames": names, "status": "connected",
                     "first frame": [round(123.94 + 0.09 * i, 2) for i in range(len(names))]}
             body = '{"code":200,{"data":' + json.dumps(data) + "}}"   # malformed, as in the specification
-    elif subject in ("vision.channel.getFirstFrame", "vision.channel.getvoltage", "vision.channel.getCurrent"):
-        key, value = {"vision.channel.getFirstFrame": ("first frame", 123.9), "vision.channel.getvoltage": ("voltage", 9.73),
+    elif subject in ("vision.channel.getFirstFrame", "vision.channel.getVoltage", "vision.channel.getCurrent"):
+        key, value = {"vision.channel.getFirstFrame": ("first frame", 123.9), "vision.channel.getVoltage": ("voltage", 9.73),
                       "vision.channel.getCurrent": ("current", 0.73)}[subject]
         data = {"cameraModel": p.get("cameraModel"), "channelName": p.get("channelName")}
         body = json.dumps({"code": 500, "data": {**data, "status": "no power supply"}} if bad else {"code": 200, "data": {**data, key: value}})
