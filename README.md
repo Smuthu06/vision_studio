@@ -125,6 +125,18 @@ Rebuilding keeps an existing `VisionStudio.ini` and `ui_config.json`, so your se
 `windows-portable` GitHub workflow runs this same script on a Windows runner, smoke-tests
 web mode, and offers the portable folder as a download.
 
+**Build fails with `SSL connect error … CRYPT_E_NO_REVOCATION_CHECK` while "Updating crates.io
+index"?** The first build downloads the Rust packages, and some company networks block the
+certificate revocation check Windows does for every HTTPS connection. Tell Cargo to skip that
+check (the connection stays encrypted and the certificate is still verified), then build again:
+
+```powershell
+$env:CARGO_HTTP_CHECK_REVOKE = "false"     # this window only
+# or for good: add these two lines to %USERPROFILE%\.cargo\config.toml
+#   [http]
+#   check-revoke = false
+```
+
 ### One exe, two modes: `VisionStudio.ini`
 
 The exe reads `VisionStudio.ini` from its own folder (template: `config/vision-studio.ini`):

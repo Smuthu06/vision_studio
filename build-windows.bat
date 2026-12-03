@@ -123,8 +123,13 @@ if "%WANT_INSTALLER%"=="1" (
 )
 call npx tauri build !BUNDLE_ARGS!
 if errorlevel 1 (
-    echo [ERROR] The build failed. If the linker ^(link.exe^) is missing, install
-    echo         Visual Studio Build Tools with "Desktop development with C++".
+    echo [ERROR] The build failed. Look at the first "error:" above:
+    echo   * "SSL connect error" / "CRYPT_E_NO_REVOCATION_CHECK" while "Updating crates.io index":
+    echo       your network blocks the certificate revocation check. Run once in PowerShell
+    echo         $env:CARGO_HTTP_CHECK_REVOKE = "false"
+    echo       and build again, or add  [http] check-revoke = false  to %%USERPROFILE%%\.cargo\config.toml
+    echo   * linker ^(link.exe^) not found: install Visual Studio Build Tools with
+    echo       "Desktop development with C++".
     goto :fail
 )
 if not exist "%EXE_SRC%" (
