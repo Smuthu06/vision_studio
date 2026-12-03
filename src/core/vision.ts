@@ -292,9 +292,14 @@ export const frameGrabPayload = (cameraModel: string, channelName: string, type:
   ({ cameraModels: cameraModel, channelName, type, path });
 /** Refresh Image and Get EL Info (keys as specified: cameraModels). */
 export const imagePayload = (cameraModel: string, channelName: string) => ({ cameraModels: cameraModel, channelName });
-/** Show Image: switch the backend's image display (shared memory) to this virtual channel; "vc0", "vc1", … */
-export const showImagePayload = (cameraModel: string, channelName: string, vc: number) =>
-  ({ cameraModels: cameraModel, channelName, virtualChannel: `vc${vc}` });
+/** Refresh Image, as the CTP's own UI sends it: key cameraModel. */
+export const refreshPayload = (cameraModel: string, channelName: string) => ({ cameraModel, channelName });
+/**
+ * Show Image, as the CTP's own UI sends it: switch the backend's image display (shared memory)
+ * to this virtual channel, named by the VC's name (e.g. "Image").
+ */
+export const showImagePayload = (cameraModel: string, channelName: string, vcName: string) =>
+  ({ cameraModel, channelName, virtualChannel: vcName });
 /** Save Lines (keys as specified, including "number_of _frame"). */
 export const saveElPayload = (cameraModel: string, channelName: string, linePosition: number, frames: number) =>
   ({ cameraModel, channelName, line_position: linePosition, "number_of _frame": frames });
@@ -390,6 +395,8 @@ export function decodeLiveFrame(buf: ArrayBuffer): LiveFrame {
   if (buf.byteLength < 8) throw new Error("empty frame from the shared memory reader");
   const v = new DataView(buf);
   const width = v.getUint32(0, true), height = v.getUint32(4, true);
+  if (width === 0 && height === 0)        // the reader's "no frame", with the reason
+    throw new Error(new TextDecoder().decode(new Uint8Array(buf, 8)) || "no live image");
   if (buf.byteLength < 8 + width * height * 4) throw new Error(`short frame: ${width} × ${height} needs ${width * height * 4} bytes`);
   return { width, height, data: new Uint8ClampedArray(buf, 8, width * height * 4) };
 }

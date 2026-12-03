@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  TOPIC, frameGrabPayload, showImagePayload, refreshAllowed, vcImageSizes, decodeLiveFrame, imagePayload, readCommandReply, readElInfo, replyImage, replyPaths, saveElPayload, toCsv,
+  TOPIC, frameGrabPayload, showImagePayload, refreshPayload, refreshAllowed, vcImageSizes, decodeLiveFrame, imagePayload, readCommandReply, readElInfo, replyImage, replyPaths, saveElPayload, toCsv,
 } from "../core/vision";
 import { frameQuery, frameSeries, parseQueryReply } from "../core/measurements";
 
@@ -78,8 +78,9 @@ describe("virtual channel › Frame Analysis", () => {
 
 describe("show image", () => {
   it("names the virtual channel as vc<n>", () => {
-    expect(showImagePayload("sample", "front", 0)).toEqual({ cameraModels: "sample", channelName: "front", virtualChannel: "vc0" });
-    expect(showImagePayload("sample", "front", 3).virtualChannel).toBe("vc3");
+    // as the CTP's own UI sends it
+    expect(showImagePayload("MSIL_SVC", "CH1", "Image")).toEqual({ cameraModel: "MSIL_SVC", channelName: "CH1", virtualChannel: "Image" });
+    expect(refreshPayload("MSIL_SVC", "CH1")).toEqual({ cameraModel: "MSIL_SVC", channelName: "CH1" });
   });
 });
 
@@ -99,6 +100,8 @@ describe("live image", () => {
     const f = decodeLiveFrame(buf);
     expect([f.width, f.height, Array.from(f.data)]).toEqual([2, 1, [1, 2, 3, 255, 4, 5, 6, 255]]);
     expect(() => decodeLiveFrame(buf.slice(0, 12))).toThrow(/short frame/);
+    const none = new Uint8Array([0, 0, 0, 0, 0, 0, 0, 0, ...new TextEncoder().encode("does not exist yet")]).buffer;
+    expect(() => decodeLiveFrame(none)).toThrow("does not exist yet");
   });
 });
 

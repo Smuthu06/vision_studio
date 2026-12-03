@@ -28,6 +28,13 @@ impl Frame {
     }
 }
 
+/// "No frame": width = height = 0, then the reason as UTF-8 (desktop reader).
+pub fn error_bytes(msg: &str) -> Vec<u8> {
+    let mut out = vec![0u8; 8];
+    out.extend_from_slice(msg.as_bytes());
+    out
+}
+
 /// Largest frame accepted: 16384 × 16384 pixels.
 const MAX_SIDE: u32 = 16384;
 /// Windows maps memory in pages, so the size it reports is rounded up to a page.
@@ -195,6 +202,13 @@ mod tests {
         assert_eq!(bgra_to_rgba(&px), vec![0x10, 0x20, 0x30, 255]);
         // alpha is forced opaque
         assert_eq!(bgra_to_rgba(&0x0010_2030u32.to_le_bytes())[3], 255);
+    }
+
+    #[test]
+    fn reports_no_frame_in_band() {
+        let b = error_bytes("not yet");
+        assert_eq!(&b[..8], &[0; 8]);
+        assert_eq!(std::str::from_utf8(&b[8..]).unwrap(), "not yet");
     }
 
     #[test]

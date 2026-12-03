@@ -486,7 +486,7 @@ En modo Run, el **I2C Worker** de un canal tiene las páginas **Configuration**,
 **I2C Transactions**, **Register Monitoring**, **Error Count** y **Temperature**. Muestran lo que
 el backend registra para este canal en su base de datos de mediciones:
 
-* **Fetch Options** (**Latest 5000**, **Latest 10000** o **All**), **Enable Auto Fetch?** con
+* **Fetch Options** (**Latest 500**, **Latest 5000**, **Latest 10000** o **All**), **Enable Auto Fetch?** con
   **Interval (Sec)** y **Fetch**. Cada página envía una consulta en
   `vision.measurements.query_measurements` por las filas de este canal (el **Channel Name**) y las
   muestra de la más reciente a la más antigua. La obtención automática funciona mientras la página
@@ -512,7 +512,8 @@ En el modo Run, un **canal virtual** tiene las páginas **Configuration**, **Ima
   (big endian, `.bin`). El backend guarda ambos en la carpeta de **Save to**, una carpeta en la PC
   del backend (predeterminada `C:\log`; Vision Studio recuerda la última).
 * Al seleccionar un canal virtual en el modo Run, Vision Studio cambia la visualización de imagen
-  del backend a ese canal. **Show Image** lo hace de nuevo manualmente.
+  del backend a ese canal. **Show Image** lo hace de nuevo manualmente. Cuando el **Streaming Mode**
+  del canal es **Single**, se envía enseguida un **Refresh Image** para mostrar el cuadro del nuevo canal.
 * Con **Live** activado, el visor muestra la imagen en vivo del backend, redibujada cada 33 ms
   desde su memoria compartida en esta PC. El ancho y el alto vienen del canal virtual en la
   configuración del probador. Desactive **Live** para ver la última imagen guardada.

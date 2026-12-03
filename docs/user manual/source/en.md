@@ -462,7 +462,7 @@ In Run mode the **I2C Worker** of a channel has the pages **Configuration**,
 **I2C Transactions**, **Register Monitoring**, **Error Count** and **Temperature**. They show what
 the backend logs for this channel in its measurement database:
 
-* **Fetch Options** (**Latest 5000**, **Latest 10000** or **All**), **Enable Auto Fetch?** with
+* **Fetch Options** (**Latest 500**, **Latest 5000**, **Latest 10000** or **All**), **Enable Auto Fetch?** with
   **Interval (Sec)**, and **Fetch**. Each page sends a query on
   `vision.measurements.query_measurements` for the rows of this channel (the **Channel Name**) and
   shows them newest first. Auto fetch runs while the page is shown.
@@ -487,7 +487,8 @@ In Run mode a **virtual channel** has the pages **Configuration**, **Image Displ
   Both are saved by the backend in the folder of **Save to**, a folder on the backend PC
   (default `C:\log`; Vision Studio remembers the last one).
 * When you select a virtual channel in Run mode, Vision Studio switches the backend's image
-  display to it. **Show Image** does this again by hand.
+  display to it. **Show Image** does this again by hand. When the channel's **Streaming Mode** is
+  **Single**, a **Refresh Image** follows right away, so the new channel's frame is shown.
 * With **Live** on, the viewer shows the backend's live image, redrawn every 33 ms from its shared
   memory on this PC. The width and height come from the virtual channel in the tester
   configuration. Turn **Live** off to see the last saved image instead.

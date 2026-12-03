@@ -106,13 +106,19 @@ fn manual_open(manuals: State<'_, Arc<manual::Manuals>>, code: String) -> Result
 }
 
 /// Image Display (desktop mode): the current frame of the backend's shared memory, as
-/// width, height (u32 LE) + RGBA. `sizes`: candidate [width, height] from the tester configuration.
+/// width, height (u32 LE) + RGBA; no frame → width = height = 0 + the reason (UTF-8).
+/// `sizes`: candidate [width, height] from the tester configuration.
+/// Always a raw Response (not a Result), so the frame reaches the page as bytes, never as JSON.
 #[tauri::command]
-async fn shm_read(cfg: State<'_, Config>, sizes: Vec<(u32, u32)>) -> Result<tauri::ipc::Response, String> {
-    let name = cfg.shared_memory.clone();
-    tauri::async_runtime::spawn_blocking(move || shm::read(&name, &sizes).map(|f| tauri::ipc::Response::new(f.into_bytes())))
-        .await
-        .map_err(|e| e.to_string())?
+async fn shm_read(app: tauri::AppHandle, sizes: Vec<(u32, u32)>) -> tauri::ipc::Response {
+    let name = app.state::<Config>().shared_memory.clone();
+    let bytes = tauri::async_runtime::spawn_blocking(move || match shm::read(&name, &sizes) {
+        Ok(frame) => frame.into_bytes(),
+        Err(msg) => shm::error_bytes(&msg),
+    })
+    .await
+    .unwrap_or_else(|e| shm::error_bytes(&e.to_string()));
+    tauri::ipc::Response::new(bytes)
 }
 
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};

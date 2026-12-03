@@ -104,6 +104,7 @@ async def backend(payload: bytes, reply: str | None):
             known.clear()
             known.update(frame_counts(payload))
             image_sizes.clear()
+            VC_NAMES.clear()
             image_sizes.update(vc_image_sizes(payload))
             streaming.clear()
         except Exception as e:  # not a tester configuration
@@ -126,6 +127,7 @@ def frame_counts(payload: bytes) -> dict:
 
 known = {}         # from the last tester configuration
 image_sizes = {}   # (cameraModel, channel, vc number) → (width, height), from the last tester configuration
+VC_NAMES = {}      # (cameraModel, channel, vc name) → vc number
 
 
 def vc_image_sizes(payload: bytes) -> dict:
@@ -144,6 +146,7 @@ def vc_image_sizes(payload: bytes) -> dict:
                     if w and h:
                         num = int(str(vc.get("virtualChannel", n)).upper().lstrip("VC") or n)
                         out[(c.get("name", ""), side.get("channelName", ""), num)] = (int(w), int(h))
+                        VC_NAMES[(c.get("name", ""), side.get("channelName", ""), str(vc.get("name", "")))] = num
     return out
 
 
@@ -264,9 +267,14 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
             path = grab(p)
             body = json.dumps({"status": 200, "data": {"cameraModel": p.get("cameraModels"), "data": [{"channel": p.get("channelName"), "": path}]}})
     elif subject == "vision.show.imageDisplay":
+        cam = p.get("cameraModel", p.get("cameraModels", ""))
+        name = str(p.get("virtualChannel", ""))
+        num = VC_NAMES.get((cam, p.get("channelName", ""), name))      # the VC's name (CTP UI), or vc0 / VC0
+        if num is None:
+            digits = name.lower().lstrip("vc")
+            num = int(digits) if digits.isdigit() else 0
         if not bad:
-            vcn = str(p.get("virtualChannel", "vc0")).lower().lstrip("vc")
-            show_image(p.get("cameraModels", ""), p.get("channelName", ""), int(vcn) if vcn.isdigit() else 0)
+            show_image(cam, p.get("channelName", ""), num)
         body = json.dumps({"status": 500, "data": {"status": "no such virtual channel"}} if bad
                           else {"status": 200, "data": {"status": "image display switched", "virtualChannel": p.get("virtualChannel")}})
     elif subject == "vision.image.refresh":

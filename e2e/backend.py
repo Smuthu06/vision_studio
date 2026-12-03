@@ -249,7 +249,7 @@ with sync_playwright() as p:
     page.wait_for_function("() => /\\d+ rows/.test(document.querySelector('[data-testid=log-meta]').innerText)")
     q = commands()[-1]
     assert q == {"subject": "vision.measurements.query_measurements", "payload": {"query":
-        "SELECT * FROM measurement_data WHERE device = 'Front' AND record = 'I2C_RegisterMonitor' ORDER BY timestamp DESC LIMIT 5000;",
+        "SELECT * FROM measurement_data WHERE device = 'Front' AND record = 'I2C_RegisterMonitor' ORDER BY timestamp DESC LIMIT 500;",
         "return_data": True}}, q
     assert "failed" in log.get_by_test_id("log-meta").inner_text(), "the fake logs a failing monitor"
     # a manual Fetch is listed in the Backend tab with the SQL it sent
@@ -320,7 +320,12 @@ with sync_playwright() as p:
     assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Image Display", "Embedded Line Info", "Frame Analysis"]
     # selecting the virtual channel switches the backend's image display to it…
     page.wait_for_function("() => /Live · \\d/.test(document.querySelector('[data-testid=live-state]')?.innerText ?? '')", timeout=15000)
-    assert {"subject": "vision.show.imageDisplay", "payload": {"cameraModels": "Capture_Camera", "channelName": "Front", "virtualChannel": "vc0"}} in commands()
+    # as the CTP's own UI: cameraModel, the VC's name; then (Single streaming mode) a refresh
+    show = {"subject": "vision.show.imageDisplay", "payload": {"cameraModel": "Capture_Camera", "channelName": "Front", "virtualChannel": "Front"}}
+    refresh = {"subject": "vision.image.refresh", "payload": {"cameraModel": "Capture_Camera", "channelName": "Front"}}
+    page.wait_for_function("() => /Refreshed/.test(document.querySelector('[data-testid=image-message]')?.innerText ?? '')", timeout=15000)
+    sent = commands()
+    assert show in sent and refresh in sent and sent.index(refresh) > sent.index(show), sent[-4:]
     # …and the live image comes from the shared memory, sized by the tester configuration (debayer 1632 × 1290)
     page.wait_for_timeout(2000)
     live_fps = float(re.search(r"([\d.]+) fps", page.get_by_test_id("live-state").inner_text()).group(1))
@@ -354,13 +359,17 @@ with sync_playwright() as p:
     page.wait_for_function("() => /Saved 4 file/.test(document.querySelector('[data-testid=image-message]').innerText)", timeout=10000)
     assert [c["payload"]["type"] for c in commands()[n:]] == ["Image", "Raw_BigEndian"] * 2, commands()[n:]
     assert len(glob.glob(os.path.join(grabs, "*.bmp"))) == 3 and len(glob.glob(os.path.join(grabs, "*.bin"))) == 3
+    n = len(commands())
     page.get_by_test_id("show-image").click()
-    page.wait_for_function("() => /switched/.test(document.querySelector('[data-testid=image-message]').innerText)")
-    assert commands()[-1] == {"subject": "vision.show.imageDisplay", "payload": {"cameraModels": "Capture_Camera", "channelName": "Front", "virtualChannel": "vc0"}}, commands()[-1]
+    for _ in range(50):
+        if len(commands()) >= n + 2: break
+        page.wait_for_timeout(100)
+    assert commands()[n:n + 2] == [show, refresh], commands()[n:]
+    page.wait_for_function("() => document.querySelector('[data-testid=refresh-image]')?.getAttribute('aria-busy') !== 'true'")
     assert page.get_by_test_id("refresh-image").is_enabled(), "Refresh Image: the Front channel streams in Single mode"
     page.get_by_test_id("refresh-image").click()
     page.wait_for_function("() => /Refreshed/.test(document.querySelector('[data-testid=image-message]').innerText)")
-    assert commands()[-1] == {"subject": "vision.image.refresh", "payload": {"cameraModels": "Capture_Camera", "channelName": "Front"}}, commands()[-1]
+    assert commands()[-1] == refresh, commands()[-1]
     page.screenshot(path=f"{OUT}/run_vc_image.png")
     # Embedded Line Info: tables from the reply; Save Lines with position and # of lines
     page.locator(".run-page", has_text="Embedded Line Info").click()

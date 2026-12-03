@@ -25,7 +25,7 @@ import type { PagedType } from "./ui/Editor";
 import {
   TOPIC, channelPayload, connectPayload, firstFrames, i2cResponseText, replyNumber, sendI2cFilePayload, sendI2cPayload, frameInfoSubject, i2cCheckPayload, loggingPayload, parseFrameInfo, pulseConfigPayload,
   pulsePayload, readCommandReply, subjectToken, type CommandReply,
-  frameGrabPayload, imagePayload, showImagePayload, readElInfo, replyImage, replyPaths, saveElPayload, toCsv, type GrabType,
+  frameGrabPayload, imagePayload, refreshPayload, showImagePayload, readElInfo, replyImage, replyPaths, saveElPayload, toCsv, type GrabType,
   vcImageSizes, refreshAllowed, wireSubject,
 } from "./core/vision";
 import { Editor, type FocusRequest } from "./ui/Editor";
@@ -821,9 +821,11 @@ function Studio() {
         }
         case "showImage": {
           const ch = idx.ancestor(node, "testerChannel");
-          const reply = await command(title, TOPIC.showImage, showImagePayload(camName, String(ch?.params.channelName ?? ""), Number(node.params.virtualChannel) || 0));
+          const reply = await command(title, TOPIC.showImage, showImagePayload(camName, String(ch?.params.channelName ?? ""), String(node.params.name ?? "")));
           if (!reply) { onVc(node.id, { imageMessage: "No reply from the backend" }); break; }
           if (!reply.ok) { onVc(node.id, { imageMessage: `Refused: ${reply.message}` }); break; }
+          // Single streaming mode: the backend writes a frame on Refresh – take one now, as the CTP's UI does
+          if (refreshAllowed(ch?.params.streamingMode)) window.setTimeout(() => void runCommand(node, "refreshImage"), 0);
           if (!(await showReplyImage(node.id, reply, `Image display switched to this virtual channel ${new Date().toLocaleTimeString()}`)))
             onVc(node.id, { imageMessage: `Image display switched to this virtual channel${reply.message ? `: ${reply.message}` : ""}` });
           break;
@@ -831,7 +833,7 @@ function Studio() {
         case "refreshImage": {
           const ch = idx.ancestor(node, "testerChannel");
           if (!refreshAllowed(ch?.params.streamingMode)) break;   // Single streaming mode only (the button is disabled)
-          const reply = await command(title, TOPIC.imageRefresh, imagePayload(camName, String(ch?.params.channelName ?? "")));
+          const reply = await command(title, TOPIC.imageRefresh, refreshPayload(camName, String(ch?.params.channelName ?? "")));
           if (!reply) { onVc(node.id, { imageMessage: "No reply from the backend" }); break; }
           if (!reply.ok) { onVc(node.id, { imageMessage: `Refused: ${reply.message}` }); break; }
           if (!(await showReplyImage(node.id, reply, `Refreshed ${new Date().toLocaleTimeString()}`)))

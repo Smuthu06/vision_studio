@@ -1,7 +1,7 @@
 /**
  * Run mode › I2C Worker: the measurement-log tabs (I2C Transactions, Register Monitoring,
  * Error Count Monitor, Temperature Monitoring). Each tab has the bench PC's fetch bar – Fetch
- * Options (Latest 5000 / Latest 10000 / All), Enable Auto Fetch?, Interval (Sec), Fetch – and a
+ * Options (Latest 500 / Latest 5000 / Latest 10000 / All), Enable Auto Fetch?, Interval (Sec), Fetch – and a
  * table; Temperature Monitoring also has a chart of the temperatures over time.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -21,7 +21,7 @@ export interface LogTabState {
   error: string | null;
   busy: boolean;
 }
-export const newLogTab = (): LogTabState => ({ limit: 5000, auto: false, interval: 1, rows: null, at: null, elapsedMs: null, error: null, busy: false });
+export const newLogTab = (): LogTabState => ({ limit: 500, auto: false, interval: 1, rows: null, at: null, elapsedMs: null, error: null, busy: false });
 
 interface Column<V> { key: string; label: string; width: string; get: (v: V, i: number) => ReactNode; num?: boolean; mono?: boolean }
 

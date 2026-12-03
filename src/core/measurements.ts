@@ -27,6 +27,7 @@ export const LOG_TITLE: Record<LogKind, string> = {
 };
 
 export const FETCH_OPTIONS = [
+  { label: "Latest 500", limit: 500 },
   { label: "Latest 5000", limit: 5000 },
   { label: "Latest 10000", limit: 10000 },
   { label: "All", limit: null },

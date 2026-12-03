@@ -362,8 +362,8 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
 | Channel › I2C Transaction | Execute | `vision.channel.sendI2C` | `{"i2c":[{"operation":"Read","slave":"0x5E","bit":"","data":"AC03","number_of_bits_to_read":1,"mode":"8 Bit","mask":"","expectation":"","name":""}],"cameraModel":…,"channelName":…}` → `{"response":[{…,"response":[55]}]}`, shown as `0x37 (55)` |
 | Virtual channel › Image Display | Save Image / Save Raw | `vision.channel.frameGrab` | `{"cameraModels":"sample","channelName":"front","type":"Image"` or `"Raw_BigEndian","path":"c:\\log"}` → `{"status":200,"data":{"cameraModel":…,"data":[{"channel":…,"":"c:\\log\\SVS-CH0_In (10).bmp"}]}}`; the saved file is listed and the image shown |
 | | Save Multiple | `vision.channel.frameGrab` × # of Images | Format BMP / RAW / BMP + RAW; one request after the other, stops at the first failure |
-| | Show Image | `vision.show.imageDisplay` | `{"cameraModels":"sample","channelName":"front","virtualChannel":"vc0"}`: switches the backend's image display (shared memory) to this virtual channel. Sent automatically when a virtual channel is selected in Run mode (reply not specified yet) |
-| | Refresh Image | `vision.image.refresh` | `{"cameraModels":…,"channelName":…}`; an image path or base64 image anywhere in the reply is shown. Enabled only when the channel's Streaming Mode is Single (disabled for Continuous) |
+| | Show Image | `vision.show.imageDisplay` | `{"cameraModel":"MSIL_SVC","channelName":"CH1","virtualChannel":"Image"}` (as the CTP's own UI: key `cameraModel`, the VC's **Name**): switches the backend's image display (shared memory) to this virtual channel. Sent automatically when a virtual channel is selected in Run mode; in Single streaming mode a Refresh follows right away, so the new channel's frame is written |
+| | Refresh Image | `vision.image.refresh` | `{"cameraModel":…,"channelName":…}` (key `cameraModel`, as the CTP's own UI); an image path or base64 image anywhere in the reply is shown. Enabled only when the channel's Streaming Mode is Single (disabled for Continuous) |
 | Virtual channel › Embedded Line Info | Get EL Info | `vision.image.getELInfo` | `{"cameraModels":…,"channelName":…}` → `{"code":200,"response":{"EL_Response":[{"Name","EL Data","Calculated Value"}],"EL Raw":[[…]],"Bitwise Monitoring":[{"Name","Hex Value","Binary Value","Errors"}]}}` |
 | | Save Lines | `vision.image.saveEL` | `{"cameraModel":…,"channelName":…,"line_position":1,"number_of _frame":1}` (keys as specified) → fills the EL table |
 
@@ -412,10 +412,10 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
   can be hidden.
 * **I2C worker log tabs** (Run mode): **I2C Transactions**, **Register Monitoring**,
   **Error Count** and **Temperature** (table + chart) show the backend's measurement log
-  (CTP DuckDB log format, table `measurement_data`). Each tab has *Fetch Options* (Latest 5000 /
-  Latest 10000 / All), *Enable Auto Fetch?* with *Interval (Sec)* (runs while the tab is shown) and
+  (CTP DuckDB log format, table `measurement_data`). Each tab has *Fetch Options* (Latest 500 (default) /
+  Latest 5000 / Latest 10000 / All), *Enable Auto Fetch?* with *Interval (Sec)* (runs while the tab is shown) and
   *Fetch*, which sends `vision.measurements.query_measurements`
-  `{"query":"SELECT * FROM measurement_data WHERE device = '<Channel Name>' AND record = '<record>' ORDER BY timestamp DESC LIMIT 5000;","return_data":true}`
+  `{"query":"SELECT * FROM measurement_data WHERE device = '<Channel Name>' AND record = '<record>' ORDER BY timestamp DESC LIMIT 500;","return_data":true}`
   with record `I2C_Transaction`, `I2C_RegisterMonitor`, `I2C_Error_Count` or `I2C_Temperature`.
   * The reply is the list of rows. `metadata` may be JSON or JSON text holding JSON (double-encoded).
   * *Fetch* (and *Refresh* in Frame Analysis) lists the query in the Backend tab: the SQL sent,
