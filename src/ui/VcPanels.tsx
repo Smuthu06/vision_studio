@@ -12,7 +12,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FRAME_SIGNALS, frameSeries, type FrameSignal, type LogRow, type SeriesPoint } from "../core/measurements";
-import { refreshAllowed, type ElInfo, type LiveFrame } from "../core/vision";
+import { frameSignature, refreshAllowed, type ElInfo, type LiveFrame } from "../core/vision";
 import { readLiveFrame } from "../platform";
 import { Icon, type UiIconName } from "./icons";
 import type { RunCommand } from "./RunPanels";
@@ -87,12 +87,16 @@ function useLiveImage(on: boolean, sizes: Array<[number, number]> | null) {
   const [frame, setFrame] = useState<LiveFrame | null>(null);
   const [error, setError] = useState("");
   const [fps, setFps] = useState<number | null>(null);
+  /** when the picture in the shared memory last changed (a new frame was written) */
+  const [changedAt, setChangedAt] = useState<Date | null>(null);
   const key = sizes ? sizes.map((s) => s.join("x")).join(",") : "";
   useEffect(() => {
     if (!on || !sizes) return;
     let stop = false;
     let timer: number | undefined;
     const times: number[] = [];
+    let sig: number | null = null;
+    setChangedAt(null);
     const tick = async () => {
       const t0 = performance.now();
       let wait = LIVE_EVERY_MS;
@@ -101,6 +105,8 @@ function useLiveImage(on: boolean, sizes: Array<[number, number]> | null) {
         if (stop) return;
         setFrame(f);
         setError("");
+        const sg = frameSignature(f);
+        if (sg !== sig) { sig = sg; setChangedAt(new Date()); }
         times.push(t0);
         while (times.length > 2 && t0 - times[0] > 1000) times.shift();
         setFps(times.length > 1 ? ((times.length - 1) * 1000) / (t0 - times[0]) : null);
@@ -117,7 +123,8 @@ function useLiveImage(on: boolean, sizes: Array<[number, number]> | null) {
     return () => { stop = true; window.clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, key]);
-  return { frame: on && sizes ? frame : null, error: on && sizes ? error : "", fps: on && sizes ? fps : null };
+  return { frame: on && sizes ? frame : null, error: on && sizes ? error : "", fps: on && sizes ? fps : null,
+    changedAt: on && sizes ? changedAt : null };
 }
 
 export function ImageDisplayPage({ state, onState, cmd, liveSizes, streamingMode }: {
@@ -171,7 +178,14 @@ export function ImageDisplayPage({ state, onState, cmd, liveSizes, streamingMode
             ? <span className={`live-state ${live.error ? "bad" : live.frame ? "ok" : ""}`} data-testid="live-state" title={live.error || undefined}>
                 {live.error ? "No live image" : live.frame ? `Live · ${live.fps !== null ? `${live.fps.toFixed(1)} fps` : "…"}` : "Waiting for the live image…"}
               </span>
-            : state.imagePath && <code className="muted vc-path" title={state.imagePath}>{state.imagePath}</code>}
+            : null}
+          {liveOn && !live.error && live.changedAt
+            ? <span className="muted" data-testid="live-changed"
+                title="Last time the picture in the shared memory changed. In Single streaming mode it changes only when the backend writes a frame (Refresh Image); in Continuous mode about 30 times a second.">
+                image changed {live.changedAt.toLocaleTimeString()}
+              </span>
+            : null}
+          {!liveOn && state.imagePath && <code className="muted vc-path" title={state.imagePath}>{state.imagePath}</code>}
         </div>
         {liveOn && live.error && <div className="log-meta bad" data-testid="live-error">{live.error}</div>}
         {liveOn

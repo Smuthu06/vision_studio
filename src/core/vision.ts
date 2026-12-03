@@ -391,6 +391,17 @@ export function vcImageSizes(vc: Json): Array<[number, number]> {
 }
 
 /** The reader's answer: width, height (u32 little endian), then width × height × 4 RGBA bytes. */
+/**
+ * Cheap fingerprint of a frame (size + ~4096 sampled bytes, FNV-1a), to tell whether the shared
+ * memory holds a new picture: in Single streaming mode it changes only when the backend writes a frame.
+ */
+export function frameSignature(f: LiveFrame): number {
+  let h = (0x811c9dc5 ^ f.width ^ (f.height << 16)) >>> 0;
+  const d = f.data, step = Math.max(1, Math.floor(d.length / 4096));
+  for (let i = 0; i < d.length; i += step) h = Math.imul(h ^ d[i], 0x01000193) >>> 0;
+  return h;
+}
+
 export function decodeLiveFrame(buf: ArrayBuffer): LiveFrame {
   if (buf.byteLength < 8) throw new Error("empty frame from the shared memory reader");
   const v = new DataView(buf);

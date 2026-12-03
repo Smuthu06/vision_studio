@@ -331,6 +331,7 @@ with sync_playwright() as p:
     live_fps = float(re.search(r"([\d.]+) fps", page.get_by_test_id("live-state").inner_text()).group(1))
     print(f"  live image: {live_fps} fps")
     assert live_fps >= 5, live_fps   # CI runners have no GPU and little CPU; the value is printed
+    assert re.match(r"image changed \d", page.get_by_test_id("live-changed").inner_text()), page.get_by_test_id("live-changed").inner_text()
     vb = page.locator(".viewer-box").bounding_box()
     page.locator(".viewer-box").hover(position={"x": vb["width"] / 2, "y": vb["height"] * 0.7})
     m = re.search(r"(\d+) × (\d+) px.*x (\d+), y (\d+) · RGB \((\d+), (\d+), (\d+)\)", page.get_by_test_id("viewer-status").inner_text())
@@ -347,7 +348,7 @@ with sync_playwright() as p:
     assert commands()[n]["subject"] == "vision.channel.frameGrab" and commands()[n]["payload"] == {
         "cameraModels": "Capture_Camera", "channelName": "Front", "type": "Image", "path": grabs}, commands()[n]
     page.locator(".viewer-box").hover(position={"x": 300, "y": 200})
-    assert "RGB (" in page.get_by_test_id("viewer-status").inner_text(), "pixel value under the pointer"
+    page.wait_for_function("() => document.querySelector('[data-testid=viewer-status]').innerText.includes('RGB (')", timeout=5000)  # pixel value under the pointer
     n = len(commands())
     page.locator(".btn", has_text="Save Raw").click()
     page.wait_for_function("() => /\\.bin/.test(document.querySelector('[data-testid=saved-files]')?.innerText ?? '')")
