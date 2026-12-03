@@ -379,8 +379,11 @@ with sync_playwright() as p:
     # Frame Analysis: FPS, Frame Counter, Width, Height from the measurement log
     page.locator(".run-page", has_text="Frame Analysis").click()
     page.wait_for_function("() => /points of Front VC0/.test(document.querySelector('[data-testid=frames-meta]').innerText)", timeout=10000)
-    q = commands()[-1]
-    assert q["subject"] == "vision.measurements.query_measurements" and "record = 'Frame_Measurement'" in q["payload"]["query"] and "'Front_FPS'" in q["payload"]["query"], q
+    # one query per signal: device = Channel Name, units = FrameRate / FPGACounter / Width / Height, LIMIT 500
+    qs = sorted(c["payload"]["query"] for c in commands() if c["subject"] == "vision.measurements.query_measurements" and "Frame_Measurement" in c["payload"]["query"])
+    for units in ("FrameRate", "FPGACounter", "Width", "Height"):
+        want = f"SELECT * FROM measurement_data WHERE device = 'Front' AND record = 'Frame_Measurement' AND units = '{units}' ORDER BY timestamp DESC LIMIT 500;"
+        assert want in qs, (want, qs[-4:])
     assert page.locator(".mini-chart").count() == 4
     page.locator(".mini-chart").first.locator("svg").hover(position={"x": 400, "y": 80})
     assert page.get_by_test_id("cursor-Width").inner_text() == "1,280 px"

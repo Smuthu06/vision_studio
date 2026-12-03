@@ -50,14 +50,18 @@ describe("virtual channel › Embedded Line Info", () => {
 
 describe("virtual channel › Frame Analysis", () => {
   it("queries 500 points of the four signals of the channel", () => {
-    expect(frameQuery("CH0")).toBe("SELECT * FROM measurement_data WHERE record = 'Frame_Measurement' AND measurement_type IN "
-      + "('CH0_FPS', 'CH0_Frame Counter', 'CH0_Width', 'CH0_Height') ORDER BY timestamp DESC LIMIT 2000;");
+    expect(frameQuery("CH0", "Width")).toBe("SELECT * FROM measurement_data WHERE device = 'CH0' AND record = 'Frame_Measurement' "
+      + "AND units = 'Width' ORDER BY timestamp DESC LIMIT 500;");
+    expect(frameQuery("CH0", "FPS")).toContain("units = 'FrameRate'");
+    expect(frameQuery("CH0", "Frame Counter")).toContain("units = 'FPGACounter'");
+    expect(frameQuery("CH0", "Height")).toContain("units = 'Height'");
   });
 
   it("turns the rows into one series per signal, oldest first, for this VC", () => {
     const meta = (vc: number) => JSON.stringify({ Height: 960, Width: 1280, FPS: 30.02, VC: vc, "Frame Counter": 1234 });
+    const UNITS: Record<string, string> = { FPS: "FrameRate", Width: "Width", Height: "Height", "Frame Counter": "FPGACounter" };
     const row = (type: string, v: number, t: string, vc = 0) => ({ uuid: "", timestamp: `2026-10-29 10:09:${t}`, measurement_type: type,
-      measurement_value: v, status: "Passed", units: "FrameRate", socket_id: 0, dut_id: "", device: "", record: "Frame_Measurement", metadata: meta(vc) });
+      measurement_value: v, status: "Passed", units: UNITS[type.slice(4)], socket_id: 0, dut_id: "", device: "CH0", record: "Frame_Measurement", metadata: meta(vc) });
     const rows = parseQueryReply(JSON.stringify([row("CH0_FPS", 30.1, "15.0"), row("CH0_FPS", 30.0, "14.5"), row("CH0_Width", 1280, "14.5"),
       row("CH0_FPS", 15, "14.5", 1), row("CH0_Frame Counter", 1234, "14.5")]));
     const s = frameSeries(rows, "CH0", 0);
@@ -66,6 +70,9 @@ describe("virtual channel › Frame Analysis", () => {
     expect(s["Frame Counter"][0].value).toBe(1234);
     expect(s.Height).toEqual([]);
     expect(frameSeries(rows, "CH0", 1).FPS.map((p) => p.value)).toEqual([15]);
+    // the signal comes from units, whatever measurement_type says
+    const odd = parseQueryReply(JSON.stringify([{ ...row("CH0_FPS", 1280, "16.0"), measurement_type: "CH0_X", units: "Width" }]));
+    expect(frameSeries(odd, "CH0", 0).Width.map((p) => p.value)).toEqual([1280]);
   });
 });
 

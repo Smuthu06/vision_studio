@@ -18,7 +18,7 @@ import {
   COMMAND_TITLE, NOT_YET, i2cPath, newCameraRun, newChannelRun, noLive, type CameraRun, type ChannelRun, type LiveFrames, type PulseRun,
   type RunCommand, type RunPage,
 } from "./ui/RunPanels";
-import { LOG_TITLE, QUERY_TOPIC, buildQuery, frameQuery, parseQueryReply, queryPayload, type LogKind } from "./core/measurements";
+import { FRAME_SIGNALS, LOG_TITLE, QUERY_TOPIC, buildQuery, frameQuery, parseQueryReply, queryPayload, type LogKind } from "./core/measurements";
 import { DEFAULT_FOLDER, newVcRun, type VcRun } from "./ui/VcPanels";
 import { newLogTab, type LogTabState } from "./ui/LogPanels";
 import type { PagedType } from "./ui/Editor";
@@ -632,22 +632,33 @@ function Studio() {
     if ((vcRunsRef.current[vc.id] ?? newVcRun()).frameBusy) return;
     if (!device) { onVc(vc.id, { frameError: "The channel has no Channel Name to query the log by" }); return; }
     onVc(vc.id, { frameBusy: true });
-    const query = frameQuery(device);
-    const r = await natsRequest(QUERY_TOPIC, JSON.stringify(queryPayload(query)));
-    if (!r.ok) {
-      onVc(vc.id, { frameBusy: false, frameError: r.failure.message });
-      if (manual) log({ level: "error", title: `Frame Analysis – ${device}: ${r.failure.message}`, subject: QUERY_TOPIC, server: r.failure.server, body: `Request\n${JSON.stringify(queryPayload(query))}` });
-      return;
-    }
-    try {
-      const rows = parseQueryReply(r.reply.payload);
-      onVc(vc.id, { frameBusy: false, frameRows: rows, frameAt: Date.now(), frameElapsed: r.reply.elapsedMs, frameError: null });
-      if (manual) logQuery(`Frame Analysis – ${device}`, query, r.reply, rows.length);
-    } catch (e) {
-      onVc(vc.id, { frameBusy: false, frameError: `The backend's reply: ${(e as Error).message}` });
-      log({ level: "error", title: `Frame Analysis – ${device}: ${(e as Error).message}`, subject: QUERY_TOPIC, server: r.reply.server,
-        elapsedMs: r.reply.elapsedMs, body: `Request\n${JSON.stringify(queryPayload(query))}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
-    }
+    const t0 = performance.now();
+    // one query per signal (units = FrameRate / FPGACounter / Width / Height), sent together
+    const results = await Promise.all(FRAME_SIGNALS.map(async (s) => {
+      const query = frameQuery(device, s.key);
+      const title = `Frame Analysis – ${device} ${s.label}`;
+      const body = `Request\n${JSON.stringify(queryPayload(query))}`;
+      const r = await natsRequest(QUERY_TOPIC, JSON.stringify(queryPayload(query)));
+      if (!r.ok) {
+        if (manual) log({ level: "error", title: `${title}: ${r.failure.message}`, subject: QUERY_TOPIC, server: r.failure.server, body });
+        return { label: s.label, error: r.failure.message, rows: [] };
+      }
+      try {
+        const rows = parseQueryReply(r.reply.payload);
+        if (manual) logQuery(title, query, r.reply, rows.length);
+        return { label: s.label, error: null, rows };
+      } catch (e) {
+        log({ level: "error", title: `${title}: ${(e as Error).message}`, subject: QUERY_TOPIC, server: r.reply.server,
+          elapsedMs: r.reply.elapsedMs, body: `${body}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
+        return { label: s.label, error: `The backend's reply: ${(e as Error).message}`, rows: [] };
+      }
+    }));
+    const failed = results.filter((x) => x.error);
+    const frameError = !failed.length ? null
+      : failed.length === results.length ? failed[0].error
+      : `${failed.map((x) => x.label).join(", ")}: ${failed[0].error}`;
+    onVc(vc.id, { frameBusy: false, frameRows: results.flatMap((x) => x.rows), frameAt: Date.now(),
+      frameElapsed: Math.round(performance.now() - t0), frameError });
   };
   /** Embedded Line Info › Save to CSV: the table shown (EL Information or Bitwise Monitoring). */
   const saveElCsv = async (vc: CNode) => {
@@ -672,7 +683,9 @@ function Studio() {
     const camName = String(cam.params.name ?? "");
     const channels = cam.children.filter((c) => c.type === "testerChannel");
     const chName = (c: CNode) => String(c.params.channelName ?? "");
-    const where = node.type === "testerChannel" ? `${camName} › ${chName(node)}` : camName;
+    const vcCh = node.type === "testerVc" ? idx.ancestor(node, "testerChannel") : null;
+    const where = node.type === "testerChannel" ? `${camName} › ${chName(node)}`
+      : vcCh ? `${camName} › ${chName(vcCh)} › VC${Number(node.params.virtualChannel) || 0}` : camName;
     const title = `${COMMAND_TITLE[cmd]} – ${where}`;
     if (NOT_YET.has(cmd)) {
       log({ level: "info", title: `${title} (not sent: the NATS topic of this command follows)` });

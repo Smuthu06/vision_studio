@@ -211,23 +211,25 @@ export const failed = (status: string) => /fail/i.test(status);
 
 // ------------------------------------------------------------- virtual channel: Frame Analysis
 /** The four signals of Frame Analysis: measurement_type suffix → label. */
+/** The four signals; `record` is the measurement log's `units` value that names the signal. */
 export const FRAME_SIGNALS = [
-  { key: "FPS", label: "FPS", units: "fps" },
-  { key: "Frame Counter", label: "Frame Counter", units: "" },
-  { key: "Width", label: "Width", units: "px" },
-  { key: "Height", label: "Height", units: "px" },
+  { key: "FPS", label: "FPS", units: "fps", record: "FrameRate" },
+  { key: "Frame Counter", label: "Frame Counter", units: "", record: "FPGACounter" },
+  { key: "Width", label: "Width", units: "px", record: "Width" },
+  { key: "Height", label: "Height", units: "px", record: "Height" },
 ] as const;
 export type FrameSignal = (typeof FRAME_SIGNALS)[number]["key"];
 export const FRAME_POINTS = 500;
 
 /**
- * The latest frame measurements of a channel: Frame_Measurement rows have no device; the
- * channel is the prefix of measurement_type (CH0_FPS …). 500 points per signal, newest first.
+ * The latest points of one frame signal of a channel, newest first – one query per signal:
+ * device = Channel Name, record Frame_Measurement, units = the signal (FrameRate, FPGACounter,
+ * Width, Height).
  */
-export function frameQuery(device: string, points = FRAME_POINTS): string {
-  const types = FRAME_SIGNALS.map((s) => sqlString(`${device}_${s.key}`)).join(", ");
-  return `SELECT * FROM measurement_data WHERE record = 'Frame_Measurement' AND measurement_type IN (${types}) `
-    + `ORDER BY timestamp DESC LIMIT ${points * FRAME_SIGNALS.length};`;
+export function frameQuery(device: string, signal: FrameSignal, points = FRAME_POINTS): string {
+  const units = FRAME_SIGNALS.find((s) => s.key === signal)!.record;
+  return `SELECT * FROM measurement_data WHERE device = ${sqlString(device)} AND record = 'Frame_Measurement' `
+    + `AND units = ${sqlString(units)} ORDER BY timestamp DESC LIMIT ${points};`;
 }
 
 export interface SeriesPoint { ms: number; value: number; timestamp: string }
@@ -239,7 +241,8 @@ export function frameSeries(rows: LogRow[], device: string, vc?: number | null):
   const out = Object.fromEntries(FRAME_SIGNALS.map((s) => [s.key, [] as SeriesPoint[]])) as Record<FrameSignal, SeriesPoint[]>;
   for (const r of rows) {
     if (r.value === null) continue;
-    const sig = signalName(r.type, device) as FrameSignal;
+    // the signal: by units (FrameRate …), else by measurement_type (<device>_FPS …)
+    const sig = (FRAME_SIGNALS.find((s) => s.record.toLowerCase() === r.units.toLowerCase())?.key ?? signalName(r.type, device)) as FrameSignal;
     if (!(sig in out)) continue;
     const rv = numOrNull(r.metadata.VC ?? r.metadata.vc);
     if (vc !== undefined && vc !== null && rv !== null && rv !== vc) continue;

@@ -152,9 +152,9 @@ def vc_image_sizes(payload: bytes) -> dict:
 LIVE = {"name": os.environ.get("VS_SHM_NAME", "Local\\SharedImageMemory"), "base": None, "w": 0, "h": 0, "mm": None, "tick": 0}
 
 
-def live_frame(w: int, h: int, vc: int) -> bytearray:
-    """R = x gradient, G = y gradient, B = 128 + 40 × VC: every pixel below row 40 is predictable."""
-    blue = (128 + 40 * vc) & 255
+def live_frame(w: int, h: int, vc: int, ch_index: int = 0) -> bytearray:
+    """R = x gradient, G = y gradient, B = 128 + 40 × VC + 50 × channel index: every pixel below row 40 is predictable."""
+    blue = (128 + 40 * vc + 50 * ch_index) & 255
     tpl = bytearray(w * 4)
     for x in range(w):
         tpl[4 * x:4 * x + 4] = bytes((blue, 0, x * 255 // w, 255))
@@ -185,7 +185,8 @@ def live_publish(data: bytes):
 
 def show_image(cam: str, ch: str, vc: int):
     w, h = image_sizes.get((cam, ch, vc), (640, 480))
-    LIVE.update(base=live_frame(w, h, vc), w=w, h=h)
+    chans = list(dict.fromkeys(k[1] for k in image_sizes if k[0] == cam))      # the camera's channels, in tester order
+    LIVE.update(base=live_frame(w, h, vc, chans.index(ch) if ch in chans else 0), w=w, h=h)
     live_publish(LIVE["base"])
 
 
@@ -249,13 +250,13 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
         q = p.get("query", "")
         dev = re.search(r"device\s*=\s*'((?:[^']|'')*)'", q)
         rec = re.search(r"record\s*=\s*'((?:[^']|'')*)'", q)
-        if rec and rec.group(1) == "Frame_Measurement" and not dev:   # the channel is the prefix of measurement_type
-            dev = re.search(r"IN\s*\(\s*'((?:[^']|'')*)_FPS'", q)
+        units = re.search(r"units\s*=\s*'((?:[^']|'')*)'", q)
         lim = re.search(r"LIMIT\s+(\d+)", q, re.I)
         if bad or not (dev and rec) or p.get("return_data") is not True:
             body = json.dumps({"status": "error", "message": "Binder Error: query not understood" if not bad else "Catalog Error: Table measurement_data does not exist"})
         else:
-            body = json.dumps(log_rows(dev.group(1).replace("''", "'"), rec.group(1).replace("''", "'"), int(lim.group(1)) if lim else None))
+            body = json.dumps(log_rows(dev.group(1).replace("''", "'"), rec.group(1).replace("''", "'"), int(lim.group(1)) if lim else None,
+                                       units.group(1).replace("''", "'") if units else None))
     elif subject == "vision.channel.frameGrab":
         if bad:
             body = json.dumps({"status": 500, "data": {"status": "no frame received"}})
@@ -351,7 +352,7 @@ def grab(p: dict) -> str:
     return path
 
 
-def log_rows(device: str, record: str, limit):
+def log_rows(device: str, record: str, limit, units: str | None = None):
     """Newest first: one cycle per second since the fake started (at least 120 cycles)."""
     import math
     now = time.time()
@@ -385,10 +386,11 @@ def log_rows(device: str, record: str, limit):
             fps = round(29.9 + 0.2 * math.sin((t - STARTED) / 7), 2)
             meta = json.dumps({"Height": 960, "Width": 1280, "FPS": fps, "VC": 0, "Frame Counter": cycles - c, "EL Frame Counter": cycles - c,
                                "timestamp": c, "timestamp_rel": ts, "Width Error": False, "Height Error": False, "FPS Error": False, "log?": False})
-            for sig, val, units in (("FPS", fps, "FrameRate"), ("Height", 960, "Height"), ("Width", 1280, "Width"),
-                                    ("Frame Counter", cycles - c, "FPGACounter"), ("EL Frame Counter", cycles - c, "ELCounter")):
-                rows.append({**base, "device": "", "dut_id": "", "measurement_type": f"{device}_{sig}", "measurement_value": val,
-                             "units": units, "status": "Passed", "metadata": meta})
+            for sig, val, unit in (("FPS", fps, "FrameRate"), ("Height", 960, "Height"), ("Width", 1280, "Width"),
+                                   ("Frame Counter", cycles - c, "FPGACounter"), ("EL Frame Counter", cycles - c, "ELCounter")):
+                if units is None or unit == units:
+                    rows.append({**base, "measurement_type": f"{device}_{sig}", "measurement_value": val,
+                                 "units": unit, "status": "Passed", "metadata": meta})
         elif record == "I2C_Transaction":
             meta = {"slave address": 52, "registers": [31, 65], "read data": 5 + c % 3, "mode": "Read",
                     "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + f".{int((t % 1) * 1e6):06d}Z",

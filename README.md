@@ -403,11 +403,13 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
   Shift- or Alt-click out), pointer (pixel position and RGB), pan, crosshair, Fit and 1:1.
 * **Embedded Line Info:** subtabs *EL Information* and *Bitwise Monitoring* (rows with errors in
   red), EL Raw collapsed below. *Save to CSV* saves the subtab shown.
-* **Frame Analysis:** FPS, Frame Counter, Width and Height from the measurement log,
-  `SELECT * FROM measurement_data WHERE record = 'Frame_Measurement' AND measurement_type IN ('<Channel Name>_FPS', …) ORDER BY timestamp DESC LIMIT 2000;`
-  (rows of this record have an empty `device`), filtered by `metadata.VC`, the last 500 points
-  each. Fetched every 30 s while the tab is shown, and by *Refresh*. Four aligned charts with a
-  shared time axis and a synced cursor, each signal can be hidden.
+* **Frame Analysis:** FPS, Frame Counter, Width and Height from the measurement log, one query
+  per signal (sent together), selected by `units`:
+  `SELECT * FROM measurement_data WHERE device = '<Channel Name>' AND record = 'Frame_Measurement' AND units = 'Width' ORDER BY timestamp DESC LIMIT 500;`
+  with `units` = `FrameRate` (FPS), `FPGACounter` (Frame Counter), `Width`, `Height`. Rows are
+  filtered by `metadata.VC` when the metadata has it. Fetched every 30 s while the tab is shown,
+  and by *Refresh*. Four aligned charts with a shared time axis and a synced cursor, each signal
+  can be hidden.
 * **I2C worker log tabs** (Run mode): **I2C Transactions**, **Register Monitoring**,
   **Error Count** and **Temperature** (table + chart) show the backend's measurement log
   (CTP DuckDB log format, table `measurement_data`). Each tab has *Fetch Options* (Latest 5000 /
