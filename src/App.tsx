@@ -572,7 +572,7 @@ function Studio() {
   /** A measurement-log query in the Backend tab: the SQL sent and how many rows came back. */
   const logQuery = (title: string, query: string, reply: { payload: string; server: string; elapsedMs: number }, n: number) =>
     log({ level: n ? "ok" : "info", title: `${title}: ${n} row(s)`, subject: QUERY_TOPIC, server: reply.server, elapsedMs: reply.elapsedMs,
-      body: `Request\n${query}\n\nReply${reply.payload.length > 2000 ? " (first 2000 characters)" : ""}\n${reply.payload.slice(0, 2000) || "(empty)"}` });
+      body: `Request\n${JSON.stringify(queryPayload(query))}\n\nReply${reply.payload.length > 2000 ? " (first 2000 characters)" : ""}\n${reply.payload.slice(0, 2000) || "(empty)"}` });
   /** Fetch one tab: the rows of this channel (device = Channel Name) and record, newest first. */
   const fetchLog = async (worker: CNode, kind: LogKind, manual = false) => {
     const ch = idx.ancestor(worker, "testerChannel");
@@ -585,7 +585,7 @@ function Studio() {
     const r = await natsRequest(QUERY_TOPIC, JSON.stringify(queryPayload(query)));
     if (!r.ok) {
       onLog(worker.id, kind, { busy: false, error: `${r.failure.message}` });
-      if (manual) log({ level: "error", title: `${LOG_TITLE[kind]} – ${device}: ${r.failure.message}`, subject: QUERY_TOPIC, server: r.failure.server, body: `Request\n${query}` });
+      if (manual) log({ level: "error", title: `${LOG_TITLE[kind]} – ${device}: ${r.failure.message}`, subject: QUERY_TOPIC, server: r.failure.server, body: `Request\n${JSON.stringify(queryPayload(query))}` });
       return;
     }
     try {
@@ -595,7 +595,7 @@ function Studio() {
     } catch (e) {
       onLog(worker.id, kind, { busy: false, error: `The backend's reply: ${(e as Error).message}` });
       log({ level: "error", title: `${LOG_TITLE[kind]} – ${device}: ${(e as Error).message}`, subject: QUERY_TOPIC, server: r.reply.server,
-        elapsedMs: r.reply.elapsedMs, body: `Request\n${query}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
+        elapsedMs: r.reply.elapsedMs, body: `Request\n${JSON.stringify(queryPayload(query))}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
     }
   };
 
@@ -636,7 +636,7 @@ function Studio() {
     const r = await natsRequest(QUERY_TOPIC, JSON.stringify(queryPayload(query)));
     if (!r.ok) {
       onVc(vc.id, { frameBusy: false, frameError: r.failure.message });
-      if (manual) log({ level: "error", title: `Frame Analysis – ${device}: ${r.failure.message}`, subject: QUERY_TOPIC, server: r.failure.server, body: `Request\n${query}` });
+      if (manual) log({ level: "error", title: `Frame Analysis – ${device}: ${r.failure.message}`, subject: QUERY_TOPIC, server: r.failure.server, body: `Request\n${JSON.stringify(queryPayload(query))}` });
       return;
     }
     try {
@@ -646,7 +646,7 @@ function Studio() {
     } catch (e) {
       onVc(vc.id, { frameBusy: false, frameError: `The backend's reply: ${(e as Error).message}` });
       log({ level: "error", title: `Frame Analysis – ${device}: ${(e as Error).message}`, subject: QUERY_TOPIC, server: r.reply.server,
-        elapsedMs: r.reply.elapsedMs, body: `Request\n${query}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
+        elapsedMs: r.reply.elapsedMs, body: `Request\n${JSON.stringify(queryPayload(query))}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
     }
   };
   /** Embedded Line Info › Save to CSV: the table shown (EL Information or Bitwise Monitoring). */

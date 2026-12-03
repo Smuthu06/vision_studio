@@ -255,7 +255,7 @@ with sync_playwright() as p:
     # a manual Fetch is listed in the Backend tab with the SQL it sent
     page.wait_for_selector(".backend-entry .be-title:has-text('Register Monitoring – Front:')", state="attached")
     entry = page.locator(".backend-entry", has=page.locator(".be-title", has_text="Register Monitoring – Front:")).first
-    assert "row(s)" in entry.locator(".be-title").inner_text() and "I2C_RegisterMonitor" in (entry.text_content() or ""), (entry.text_content() or "")[:300]
+    assert "row(s)" in entry.locator(".be-title").inner_text() and "I2C_RegisterMonitor" in (entry.text_content() or "") and "\"return_data\":true" in (entry.text_content() or ""), (entry.text_content() or "")[:300]
     first = log.locator(".log-row[data-row='0']").inner_text()
     assert "0x6D 0x81 0xC0" in first and "0x33" in first and "FRAME_COUNTER" in first and "Passed" in first, first
     assert log.locator(".log-row.bad").count() > 0
