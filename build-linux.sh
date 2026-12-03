@@ -8,8 +8,9 @@
 # Run it:  ./release/VisionStudio/vision-studio            (mode from vision-studio.ini)
 #          ./release/VisionStudio/vision-studio --mode web  (browser UI on http://127.0.0.1:8080/)
 #
-# Folders are resolved against release/VisionStudio/, so the defaults
-# ../../configurations/project_configuration etc. are <repo>/configurations/… .
+# Folders are resolved against release/VisionStudio/ (the INI's folder): the defaults
+# configurations/project_configuration etc. are release/VisionStudio/configurations/… ,
+# so the release folder is self-contained and can be moved anywhere.
 set -euo pipefail
 cd "$(dirname "$0")"
 

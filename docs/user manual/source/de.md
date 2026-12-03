@@ -59,6 +59,15 @@ Vorrang: `--mode web|desktop`, `--port N`, `--host H`, `--no-browser` und `--con
 | `[web] host`, `port`, `open_browser` | Adresse im Web-Modus. `host = 0.0.0.0` erlaubt Verbindungen anderer PCs |
 | `[nats] url` | NATS-Server des Vision-Backends, z. B. `nats://127.0.0.1:4222` |
 | `[nats] timeout_ms` | Wie lange **Start** auf die Antwort des Backends wartet |
+| `[Topic Name] topic` | Erstes Wort jedes NATS-Topics (Vorgabe `vision`): mit `topic = xyz` gehen die Befehle an `xyz.channel.connect`, `xyz.loadTesterConfig`, … |
+| `[image] shared_memory` | Shared Memory des Live-Bildes (Vorgabe `Local\SharedImageMemory`) |
+
+Standardmäßig liegen alle Ordner im Programmordner, sodass der portable Ordner überall liegen
+kann: Für `C:\AutomationTools\VisionStudio-portable\VisionStudio.exe` liegen die
+Konfigurationen in `C:\AutomationTools\VisionStudio-portable\configurations\project_configuration`,
+`…\tester_configuration` und `…\i2c_configuration`, die Bitdateien in
+`C:\AutomationTools\VisionStudio-portable\fpga_bitfile` und die Datalogger-Dateien in
+`…\datalogger_configuration`.
 
 Pfade sind relativ zum Ordner der INI-Datei. Ist ein Wert ungültig, nennt Vision Studio die
 ignorierten Zeilen in einem Dialog und verwendet dafür den Standardwert.

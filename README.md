@@ -139,17 +139,33 @@ $env:CARGO_HTTP_CHECK_REVOKE = "false"     # this window only
 
 ### One exe, two modes: `VisionStudio.ini`
 
-The exe reads `VisionStudio.ini` from its own folder (template: `config/vision-studio.ini`):
+The exe reads `VisionStudio.ini` from its own folder (template: `config/vision-studio.ini`).
+Folder paths are relative to the INI's folder, and by default everything lives inside it, so the
+portable folder works wherever it is placed:
+
+```
+C:\AutomationTools\VisionStudio-portable\VisionStudio.exe
+C:\AutomationTools\VisionStudio-portable\VisionStudio.ini
+C:\AutomationTools\VisionStudio-portable\configurations\project_configuration\   (Save, projects)
+C:\AutomationTools\VisionStudio-portable\configurations\tester_configuration\    (Save, testers)
+C:\AutomationTools\VisionStudio-portable\configurations\i2c_configuration\       (read only)
+C:\AutomationTools\VisionStudio-portable\fpga_bitfile\                            (read only)
+C:\AutomationTools\VisionStudio-portable\datalogger_configuration\                (read only)
+```
+
+Absolute and network paths work too. An INI from before December 2026 still holds the old
+`../../configurations/…` defaults (configurations two folders above the exe): change those
+lines, or replace the INI with the new template.
 
 ```ini
 [app]
 mode = desktop        ; desktop = own window, web = serve the editor to a browser
 ui_config = ui_config.json   ; dropdown lists (File › Settings), may be a network path
-project_dir = ../../configurations/project_configuration   ; where Save writes project configurations
-tester_dir = ../../configurations/tester_configuration     ; where Save writes tester configurations
-bitfile_dir = ../../fpga_bitfile                           ; *.lvbitx offered as Bit File (read only)
-datalogger_dir = ../../datalogger_configuration            ; *.json offered as Datalogger Configuration (read only)
-i2c_dir = ../../configurations/i2c_configuration           ; *.txt offered as I2C Initialisation File (read only)
+project_dir = configurations/project_configuration   ; where Save writes project configurations
+tester_dir = configurations/tester_configuration     ; where Save writes tester configurations
+bitfile_dir = fpga_bitfile                           ; *.lvbitx offered as Bit File (read only)
+datalogger_dir = datalogger_configuration            ; *.json offered as Datalogger Configuration (read only)
+i2c_dir = configurations/i2c_configuration           ; *.txt offered as I2C Initialisation File (read only)
 manual_dir = manual                                        ; user manual PDFs for Help › User manual
 
 [desktop]
@@ -280,7 +296,8 @@ as projects.
 **Start** sits next to Validate. It's enabled only when a tester configuration is open; with a
 project open, or nothing open, it's disabled.
 
-Start sends the complete tester configuration as a NATS request on **`vision.loadTesterConfig`**.
+Start sends the complete tester configuration as a NATS request on **`vision.loadTesterConfig`**
+(`vision` is the INI's `[Topic Name] topic`, see below).
 The payload is exactly the JSON that Save writes: full paths, project values and Settings. The
 request goes to the NATS server in the INI:
 
@@ -289,10 +306,19 @@ request goes to the NATS server in the INI:
 url = nats://127.0.0.1:4222      ; several: nats://a:4222,nats://b:4222
 timeout_ms = 5000                ; how long to wait for the reply
 
+[Topic Name]
+topic = vision                   ; first word of every NATS topic
+
 [image]
 shared_memory = Local\SharedImageMemory   ; live image of Run mode › virtual channel › Image Display
 ```
 
+* **Topic prefix:** every subject in this README is written with `vision` as its first word. The
+  program replaces that word with `[Topic Name] topic`: with `topic = xyz`, Start sends on
+  `xyz.loadTesterConfig`, Connect on `xyz.channel.connect`, and the frame information is read
+  from `xyz.frameInfo.<camera model>.<channel>`. One word of letters, digits, `-` or `_`; an
+  invalid value is reported at start-up and `vision` is used. The Backend tab and the Status pages
+  show the subjects as sent.
 * **Before sending:** Start waits until the tester's project and bench folders are loaded. It
   refuses when the project file can't be read or when the configuration has errors, and in those
   cases nothing is sent.
@@ -406,7 +432,7 @@ WebSocket port. `npm run dev` does the same with the `nats` npm client.
 
 **Save** never asks for a file name. It writes `<Project Name>_v<version>.json` into the
 project folder, `[app] project_dir` of the INI (default
-`../../configurations/project_configuration`, resolved against the INI's folder and created
+`configurations/project_configuration`, resolved against the INI's folder and created
 on the first save).
 
 * **The name:** project `sample` with version `V.1.0.0` gives `sample_v1.0.0.json`.

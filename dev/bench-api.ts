@@ -8,7 +8,7 @@
  *   GET  /api/files/<kind>                  folder listing  (project, tester, bitfile, datalogger, i2c)
  *   GET  /api/files/<kind>/<name>           file text
  *   PUT  /api/files/<kind>/<name>[?overwrite=1]  {text}      project / tester only, this PC only
- *   GET  /api/nats                          NATS server + timeout ([nats] in the INI)
+ *   GET  /api/nats                          NATS server, timeout ([nats]) and topic prefix ([Topic Name] topic)
  *   POST /api/nats/request   {subject, payload}  request/reply (vision.loadTesterConfig), this PC only
  *   GET  /api/nats/subscribe?subject=vision.frameInfo.<cm>.<ch|*>  server-sent events, this PC only
  *   GET  /api/image?path=<file>             an image the backend saved (bmp/png/jpg/gif/webp), this PC only
@@ -35,11 +35,11 @@ interface Folder { dir: string; ext: string; writable: boolean }
 
 const DEFAULTS: Record<string, string> = {
   ui_config: "ui_config.json",
-  project_dir: "../../configurations/project_configuration",
-  tester_dir: "../../configurations/tester_configuration",
-  bitfile_dir: "../../fpga_bitfile",
-  datalogger_dir: "../../datalogger_configuration",
-  i2c_dir: "../../configurations/i2c_configuration",
+  project_dir: "configurations/project_configuration",
+  tester_dir: "configurations/tester_configuration",
+  bitfile_dir: "fpga_bitfile",
+  datalogger_dir: "datalogger_configuration",
+  i2c_dir: "configurations/i2c_configuration",
   manual_dir: "manual",
 };
 const MAX_BYTES = 32 * 1024 * 1024;
@@ -75,7 +75,10 @@ export function benchConfig(root: string) {
   };
   // the built app has release/VisionStudio/manual; without a build use the repository's PDFs
   const manualDir = fs.existsSync(at(app.manual_dir)) ? at(app.manual_dir) : path.join(root, "docs/user manual");
-  const nats = { url: app["nats.url"] || "nats://127.0.0.1:4222", timeoutMs: Number(app["nats.timeout_ms"]) || 5000 };
+  const topic = app["topic name.topic"] ?? "vision";
+  if (!validTopic(topic)) console.warn(`  [Topic Name] topic = ${topic} is invalid (one word of letters, digits, - or _); using vision`);
+  const nats = { url: app["nats.url"] || "nats://127.0.0.1:4222", timeoutMs: Number(app["nats.timeout_ms"]) || 5000,
+    topic: validTopic(topic) ? topic : "vision" };
   const sharedMemory = app["image.shared_memory"] || "Local\\SharedImageMemory";
   return {
     nats, ini, base, uiConfig: at(app.ui_config), folders, manualDir, sharedMemory };
@@ -122,11 +125,18 @@ function jsonError(text: string): string | null {
   try { JSON.parse(text); return null; } catch (e) { return (e as Error).message; }
 }
 
+/** Topic prefix rules of src-tauri/src/nats.rs: the editor writes "vision.…", the wire uses the INI's topic. */
+const validTopic = (t: string) => /^[A-Za-z0-9_-]{1,64}$/.test(t);
+const toWire = (topic: string, s: string) => (s.startsWith("vision.") ? `${topic}.${s.slice(7)}` : s);
+const fromWire = (topic: string, s: string) => (s.startsWith(`${topic}.`) ? `vision.${s.slice(topic.length + 1)}` : s);
+type NatsCfg = { url: string; timeoutMs: number; topic: string };
+
 /** Same behaviour as the program's NATS client (src-tauri/src/nats.rs). */
 let natsConn: NatsConnection | null = null;
-async function natsRequest(n: { url: string; timeoutMs: number }, subject: string, payload: string) {
+async function natsRequest(n: NatsCfg, logical: string, payload: string) {
   const server = n.url;
-  if (!REQUEST_SUBJECTS.includes(subject)) return { ok: false as const, failure: { kind: "subject", message: `subject '${subject}' is not allowed`, server } };
+  if (!REQUEST_SUBJECTS.includes(logical)) return { ok: false as const, failure: { kind: "subject", message: `subject '${logical}' is not allowed`, server } };
+  const subject = toWire(n.topic, logical);
   try {
     if (!natsConn || natsConn.isClosed()) natsConn = await connect({ servers: n.url.split(","), timeout: n.timeoutMs, name: "Vision Studio (dev)" });
   } catch (e) {
@@ -152,7 +162,8 @@ const subscriptionAllowed = (s: string) => {
 };
 
 /** Frame info as server-sent events: latest message per subject, at most every 100 ms (like nats.rs). */
-async function natsSubscribe(n: { url: string; timeoutMs: number }, subject: string, res: ServerResponse) {
+async function natsSubscribe(n: NatsCfg, logical: string, res: ServerResponse) {
+  const subject = toWire(n.topic, logical);
   res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache", Connection: "close" });
   const emit = (e: object) => res.write(`data: ${JSON.stringify(e)}\n\n`);
   let closed = false;
@@ -170,7 +181,7 @@ async function natsSubscribe(n: { url: string; timeoutMs: number }, subject: str
           latest.clear();
         }
       }, 100);
-      for await (const m of sub) latest.set(m.subject, new TextDecoder().decode(m.data));
+      for await (const m of sub) latest.set(fromWire(n.topic, m.subject), new TextDecoder().decode(m.data));
       clearInterval(timer);
       if (closed) return;
       emit({ type: "error", message: "the connection to the NATS server was closed" });
@@ -316,7 +327,7 @@ export function benchApi(root: string): Plugin {
     for (const [k, f] of Object.entries(cfg.folders)) console.log(`    ${k.padEnd(10)} ${f.dir}${f.writable ? "" : "  (read only)"}`);
     console.log(`    ui_config  ${cfg.uiConfig}`);
     console.log(`    manuals    ${cfg.manualDir}`);
-    console.log(`    NATS       ${cfg.nats.url} (timeout ${cfg.nats.timeoutMs} ms)\n`);
+    console.log(`    NATS       ${cfg.nats.url} (timeout ${cfg.nats.timeoutMs} ms), topics ${cfg.nats.topic}.*\n`);
   };
   return {
     name: "vision-studio-bench-api",

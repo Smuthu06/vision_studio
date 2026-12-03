@@ -1,6 +1,6 @@
 """End-to-end: tester configuration against the real exe in web mode.
 
-Bench layout (see README): <bench>/tools/vision_studio/<exe + ini>, <bench>/configurations/
+Bench layout (portable folder, see README): <bench>/<exe + ini>, <bench>/configurations/
 project_configuration/{sample_v1.0.0.json (EMCfeature on), noemc_v1.0.0.json}, <bench>/fpga_bitfile/*.lvbitx,
 <bench>/datalogger_configuration/*.json, <bench>/configurations/i2c_configuration/*.txt.
 

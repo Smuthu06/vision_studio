@@ -58,6 +58,15 @@ The mode, the folders and the network settings come from the INI file next to th
 | `[web] host`, `port`, `open_browser` | Web mode address. `host = 0.0.0.0` lets other PCs connect |
 | `[nats] url` | NATS server of the vision backend, e.g. `nats://127.0.0.1:4222` |
 | `[nats] timeout_ms` | How long **Start** waits for the backend's reply |
+| `[Topic Name] topic` | First word of every NATS topic (default `vision`): with `topic = xyz` the commands go to `xyz.channel.connect`, `xyz.loadTesterConfig`, … |
+| `[image] shared_memory` | Shared memory of the live image (default `Local\SharedImageMemory`) |
+
+By default all folders are inside the program's folder, so the portable folder can be placed
+anywhere: for `C:\AutomationTools\VisionStudio-portable\VisionStudio.exe` the configurations are
+in `C:\AutomationTools\VisionStudio-portable\configurations\project_configuration`,
+`…\tester_configuration` and `…\i2c_configuration`, the bit files in
+`C:\AutomationTools\VisionStudio-portable\fpga_bitfile` and the datalogger files in
+`…\datalogger_configuration`.
 
 Paths are relative to the folder of the INI file. If a value is invalid, Vision Studio names the
 ignored lines in a dialog and uses the default value for them.

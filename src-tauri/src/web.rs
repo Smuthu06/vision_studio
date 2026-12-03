@@ -212,7 +212,7 @@ fn handle_nats(nats: &Nats, path: &str, mut request: Request) {
         json_response(status, &crate::nats::Failure { kind, message: message.to_string(), server: nats.url().to_string() })
     };
     let response = match (request.method().clone(), path) {
-        (Method::Get, "/api/nats") => json_response(200, &serde_json::json!({ "url": nats.url(), "timeoutMs": nats.timeout_ms() })),
+        (Method::Get, "/api/nats") => json_response(200, &serde_json::json!({ "url": nats.url(), "timeoutMs": nats.timeout_ms(), "topic": nats.prefix() })),
         (Method::Post, "/api/nats/request") if !local || !marked => fail(403, "forbidden", "Start works only on the PC running Vision Studio"),
         (Method::Post, "/api/nats/request") => {
             #[derive(serde::Deserialize)]

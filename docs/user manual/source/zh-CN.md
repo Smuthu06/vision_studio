@@ -47,6 +47,10 @@ Vision Studio 是同一个程序，可以以两种方式运行：
 | `[web] host`、`port`、`open_browser` | 网页模式地址。`host = 0.0.0.0` 允许其他电脑连接 |
 | `[nats] url` | 视觉后端的 NATS 服务器，例如 `nats://127.0.0.1:4222` |
 | `[nats] timeout_ms` | **Start** 等待后端回复的时间 |
+| `[Topic Name] topic` | 每个 NATS 主题的第一个词（默认 `vision`）：设置 `topic = xyz` 后，命令发送到 `xyz.channel.connect`、`xyz.loadTesterConfig` 等 |
+| `[image] shared_memory` | 实时图像的共享内存（默认 `Local\SharedImageMemory`） |
+
+默认情况下，所有文件夹都位于程序文件夹内，因此便携文件夹可以放在任意位置：对于 `C:\AutomationTools\VisionStudio-portable\VisionStudio.exe`，配置位于 `C:\AutomationTools\VisionStudio-portable\configurations\project_configuration`、`…\tester_configuration` 和 `…\i2c_configuration`，位文件位于 `C:\AutomationTools\VisionStudio-portable\fpga_bitfile`，数据记录器文件位于 `…\datalogger_configuration`。
 
 路径相对于 INI 文件所在的文件夹。如果某个值无效，Vision Studio 会在对话框中列出被忽略的行，并对这些行使用默认值。
 

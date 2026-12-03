@@ -36,6 +36,13 @@ export const TOPIC = {
 /** Subjects Vision Studio may send requests to. */
 export const REQUEST_SUBJECTS: readonly string[] = Object.values(TOPIC);
 
+/**
+ * The subject as sent: the editor names subjects "vision.…", the program replaces that first token
+ * with the INI's [Topic Name] topic (shown in the Backend log as it goes on the wire).
+ */
+export const wireSubject = (subject: string, topic?: string): string =>
+  topic && topic !== "vision" && subject.startsWith("vision.") ? `${topic}.${subject.slice(7)}` : subject;
+
 /** Frame information is published on vision.frameInfo.<cameraModel>.<channel>. */
 export const FRAME_INFO_PREFIX = "vision.frameInfo.";
 export const frameInfoSubject = (cameraModel: string, channel = "*") => `${FRAME_INFO_PREFIX}${cameraModel}.${channel}`;

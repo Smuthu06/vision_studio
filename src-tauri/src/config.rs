@@ -39,6 +39,8 @@ pub struct Config {
     pub manual_dir: String,
     /// `[image] shared_memory`: name of the backend's live-image shared memory (Windows file mapping).
     pub shared_memory: String,
+    /// `[Topic Name] topic`: first token of every NATS subject (default `vision`).
+    pub topic_prefix: String,
     /// NATS server the Start button sends the tester configuration to ([nats] url).
     pub nats_url: String,
     /// How long Start waits for the backend's reply ([nats] timeout_ms).
@@ -49,11 +51,11 @@ pub struct Config {
     pub warnings: Vec<String>,
 }
 
-pub const DEFAULT_PROJECT_DIR: &str = "../../configurations/project_configuration";
-pub const DEFAULT_TESTER_DIR: &str = "../../configurations/tester_configuration";
-pub const DEFAULT_BITFILE_DIR: &str = "../../fpga_bitfile";
-pub const DEFAULT_DATALOGGER_DIR: &str = "../../datalogger_configuration";
-pub const DEFAULT_I2C_DIR: &str = "../../configurations/i2c_configuration";
+pub const DEFAULT_PROJECT_DIR: &str = "configurations/project_configuration";
+pub const DEFAULT_TESTER_DIR: &str = "configurations/tester_configuration";
+pub const DEFAULT_BITFILE_DIR: &str = "fpga_bitfile";
+pub const DEFAULT_DATALOGGER_DIR: &str = "datalogger_configuration";
+pub const DEFAULT_I2C_DIR: &str = "configurations/i2c_configuration";
 pub const DEFAULT_MANUAL_DIR: &str = "manual";
 pub const DEFAULT_SHARED_MEMORY: &str = "Local\\SharedImageMemory";
 pub const DEFAULT_NATS_URL: &str = "nats://127.0.0.1:4222";
@@ -79,6 +81,7 @@ impl Default for Config {
             i2c_dir: DEFAULT_I2C_DIR.into(),
             manual_dir: DEFAULT_MANUAL_DIR.into(),
             shared_memory: DEFAULT_SHARED_MEMORY.into(),
+            topic_prefix: crate::nats::LOGICAL_PREFIX.into(),
             nats_url: DEFAULT_NATS_URL.into(),
             nats_timeout_ms: DEFAULT_NATS_TIMEOUT_MS,
             source: None,
@@ -162,6 +165,10 @@ impl Config {
                     let v = value.to_string();
                     match key { "project_dir" => self.project_dir = v, "tester_dir" => self.tester_dir = v, "bitfile_dir" => self.bitfile_dir = v, "i2c_dir" => self.i2c_dir = v, "manual_dir" => self.manual_dir = v, _ => self.datalogger_dir = v }
                 }
+            }
+            ("topic name", "topic") => {
+                if crate::nats::valid_prefix(value) { self.topic_prefix = value.to_string(); }
+                else { self.warnings.push(format!("{} – one word of letters, digits, - or _ (e.g. vision); using '{}'", bad("topic"), self.topic_prefix)); }
             }
             ("image", "shared_memory") => {
                 if value.is_empty() { self.warnings.push(format!("{} – e.g. Local\\SharedImageMemory", bad("shared memory name"))); } else { self.shared_memory = value.to_string(); }
@@ -430,7 +437,7 @@ mod tests {
         c.apply_ini("[app]\nui_config = lists/ui.json\n", "t.ini");
         c.source = Some(PathBuf::from("/opt/vs/VisionStudio.ini"));
         assert_eq!(c.ui_config_path(), PathBuf::from("/opt/vs/lists/ui.json"));
-        assert_eq!(c.project_dir_path(), PathBuf::from("/opt/vs/../../configurations/project_configuration"));
+        assert_eq!(c.project_dir_path(), PathBuf::from("/opt/vs/configurations/project_configuration"));
         c.apply_ini("[app]\nproject_dir = D:/bench/projects\ntester_dir = T\nbitfile_dir = B\ndatalogger_dir = L\ni2c_dir = I\n", "t.ini");
         assert_eq!(c.i2c_dir, "I");
         assert_eq!(Config::default().manual_dir, "manual");
@@ -438,6 +445,13 @@ mod tests {
         let mut s = Config::default();
         s.apply_ini("[image]\nshared_memory = Global\\SharedImageMemory\n", "t.ini");
         assert_eq!(s.shared_memory, "Global\\SharedImageMemory");
+        assert_eq!(Config::default().topic_prefix, "vision");
+        let mut t = Config::default();
+        t.apply_ini("[Topic Name]\ntopic = xyz\n", "t.ini");
+        assert_eq!((t.topic_prefix.as_str(), t.warnings.len()), ("xyz", 0));
+        t.apply_ini("[Topic Name]\ntopic = a.b\n", "t.ini");
+        assert_eq!(t.topic_prefix, "xyz", "an invalid topic keeps the previous one");
+        assert!(t.warnings[0].contains("invalid topic"));
         c.apply_ini("[app]\nmanual_dir = docs/manual\n", "t.ini");
         assert_eq!(c.manual_dir, "docs/manual");
         assert_eq!((c.tester_dir.as_str(), c.bitfile_dir.as_str(), c.datalogger_dir.as_str()), ("T", "B", "L"));

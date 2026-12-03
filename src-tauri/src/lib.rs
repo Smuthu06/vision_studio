@@ -96,7 +96,7 @@ fn nats_unsubscribe(subs: State<'_, Subscriptions>, id: u32) {
 /// The NATS server and timeout from the INI (shown next to Start).
 #[tauri::command]
 fn nats_info(nats: State<'_, Arc<nats::Nats>>) -> serde_json::Value {
-    serde_json::json!({ "url": nats.url(), "timeoutMs": nats.timeout_ms() })
+    serde_json::json!({ "url": nats.url(), "timeoutMs": nats.timeout_ms(), "topic": nats.prefix() })
 }
 
 /// Help › User manual (desktop mode): open the manual of language `code` in the default browser.
@@ -141,8 +141,8 @@ pub fn run() {
             eprintln!("Vision Studio: project configurations in {}", folders.project.dir().display());
             eprintln!("Vision Studio: tester configurations in {}", folders.tester.dir().display());
             app.manage(folders);
-            eprintln!("Vision Studio: NATS server {} (timeout {} ms)", cfg.nats_url, cfg.nats_timeout_ms);
-            app.manage(Arc::new(nats::Nats::new(&cfg.nats_url, cfg.nats_timeout_ms)));
+            eprintln!("Vision Studio: NATS server {} (timeout {} ms), topics {}.*", cfg.nats_url, cfg.nats_timeout_ms, cfg.topic_prefix);
+            app.manage(Arc::new(nats::Nats::new(&cfg.nats_url, cfg.nats_timeout_ms, &cfg.topic_prefix)));
             app.manage(Subscriptions::default());
             let manuals = Arc::new(manual::Manuals::new(cfg.manual_dir_path()));
             eprintln!("Vision Studio: user manuals in {}", manuals.dir().display());

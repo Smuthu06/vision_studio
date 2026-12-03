@@ -177,7 +177,7 @@ echo  Done.
 echo    Program : %CD%\%OUT%\VisionStudio.exe
 echo    Settings: %CD%\%OUT%\VisionStudio.ini   ^(mode = desktop ^| web^)
 echo    Lists   : %CD%\%OUT%\ui_config.json    ^(edited in File ^> Settings^)
-echo    Saves to: project_dir in VisionStudio.ini   ^(default ..\..\configurations\project_configuration^)
+echo    Saves to: project_dir in VisionStudio.ini   ^(default configurations\project_configuration next to the exe^)
 echo    Testers : tester_dir, bitfile_dir, datalogger_dir in VisionStudio.ini
 if exist "release\VisionStudio-portable.zip" echo    Portable: %CD%\release\VisionStudio-portable.zip
 echo.

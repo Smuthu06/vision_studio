@@ -3,7 +3,7 @@
 Type check, schema validator check, unit tests, Rust tests, clippy (warnings fail), a fresh build,
 then every Playwright suite against the real binary in web mode, each in its own bench folder:
 
-    <bench>/tools/vision_studio/<binary> + <binary name>.ini     (as on the test bench)
+    <bench>/<binary> + <binary name>.ini, <bench>/configurations/…   (the portable folder layout)
     <bench>/configurations/..., fpga_bitfile, datalogger_configuration
 
 Usage (from anywhere):
@@ -11,7 +11,7 @@ Usage (from anywhere):
     python e2e/run_all.py --no-build         test the last build (src-tauri/target/release)
     python e2e/run_all.py --bin <exe>        test this binary, e.g. release/VisionStudio/VisionStudio.exe
     python e2e/run_all.py --only tester,large_tree      only these browser suites (skips the checks)
-    suites: flow (flow + settings on the static web build), project_folder, bench_settings, tester, large_tree, backend
+    suites: flow (flow + settings on the static web build), project_folder, bench_settings, tester, large_tree, backend, topic
 
 Needs: node + npm packages, cargo, python with `playwright` (+ `playwright install chromium`) and
 `jsonschema`; on Linux without a display also xvfb-run.
@@ -112,9 +112,9 @@ def binary() -> Path:
 
 
 def bench(name: str, fixtures: bool = False, ini_edit=None) -> Path:
-    """A test bench folder with the binary in tools/vision_studio, and its INI next to it."""
+    """A portable folder: the binary and its INI (the shipped template) at the root, configurations/ beside them."""
     b = WORK / name
-    app = b / "tools" / "vision_studio"
+    app = b
     app.mkdir(parents=True)
     (b / "configurations" / "project_configuration").mkdir(parents=True, exist_ok=True)
     if fixtures: shutil.copytree(ROOT / "e2e" / "fixtures" / "bench", b, dirs_exist_ok=True)
@@ -128,7 +128,7 @@ def bench(name: str, fixtures: bool = False, ini_edit=None) -> Path:
 def serve(b: Path) -> str:
     """Start the binary of bench `b` in web mode; returns its URL."""
     port = free_port()
-    app = b / "tools" / "vision_studio"
+    app = b
     cmd = [str(app / binary().name), "--mode", "web", "--port", str(port), "--no-browser"]
     if not WIN and not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
         cmd = [tool("xvfb-run"), "-a", *cmd]  # GTK needs a display even in web mode
@@ -160,7 +160,7 @@ def project_folder() -> None:
 def bench_settings() -> None:
     step("bench settings (binary)")
     b = bench("settings")
-    py("e2e/bench_settings.py", serve(b), b / "tools" / "vision_studio" / "ui_config.json")
+    py("e2e/bench_settings.py", serve(b), b / "ui_config.json")
 
 
 def tester() -> None:
@@ -174,6 +174,30 @@ def large_tree() -> None:
     b = bench("large", fixtures=True)
     run(tool("npx"), "vite-node", "perf/perf.ts", "--write", b, log=WORK / "perf-write.log")
     py("e2e/large_tree.py", serve(b))
+
+
+def fake_nats(port: int, rec: Path, log: Path, *extra: str) -> subprocess.Popen:
+    nats = start([sys.executable, str(ROOT / "e2e" / "fake_nats.py"), "--port", str(port), "--record", str(rec), *extra], ROOT, log)
+    for _ in range(80):
+        if "fake NATS on" in log.read_text(encoding="utf-8", errors="replace") or nats.poll() is not None: break
+        time.sleep(0.25)
+    if "fake NATS on" not in log.read_text(encoding="utf-8", errors="replace"):
+        print(log.read_text(encoding="utf-8", errors="replace"))
+        sys.exit("FAILED: the fake NATS server did not start")
+    return nats
+
+
+def topic() -> None:
+    step("NATS topic prefix from the INI ([Topic Name] topic = lab7)")
+    port = free_port()
+    edit = lambda ini: ini.replace("url = nats://127.0.0.1:4222", f"url = nats://127.0.0.1:{port}").replace("topic = vision", "topic = lab7")
+    b = bench("topic", fixtures=True, ini_edit=edit)
+    tdir = b / "configurations" / "tester_configuration"
+    tdir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "e2e" / "fixtures" / "backend" / "Backend_Bench_v1.0.0.json", tdir)
+    rec = WORK / "nats-topic"
+    fake_nats(port, rec, WORK / "fake-nats-topic.log", "--topic", "lab7")
+    py("e2e/topic.py", serve(b), b, rec, SHOTS)
 
 
 def backend() -> None:
@@ -201,7 +225,7 @@ def backend() -> None:
 
 
 SUITES = {"flow": static_web, "project_folder": project_folder, "bench_settings": bench_settings,
-          "tester": tester, "large_tree": large_tree, "backend": backend}
+          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic}
 
 
 def main() -> None:

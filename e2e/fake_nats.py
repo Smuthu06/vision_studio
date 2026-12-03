@@ -31,6 +31,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=14222)
 ap.add_argument("--record", required=True)
 ap.add_argument("--mode-file")
+ap.add_argument("--topic", default="vision", help="first word of every subject, like VisionStudio.ini [Topic Name] topic")
 args = ap.parse_args()
 os.makedirs(args.record, exist_ok=True)
 
@@ -207,9 +208,14 @@ async def animate_live():
             pass
 
 
-async def command(subject: str, payload: bytes, reply: str | None):
-    with open(os.path.join(args.record, "commands.jsonl"), "a", encoding="utf-8") as f:
-        f.write(json.dumps({"subject": subject, "payload": json.loads(payload or b"null")}) + "\n")
+def logical(subject: str) -> str | None:
+    """xyz.channel.connect → vision.channel.connect when --topic xyz; None for anything else."""
+    return "vision." + subject[len(args.topic) + 1:] if subject.startswith(args.topic + ".") else None
+
+
+async def command(subject: str, payload: bytes, reply: str | None, wire: str | None = None):
+    with open(os.path.join(args.record, "commands.jsonl"), "a", encoding="utf-8") as f:   # recorded as sent
+        f.write(json.dumps({"subject": wire or subject, "payload": json.loads(payload or b"null")}) + "\n")
     print(f"command {subject}: {payload.decode(errors='replace')[:200]}", flush=True)
     m = mode()
     if not reply or m == "silent":
@@ -406,7 +412,7 @@ async def publish_frames():
             msg = {"cameraModel": cam, "channel": ch, "FrameInfo": [
                 {"vc": vc, "fps": round(29.9 + (st["counter"] % 5) * 0.03, 2), "frameCounter": st["counter"], "imageWidth": 1920,
                  "imageHeight": 1563, "FrameDropCounter": 0, "BitRate": 1.0789} for vc in st["vcs"]]}
-            await deliver(f"vision.frameInfo.{cam}.{ch}", json.dumps(msg).encode())
+            await deliver(f"{args.topic}.frameInfo.{cam}.{ch}", json.dumps(msg).encode())
 
 
 async def client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
@@ -441,10 +447,11 @@ async def client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
                     subject, reply, hdr, size = (rest[0], rest[1], int(rest[2]), int(rest[3])) if len(rest) == 4 else (rest[0], None, int(rest[1]), int(rest[2]))
                 data = await reader.readexactly(size + 2)
                 payload = data[hdr:size]
-                if subject == SUBJECT:
+                name = logical(subject)
+                if name == SUBJECT:
                     await backend(payload, reply)
-                elif subject in COMMANDS:
-                    await command(subject, payload, reply)
+                elif name in COMMANDS:
+                    await command(name, payload, reply, subject)
                 else:
                     await deliver(subject, payload)
     except (ConnectionError, asyncio.IncompleteReadError):

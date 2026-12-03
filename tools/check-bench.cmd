@@ -167,11 +167,11 @@ if ($ini) {
     }
     Result INFO 'Mode' $mode
     $folders = @(
-        @{ key = 'app.project_dir';    def = '../../configurations/project_configuration';  what = 'Project configurations';  files = '*.json';   write = $true;  need = $true },
-        @{ key = 'app.tester_dir';     def = '../../configurations/tester_configuration';   what = 'Tester configurations';   files = '*.json';   write = $true;  need = $true },
-        @{ key = 'app.bitfile_dir';    def = '../../fpga_bitfile';                          what = 'FPGA bit files';          files = '*.lvbitx'; write = $false; need = $true },
-        @{ key = 'app.datalogger_dir'; def = '../../datalogger_configuration';              what = 'Datalogger files';        files = '*.json';   write = $false; need = $true },
-        @{ key = 'app.i2c_dir';        def = '../../configurations/i2c_configuration';      what = 'I2C command files';       files = '*.txt';    write = $false; need = $true },
+        @{ key = 'app.project_dir';    def = 'configurations/project_configuration';  what = 'Project configurations';  files = '*.json';   write = $true;  need = $true },
+        @{ key = 'app.tester_dir';     def = 'configurations/tester_configuration';   what = 'Tester configurations';   files = '*.json';   write = $true;  need = $true },
+        @{ key = 'app.bitfile_dir';    def = 'fpga_bitfile';                          what = 'FPGA bit files';          files = '*.lvbitx'; write = $false; need = $true },
+        @{ key = 'app.datalogger_dir'; def = 'datalogger_configuration';              what = 'Datalogger files';        files = '*.json';   write = $false; need = $true },
+        @{ key = 'app.i2c_dir';        def = 'configurations/i2c_configuration';      what = 'I2C command files';       files = '*.txt';    write = $false; need = $true },
         @{ key = 'app.manual_dir';     def = 'manual';                                      what = 'User manuals';            files = '*.pdf';    write = $false; need = $false }
     )
     foreach ($f in $folders) {
@@ -241,6 +241,10 @@ if ($ini) {
         finally { $client.Close() }
         if ($reached) { break }
     }
+    # [Topic Name] topic: first word of every NATS topic (xyz.channel.connect)
+    $topic = Setting 'topic name.topic' 'vision'
+    if ($topic -match '^[A-Za-z0-9_-]{1,64}$') { Result OK 'NATS topics' "$topic.loadTesterConfig, $topic.channel.connect, ..." }
+    else { Result MISSING 'NATS topics' "[Topic Name] topic = $topic is not valid" 'use one word of letters, digits, - or _ (Vision Studio falls back to vision)' }
 }
 
 # ----------------------------------------------------------------------- development tools

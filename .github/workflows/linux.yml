@@ -41,8 +41,8 @@ jobs:
           curl -sf -X PUT -H "X-Vision-Studio: 1" -H "Content-Type: application/json" \
             -d '{"text":"{\"project\":{\"project\":\"sample\",\"version\":\"V.1.0.0\"}}"}' \
             http://127.0.0.1:18080/api/files/project/sample_v1.0.0.json
-          test -f configurations/project_configuration/sample_v1.0.0.json || { cat vs.log; exit 1; }
-          echo "saved to $(realpath configurations/project_configuration/sample_v1.0.0.json)"
+          test -f release/VisionStudio/configurations/project_configuration/sample_v1.0.0.json || { cat vs.log; exit 1; }
+          echo "saved to $(realpath release/VisionStudio/configurations/project_configuration/sample_v1.0.0.json)"
       - name: Full regression (e2e/run_all.py against the built binary)
         run: |
           python -m pip install playwright jsonschema

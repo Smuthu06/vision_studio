@@ -26,7 +26,7 @@ import {
   TOPIC, channelPayload, connectPayload, firstFrames, i2cResponseText, replyNumber, sendI2cFilePayload, sendI2cPayload, frameInfoSubject, i2cCheckPayload, loggingPayload, parseFrameInfo, pulseConfigPayload,
   pulsePayload, readCommandReply, subjectToken, type CommandReply,
   frameGrabPayload, imagePayload, showImagePayload, readElInfo, replyImage, replyPaths, saveElPayload, toCsv, type GrabType,
-  vcImageSizes, refreshAllowed,
+  vcImageSizes, refreshAllowed, wireSubject,
 } from "./core/vision";
 import { Editor, type FocusRequest } from "./ui/Editor";
 import { AppLogo, Icon } from "./ui/icons";
@@ -423,7 +423,7 @@ function Studio() {
   useEffect(() => { void natsInfo().then(setNats); }, []);
   const logId = useRef(0);
   const log = (e: Omit<BackendEntry, "id" | "at">) =>
-    setBackendLog((l) => [...l.slice(-49), { ...e, id: ++logId.current, at: Date.now() }]);
+    setBackendLog((l) => [...l.slice(-49), { ...e, subject: e.subject && wireSubject(e.subject, nats?.topic), id: ++logId.current, at: Date.now() }]);
   const canRun = hasDoc && kind === "tester";
   // another configuration opened / closed: the backend no longer runs this one
   const runDoc = useRef(root.id);
@@ -519,19 +519,20 @@ function Studio() {
     const stops = testerCams.map((cam) => {
       const name = String(cam.params.name ?? "");
       const subject = frameInfoSubject(name);
-      const patch = (p: Partial<LiveFrames>) => setLive((m) => ({ ...m, [cam.id]: { ...(m[cam.id] ?? noLive(subject)), ...p } }));
+      const shown = wireSubject(subject, nats?.topic);      // as on the wire: <topic>.frameInfo.<name>.*
+      const patch = (p: Partial<LiveFrames>) => setLive((m) => ({ ...m, [cam.id]: { ...(m[cam.id] ?? noLive(shown)), ...p } }));
       if (!subjectToken(name)) {
         patch({ state: "error", message: `Camera Model Name '${name}' can't be part of a NATS subject (no spaces, dots, * or >)` });
         return () => undefined;
       }
-      patch({ state: "connecting", subject });
+      patch({ state: "connecting", subject: shown });
       return natsSubscribe(subject, (e) => {
         if (e.type === "listening") patch({ state: "listening", message: undefined });
         else if (e.type === "error") patch({ state: "error", message: e.message });
         else {
           const at = Date.now();
           setLive((m) => {
-            const cur = m[cam.id] ?? noLive(subject);
+            const cur = m[cam.id] ?? noLive(shown);
             const channels = { ...cur.channels };
             for (const msg of e.messages) {
               const f = parseFrameInfo(msg.payload, msg.subject);
@@ -545,7 +546,7 @@ function Studio() {
     const tick = setInterval(() => setNow(Date.now()), 1000);
     return () => { stops.forEach((s) => s()); clearInterval(tick); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runMode, camKey]);
+  }, [runMode, camKey, nats?.topic]);
 
   const busyKey = (node: CNode, cmd: RunCommand) => `${node.id}:${cmd}`;
   /** Sends one command and logs request and reply. Returns the reply, or null when it didn't get one. */
@@ -1167,7 +1168,7 @@ function Studio() {
           <TB icon="check" label="Validate" kbd="F5" onClick={validate} disabled={!hasDoc} />
           {run === "idle"
             ? <TB icon="play" label="Start" onClick={() => void start()} disabled={!canRun} accent={canRun}
-                title={canRun ? `Start: send the tester configuration to the vision backend (${NATS_LOAD_TESTER}${nats ? ` on ${nats.url}` : ""})`
+                title={canRun ? `Start: send the tester configuration to the vision backend (${wireSubject(NATS_LOAD_TESTER, nats?.topic)}${nats ? ` on ${nats.url}` : ""})`
                   : "Start is available for tester configurations"} />
             : <TB icon={run === "starting" ? "spinner" : "stop"} label={run === "starting" ? "Starting…" : "Stop"} onClick={stop}
                 disabled={run === "starting"} danger={run === "running"} title="Stop" />}

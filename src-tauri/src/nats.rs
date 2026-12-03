@@ -10,6 +10,10 @@
 //!   `GET /api/nats/subscribe?subject=…` (server-sent events, local only).
 //!
 //! The connection is opened on first use and reused; after a failure it is opened again.
+//!
+//! Topic prefix: the editor names every subject with the first token `vision`; the INI's
+//! `[Topic Name] topic` replaces that token on the wire (`xyz.channel.connect`), and received
+//! subjects are mapped back. The allow-lists below are therefore written with `vision`.
 
 use futures_util::StreamExt;
 use serde::Serialize;
@@ -94,15 +98,46 @@ pub struct Failure {
     pub server: String,
 }
 
+/// The first token of every subject as the editor writes it; replaced by the INI's topic prefix.
+pub const LOGICAL_PREFIX: &str = "vision";
+
+/// A valid topic prefix: one NATS token (letters, digits, `-`, `_`).
+pub fn valid_prefix(p: &str) -> bool {
+    !p.is_empty() && p.len() <= 64 && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// `vision.channel.connect` → `<prefix>.channel.connect` (other subjects unchanged).
+pub fn to_wire(prefix: &str, subject: &str) -> String {
+    match subject.split_once('.') {
+        Some((LOGICAL_PREFIX, rest)) => format!("{prefix}.{rest}"),
+        _ => subject.to_string(),
+    }
+}
+
+/// `<prefix>.frameInfo.x.y` → `vision.frameInfo.x.y` (other subjects unchanged).
+pub fn from_wire(prefix: &str, subject: &str) -> String {
+    match subject.split_once('.') {
+        Some((first, rest)) if first == prefix => format!("{LOGICAL_PREFIX}.{rest}"),
+        _ => subject.to_string(),
+    }
+}
+
 pub struct Nats {
     url: String,
     timeout: Duration,
+    prefix: String,
     client: Mutex<Option<async_nats::Client>>,
 }
 
 impl Nats {
-    pub fn new(url: &str, timeout_ms: u64) -> Self {
-        Nats { url: url.to_string(), timeout: Duration::from_millis(timeout_ms), client: Mutex::new(None) }
+    pub fn new(url: &str, timeout_ms: u64, prefix: &str) -> Self {
+        let prefix = if valid_prefix(prefix) { prefix } else { LOGICAL_PREFIX };
+        Nats { url: url.to_string(), timeout: Duration::from_millis(timeout_ms), prefix: prefix.to_string(), client: Mutex::new(None) }
+    }
+
+    /// The first token of every subject on the wire (INI `[Topic Name] topic`).
+    pub fn prefix(&self) -> &str {
+        &self.prefix
     }
 
     pub fn url(&self) -> &str {
@@ -147,6 +182,7 @@ impl Nats {
         if !ALLOWED_SUBJECTS.contains(&subject) {
             return Err(self.fail("subject", format!("subject '{subject}' is not allowed")));
         }
+        let subject = &to_wire(&self.prefix, subject);
         let client = self.connect().await?;
         let started = Instant::now();
         let result = tokio::time::timeout(self.timeout, client.request(subject.to_string(), payload.into())).await;
@@ -182,6 +218,7 @@ impl Nats {
             sink(SubEvent::Error { message: format!("subject '{subject}' is not allowed") });
             return;
         }
+        let subject = &to_wire(&self.prefix, subject);
         loop {
             let sub = match self.connect().await {
                 Err(f) => Err(f.message),
@@ -208,7 +245,7 @@ impl Nats {
             loop {
                 tokio::select! {
                     m = sub.next() => match m {
-                        Some(m) => { latest.insert(m.subject.to_string(), String::from_utf8_lossy(&m.payload).into_owned()); }
+                        Some(m) => { latest.insert(from_wire(&self.prefix, &m.subject), String::from_utf8_lossy(&m.payload).into_owned()); }
                         None => break, // connection closed for good: subscribe again
                     },
                     _ = tick.tick() => {
@@ -241,8 +278,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn swaps_the_topic_prefix_on_the_wire() {
+        assert_eq!(to_wire("xyz", "vision.channel.connect"), "xyz.channel.connect");
+        assert_eq!(to_wire("vision", "vision.channel.connect"), "vision.channel.connect");
+        assert_eq!(to_wire("xyz", "vision.frameInfo.cam.*"), "xyz.frameInfo.cam.*");
+        assert_eq!(to_wire("xyz", "visionx.a"), "visionx.a");
+        assert_eq!(from_wire("xyz", "xyz.frameInfo.cam.front"), "vision.frameInfo.cam.front");
+        assert_eq!(from_wire("xyz", "other.frameInfo.cam.front"), "other.frameInfo.cam.front");
+        assert!(valid_prefix("lab_2-vision") && !valid_prefix("") && !valid_prefix("a.b") && !valid_prefix("a b") && !valid_prefix("*"));
+        assert_eq!(Nats::new("nats://x", 100, "a.b").prefix(), "vision", "an invalid prefix falls back to vision");
+        assert_eq!(Nats::new("nats://x", 100, "xyz").prefix(), "xyz");
+    }
+
+    #[test]
     fn refuses_other_subjects() {
-        let n = Nats::new("nats://127.0.0.1:1", 200);
+        let n = Nats::new("nats://127.0.0.1:1", 200, "vision");
         let r = tauri::async_runtime::block_on(n.request("vision.other", b"{}".to_vec()));
         assert_eq!(r.unwrap_err().kind, "subject");
     }
@@ -260,7 +310,7 @@ mod tests {
 
     #[test]
     fn a_subscription_reports_an_unreachable_server_and_stops_when_asked() {
-        let n = Nats::new("nats://127.0.0.1:1", 300);
+        let n = Nats::new("nats://127.0.0.1:1", 300, "vision");
         let mut seen = Vec::new();
         tauri::async_runtime::block_on(n.subscribe_loop("vision.frameInfo.sample.*", |e| { seen.push(e); false }));
         assert!(matches!(&seen[..], [SubEvent::Error { message }] if message.contains("127.0.0.1:1")), "{seen:?}");
@@ -271,7 +321,7 @@ mod tests {
 
     #[test]
     fn reports_an_unreachable_server() {
-        let n = Nats::new("nats://127.0.0.1:1", 300);
+        let n = Nats::new("nats://127.0.0.1:1", 300, "vision");
         let r = tauri::async_runtime::block_on(n.request("vision.loadTesterConfig", b"{}".to_vec()));
         let e = r.unwrap_err();
         assert_eq!(e.kind, "connect", "{e:?}");

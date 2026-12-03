@@ -350,7 +350,8 @@ export async function browseFile(startDir?: string): Promise<OpenResult | null> 
 /** Topic the Start button sends the tester configuration on. */
 export const NATS_LOAD_TESTER = "vision.loadTesterConfig";
 
-export interface NatsInfo { url: string; timeoutMs: number }
+/** topic: first token of every subject on the wire (INI [Topic Name] topic, default "vision") */
+export interface NatsInfo { url: string; timeoutMs: number; topic?: string }
 export interface NatsReply { subject: string; payload: string; elapsedMs: number; server: string }
 /** kind: connect | timeout | noResponders | request | subject | forbidden | unavailable */
 export interface NatsFailure { kind: string; message: string; server?: string }

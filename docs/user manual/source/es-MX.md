@@ -61,6 +61,15 @@ comandos tienen prioridad: `--mode web|desktop`, `--port N`, `--host H`, `--no-b
 | `[web] host`, `port`, `open_browser` | Dirección del modo web. `host = 0.0.0.0` permite que se conecten otras PC |
 | `[nats] url` | Servidor NATS del backend de visión, por ejemplo `nats://127.0.0.1:4222` |
 | `[nats] timeout_ms` | Cuánto tiempo espera **Start** la respuesta del backend |
+| `[Topic Name] topic` | Primera palabra de cada tema NATS (predeterminada `vision`): con `topic = xyz` los comandos van a `xyz.channel.connect`, `xyz.loadTesterConfig`, … |
+| `[image] shared_memory` | Memoria compartida de la imagen en vivo (predeterminada `Local\SharedImageMemory`) |
+
+De forma predeterminada, todas las carpetas están dentro de la carpeta del programa, así que la
+carpeta portátil puede ir en cualquier lugar: para `C:\AutomationTools\VisionStudio-portable\VisionStudio.exe`
+las configuraciones están en `C:\AutomationTools\VisionStudio-portable\configurations\project_configuration`,
+`…\tester_configuration` y `…\i2c_configuration`, los archivos de bits en
+`C:\AutomationTools\VisionStudio-portable\fpga_bitfile` y los archivos de datalogger en
+`…\datalogger_configuration`.
 
 Las rutas son relativas a la carpeta del archivo INI. Si un valor no es válido, Vision Studio
 indica las líneas ignoradas en un cuadro de diálogo y usa el valor predeterminado para ellas.
