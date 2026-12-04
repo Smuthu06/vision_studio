@@ -346,6 +346,19 @@ export async function browseFile(startDir?: string): Promise<OpenResult | null> 
   return openFile();
 }
 
+/**
+ * Desktop: choose a file and return its full path (the backend opens it, nothing is read here).
+ * A browser can't tell a page a file's path: null there – the path is typed instead.
+ */
+export const canPickPath = isDesktop;
+export async function pickFilePath(name: string, extensions: string[], startPath?: string): Promise<string | null> {
+  if (!isDesktop) return null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const dir = startPath?.replace(/[\\/][^\\/]*$/, "") || undefined;
+  const path = await open({ multiple: false, directory: false, filters: [{ name, extensions }], defaultPath: dir });
+  return !path || Array.isArray(path) ? null : String(path);
+}
+
 // ---------------------------------------------------------------------------------- NATS
 /** Topic the Start button sends the tester configuration on. */
 export const NATS_LOAD_TESTER = "vision.loadTesterConfig";

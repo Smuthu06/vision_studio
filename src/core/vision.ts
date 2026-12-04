@@ -31,6 +31,12 @@ export const TOPIC = {
   imageRefresh: "vision.image.refresh", showImage: "vision.show.imageDisplay",
   getElInfo: "vision.image.getELInfo",
   saveEl: "vision.image.saveEL",
+  // application: health (every 5 min), Stop, closing Vision Studio
+  healthCheck: "vision.healthCheck",
+  stop: "vision.stop",
+  close: "vision.close",
+  // Camera Flashing window (Initialize SERDES = connect, boot loader / erase = sendI2CFile)
+  flashFw: "vision.channel.flashFW",
 } as const;
 
 /** Subjects Vision Studio may send requests to. */
@@ -185,11 +191,17 @@ export function readCommandReply(text: string): CommandReply {
   const words = [j.status, data.status, j.result].filter((c) => typeof c === "string").map((s) => (s as string).toLowerCase());
   const valid = j["Valid Config"] ?? data["Valid Config"];
   const bad = codes.some((c) => c < 200 || c >= 300) || words.some((w) => BAD.includes(w))
-    || j.ok === false || j.success === false || valid === false;
+    || j.ok === false || j.success === false || valid === false
+    || j.completed === false || data.completed === false || j["completed?"] === false;
   const said = [j.message, j.error, data.message, data.response, data.status, j.status]
     .find((v) => typeof v === "string" && v) as string | undefined;
+  // sendI2CFile: {"completed":true,"Response":[44]}
+  const completed = typeof j.completed === "boolean" ? j.completed : typeof data.completed === "boolean" ? data.completed : undefined;
+  const resp = j.Response ?? data.Response;
+  const done = completed === undefined ? undefined
+    : `${completed ? "completed" : "not completed"}${Array.isArray(resp) ? ` · Response ${JSON.stringify(resp)}` : ""}`;
   const message = valid !== undefined ? (valid === true ? "valid configuration" : "invalid configuration")
-    : said ?? (codes.length ? `status ${codes[0]}` : bad ? "refused" : "done");
+    : said ?? done ?? (codes.length ? `status ${codes[0]}` : bad ? "refused" : "done");
   return { ok: !bad, message, json: j, data, pretty: JSON.stringify(j, null, 2) };
 }
 

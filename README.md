@@ -334,7 +334,33 @@ shared_memory = Local\SharedImageMemory   ; live image of Run mode › virtual c
   button becomes **Stop** and the status bar shows *Running*.
 * **No reply:** "nothing is listening" (no responder), a timeout, or an unreachable server is
   reported in the same way, and Start stays available.
-* **Stop** ends the run in the editor. Opening another configuration stops it too.
+* **Stop** sends `vision.stop` `{}` (reply `{"status":200,"data":{"status":"stopped"}}`) and ends
+  the run in the editor, also when the backend doesn't confirm. Opening another configuration
+  ends it too (no message to the backend).
+* **Closing Vision Studio** (window, or tray *Quit* in web mode) sends `vision.close` `{}`, which
+  closes the backend; at most 3 s are spent waiting for the reply.
+* **Backend health:** `vision.healthCheck` `{}` at start-up, every 5 minutes and when the status
+  bar item is clicked. Reply `{"application_active":…,"timestamp":…,"healthy":…}`:
+  *Backend healthy* (both true; workers active = FPGA board initialized), *Backend running ·
+  workers not active*, *not running* (`application_active` false) or *no reply*. The Backend tab
+  lists manual checks and changes only. (Web mode answers a failed NATS request with HTTP 200
+  and `{kind, message}`, so the browser console stays clean while no backend runs.)
+* **Camera Flashing** (toolbar; **Validate** moved to *File*, F5 still works): a modal window for
+  the open tester.
+
+  | Control | Subject | Payload |
+  | --- | --- | --- |
+  | Initialize SERDES | `vision.channel.connect` | `{"cameraModels":"sample","channelNames":["front"]}` |
+  | Flash Boot Loader (.txt) | `vision.channel.sendI2CFile` | `{"cameraModel","channelName","filepath"}` → `{"completed":true,"Response":[44]}` |
+  | Erase Flash (.txt) | `vision.channel.sendI2CFile` | same |
+  | Flash Firmware (.bin) | `vision.channel.flashFW` | `{"cameraModel","channelName","filepath"}` → `{…,"status":"flashing started"}` |
+
+  Camera models and channels come from the open tester. Progress: subscription
+  `vision.cameraflash.*`; `.progress` `{"number_of_bytes _written":23,"error_status":{"status":false,…},"total_byte":230,…}`
+  drives the bar (written / total; `error_status.status` true = failed), `.complete`
+  `{"completed?":true,"bytes_written":230}` ends it. A light per step (black / amber / green /
+  red) and a message area; paths are remembered. Web mode: paths are typed (a browser can't give
+  a file's path).
 
 **Run mode.** After a successful Start, the editor switches to Run mode until Stop:
 

@@ -157,6 +157,7 @@ async function natsRequest(n: NatsCfg, logical: string, payload: string) {
 
 /** Same rule as subscription_allowed in src-tauri/src/nats.rs. */
 const subscriptionAllowed = (s: string) => {
+  if (s === "vision.cameraflash.*") return true;
   const t = s.split(".");
   return t.length === 4 && t[0] === "vision" && t[1] === "frameInfo" && t.slice(2).every((x) => x && !/[\s>]/.test(x)) && !t[2].includes("*");
 };
@@ -280,7 +281,7 @@ export function benchApi(root: string): Plugin {
         if (!local || !marked) return send(res, 403, { kind: "forbidden", message: "Start works only on the PC running Vision Studio" });
         const body = JSON.parse(await readBody(req));
         const r = await natsRequest(cfg.nats, body?.subject, String(body?.payload ?? ""));
-        return send(res, r.ok ? 200 : 502, r.ok ? r.reply : r.failure);
+        return send(res, 200, r.ok ? r.reply : r.failure);   // a failure is {kind, message}, as the program answers
       }
       const m = /^\/api\/files\/([a-z0-9]+)(?:\/(.*))?$/.exec(p);
       if (!m) return send(res, 404, { kind: "notFound", message: "Not found" });

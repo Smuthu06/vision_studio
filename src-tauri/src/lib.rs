@@ -172,15 +172,31 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Vision Studio");
 
-    app.run(|handle, event| {
+    app.run(|handle, event| match event {
         // Web mode has no window: keep running until "Quit" is chosen in the tray.
-        if let RunEvent::ExitRequested { api, code, .. } = event {
+        RunEvent::ExitRequested { api, code, .. } => {
             let web = handle.try_state::<Config>().map(|c| c.mode == Mode::Web).unwrap_or(false);
             if web && code.is_none() {
                 api.prevent_exit();
             }
         }
+        // Vision Studio closes: tell the backend to close too (vision.close {}), for at most 3 s.
+        RunEvent::Exit => close_backend(handle),
+        _ => {}
     });
+}
+
+fn close_backend(handle: &tauri::AppHandle) {
+    let Some(n) = handle.try_state::<Arc<nats::Nats>>() else { return };
+    let n = n.inner().clone();
+    let r = tauri::async_runtime::block_on(async move {
+        tokio::time::timeout(std::time::Duration::from_secs(3), n.request("vision.close", b"{}".to_vec())).await
+    });
+    match r {
+        Ok(Ok(reply)) => eprintln!("Vision Studio: closing – backend replied on {}: {}", reply.subject, reply.payload),
+        Ok(Err(f)) => eprintln!("Vision Studio: closing – vision.close not delivered: {}", f.message),
+        Err(_) => eprintln!("Vision Studio: closing – no reply to vision.close within 3 s"),
+    }
 }
 
 fn open_desktop_window(app: &mut App, cfg: &Config) -> tauri::Result<()> {

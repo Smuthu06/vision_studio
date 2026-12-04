@@ -94,7 +94,7 @@ until a configuration is open.
 
 The window has six areas:
 
-1. **Toolbar** at the top: the **File** menu, **Save**, **Undo** / **Redo**, **Validate** and
+1. **Toolbar** at the top: the **File** menu, **Save**, **Undo** / **Redo**, **Camera Flashing** and
    **Start**. On the right are the file name of the open configuration, the theme switch, the
    **Details** button and the **Help** button (**User manual**: this manual in five languages,
    opened in your web browser).
@@ -358,7 +358,7 @@ and I2C files. Keys of an opened file that Vision Studio does not edit are writt
 
 # Starting a test run
 
-**Start** is next to **Validate**. It is enabled only while a tester configuration is open.
+**Start** is next to **Camera Flashing**. **Validate** (**F5**) is in the **File** menu. It is enabled only while a tester configuration is open.
 
 When you press **Start**, Vision Studio:
 
@@ -381,7 +381,27 @@ time, and as a short notification.
 * If no backend answers (no responder, timeout or unreachable server), Vision Studio says so and
   **Start** stays available.
 
-**Stop** ends the run. Opening another configuration also stops it.
+**Stop** sends `vision.stop` with an empty payload `{}` to the backend (reply
+`{"status":200,"data":{"status":"stopped"}}`) and ends the run. If the backend does not confirm,
+the run ends in Vision Studio anyway and the Backend tab says so. Opening another configuration
+also ends the run (without a message to the backend).
+
+**Closing Vision Studio** (the window, or **Quit** in the tray in web mode) sends `vision.close`
+`{}`, which closes the backend too. Vision Studio waits at most 3 seconds for the reply.
+
+**Backend health.** The status bar shows the backend's state. Vision Studio asks on
+`vision.healthCheck` (payload `{}`) at start-up and every 5 minutes; click the item to ask now.
+The reply `{"application_active":…,"timestamp":…,"healthy":…}` is shown as:
+
+| Status bar | Meaning |
+| --- | --- |
+| Backend healthy (green) | `application_active` and `healthy` are true: the backend runs and its workers are active (FPGA board initialized) |
+| Backend running · workers not active (amber) | the backend runs, `healthy` is false |
+| Backend: not running (red) | `application_active` is false |
+| Backend: no reply (red) | no answer from the NATS server or the backend |
+
+The tooltip shows both values and the backend's timestamp. The Backend tab lists manual checks
+and every change of state, not each 5-minute check.
 
 # Run mode
 
@@ -530,6 +550,34 @@ check box to hide its chart.
 > (Save Image, Save Raw, Save Multiple), `vision.show.imageDisplay`, `vision.image.refresh`, `vision.image.getELInfo` and
 > `vision.image.saveEL`. Frame Analysis queries `vision.measurements.query_measurements` for the
 > record `Frame_Measurement`.
+
+# Camera Flashing
+
+The **Camera Flashing** button in the toolbar (next to **Start**) opens the flashing window. It is
+available while a tester configuration is open. The window is modal: the editor behind it can't
+be used until you close it (**×** or **Esc**).
+
+1. **SERDES Initialization.** *Select Camera Model (Board Name)* lists the camera models of the
+   open tester; *Select Input Channel* then lists that camera model's channels. **Initialize
+   SERDES** sends `vision.channel.connect` `{"cameraModels":"<model>","channelNames":["<channel>"]}`.
+2. **Boot Loader Configurations.** Choose the boot loader script (**…**, `.txt` files only) and
+   press **Flash Boot Loader**: `vision.channel.sendI2CFile`
+   `{"cameraModel","channelName","filepath":"<full path>"}`, reply `{"completed":true,"Response":[44]}`.
+3. **Erase Flash memory.** The same with the erase script (`.txt`) and **Erase Flash**.
+4. **Flash Firmware.** Choose the firmware (`.bin`) and press **Flash Firmware**:
+   `vision.channel.flashFW` `{"cameraModel","channelName","filepath"}`. When the backend replies
+   *flashing started*, the **Progress** bar follows `number_of_bytes_written` / `total_byte` from
+   `vision.cameraflash.progress`; `vision.cameraflash.complete` (`"completed?":true`) ends it.
+   An `error_status` with `"status":true` marks the flash as failed.
+
+The round light next to each button shows the result: black = not run, amber = running,
+green = done, red = failed or no reply. The dark area at the bottom lists each step and reply;
+the Backend tab has the full requests and replies.
+
+> **Note:** The paths are sent to the backend, which opens the files, so they must be paths on
+> the backend PC. In web mode a browser can't give a file's path: type the full path. The paths
+> are remembered for the next time. Closing the window during a firmware flash asks first; the
+> backend keeps flashing.
 
 # Keyboard shortcuts
 

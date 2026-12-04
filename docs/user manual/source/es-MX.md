@@ -100,7 +100,7 @@ desactivados hasta que se abre una configuración.
 La ventana tiene seis áreas:
 
 1. **Barra de herramientas** en la parte superior: el menú **File**, **Save**, **Undo** /
-   **Redo**, **Validate** y **Start**. A la derecha están el nombre del archivo de la
+   **Redo**, **Camera Flashing** y **Start**. A la derecha están el nombre del archivo de la
    configuración abierta, el cambio de tema, el botón **Details** y el botón **Help**
    (**User manual**: este manual en cinco idiomas, abierto en el navegador).
 2. **Árbol de configuración** a la izquierda. Cada parte de la configuración es un nodo. La
@@ -380,7 +380,7 @@ Las claves de un archivo abierto que Vision Studio no edita se escriben de vuelt
 
 # Iniciar una ejecución de prueba
 
-**Start** está junto a **Validate**. Solo está activo mientras hay una configuración de tester
+**Start** está junto a **Camera Flashing**. **Validate** (**F5**) está en el menú **File**. Solo está activo mientras hay una configuración de tester
 abierta.
 
 Cuando presionas **Start**, Vision Studio:
@@ -404,7 +404,29 @@ tiempo de ida y vuelta, y también como una notificación breve.
 * Si ningún backend responde (sin receptor, tiempo agotado o servidor inaccesible),
   Vision Studio lo indica y **Start** sigue disponible.
 
-**Stop** termina la ejecución. Abrir otra configuración también la termina.
+**Stop** envía `vision.stop` con contenido vacío `{}` al backend (respuesta
+`{"status":200,"data":{"status":"stopped"}}`) y termina la ejecución. Si el backend no lo
+confirma, la ejecución termina de todos modos en Vision Studio y la pestaña Backend lo indica.
+Abrir otra configuración también termina la ejecución (sin mensaje al backend).
+
+**Al cerrar Vision Studio** (la ventana, o **Quit** en la bandeja en modo web) se envía
+`vision.close` `{}`, que también cierra el backend. Vision Studio espera la respuesta como
+máximo 3 segundos.
+
+**Estado del backend.** La barra de estado muestra el estado del backend. Vision Studio pregunta
+en `vision.healthCheck` (contenido `{}`) al iniciar y cada 5 minutos; haga clic en el elemento
+para preguntar ahora. La respuesta `{"application_active":…,"timestamp":…,"healthy":…}` se
+muestra así:
+
+| Barra de estado | Significado |
+| --- | --- |
+| Backend healthy (verde) | `application_active` y `healthy` son true: el backend está en ejecución y sus workers están activos (tarjeta FPGA inicializada) |
+| Backend running · workers not active (ámbar) | el backend está en ejecución, `healthy` es false |
+| Backend: not running (rojo) | `application_active` es false |
+| Backend: no reply (rojo) | no hay respuesta del servidor NATS ni del backend |
+
+La información emergente muestra ambos valores y la marca de tiempo del backend. La pestaña
+Backend lista las consultas manuales y cada cambio de estado, no cada consulta de 5 minutos.
 
 # Modo Run
 
@@ -555,6 +577,35 @@ cuatro valores en ese instante. Desmarque la casilla de una señal para ocultar 
 > (Save Image, Save Raw, Save Multiple), `vision.show.imageDisplay`, `vision.image.refresh`, `vision.image.getELInfo` y
 > `vision.image.saveEL`. Frame Analysis consulta `vision.measurements.query_measurements` por el
 > record `Frame_Measurement`.
+
+# Camera Flashing
+
+El botón **Camera Flashing** de la barra de herramientas (junto a **Start**) abre la ventana de
+programación (flashing). Está disponible mientras hay una configuración de tester abierta. La
+ventana es modal: el editor de atrás no se puede usar hasta cerrarla (**×** o **Esc**).
+
+1. **SERDES Initialization.** *Select Camera Model (Board Name)* lista los modelos de cámara del
+   tester abierto; *Select Input Channel* lista después los canales de ese modelo. **Initialize
+   SERDES** envía `vision.channel.connect` `{"cameraModels":"<modelo>","channelNames":["<canal>"]}`.
+2. **Boot Loader Configurations.** Elija el script del boot loader (**…**, solo `.txt`) y
+   presione **Flash Boot Loader**: `vision.channel.sendI2CFile`
+   `{"cameraModel","channelName","filepath":"<ruta completa>"}`, respuesta `{"completed":true,"Response":[44]}`.
+3. **Erase Flash memory.** Lo mismo con el script de borrado (`.txt`) y **Erase Flash**.
+4. **Flash Firmware.** Elija el firmware (`.bin`) y presione **Flash Firmware**:
+   `vision.channel.flashFW` `{"cameraModel","channelName","filepath"}`. Cuando el backend
+   responde *flashing started*, la barra **Progress** sigue `number_of_bytes_written` /
+   `total_byte` de `vision.cameraflash.progress`; `vision.cameraflash.complete`
+   (`"completed?":true`) la termina. Un `error_status` con `"status":true` marca la programación
+   como fallida.
+
+La luz redonda junto a cada botón muestra el resultado: negro = no ejecutado, ámbar = en curso,
+verde = listo, rojo = falló o sin respuesta. El área oscura de abajo lista cada paso y respuesta;
+la pestaña Backend tiene las solicitudes y respuestas completas.
+
+> **Nota:** Las rutas se envían al backend, que abre los archivos, así que deben ser rutas en la
+> PC del backend. En modo web un navegador no puede dar la ruta de un archivo: escriba la ruta
+> completa. Las rutas se recuerdan para la próxima vez. Cerrar la ventana durante la programación
+> del firmware pide confirmación; el backend sigue programando.
 
 # Atajos de teclado
 

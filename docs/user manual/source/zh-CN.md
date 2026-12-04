@@ -75,7 +75,7 @@ Vision Studio 启动时不打开任何文件。启动画面提供：
 
 窗口分为六个区域：
 
-1. 顶部的 **工具栏**：**File** 菜单、**Save**、**Undo** / **Redo**、**Validate** 和 **Start**。右侧是当前配置的文件名、主题切换按钮、**Details** 按钮和 **Help** 按钮（**User manual**：本手册的五种语言版本，在网页浏览器中打开）。
+1. 顶部的 **工具栏**：**File** 菜单、**Save**、**Undo** / **Redo**、**Camera Flashing** 和 **Start**。右侧是当前配置的文件名、主题切换按钮、**Details** 按钮和 **Help** 按钮（**User manual**：本手册的五种语言版本，在网页浏览器中打开）。
 2. 左侧的 **配置树**。配置的每个部分都是一个节点。树下方的 **Build guide** 显示尚缺少的内容。
 3. 中间的 **编辑器**。显示所选节点的输入项。上方的路径导航显示节点所在的位置。
 4. 右侧的 **详细信息窗格**（**F1**）。解释所选节点和当前输入项：含义、类型、允许值、示例以及在保存的 JSON 文件中的键名。
@@ -265,7 +265,7 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 # 启动测试运行
 
-**Start** 位于 **Validate** 旁边，只有在打开测试台配置时才可用。
+**Start** 位于 **Camera Flashing** 旁边（**Validate**（**F5**）在 **File** 菜单中），只有在打开测试台配置时才可用。
 
 按下 **Start** 后，Vision Studio 会：
 
@@ -281,7 +281,21 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 * 其他任何回复都表示运行已启动。**Start** 变为 **Stop**，状态栏显示 **Running**。
 * 如果没有后端应答（无响应方、超时或服务器不可达），Vision Studio 会给出提示，**Start** 仍然可用。
 
-**Stop** 结束运行。打开另一个配置也会结束运行。
+**Stop** 会向后端发送 `vision.stop`，内容为空 `{}`（回复
+`{"status":200,"data":{"status":"stopped"}}`），然后结束运行。如果后端没有确认，Vision Studio 中的运行仍会结束，Backend 选项卡会给出说明。打开另一个配置也会结束运行（不向后端发送消息）。
+
+**关闭 Vision Studio** 时（关闭窗口，或在网页模式下点击托盘中的 **Quit**）会发送 `vision.close` `{}`，后端也会随之关闭。Vision Studio 最多等待 3 秒回复。
+
+**后端状态。** 状态栏显示后端的状态。Vision Studio 在启动时以及每 5 分钟通过 `vision.healthCheck`（内容 `{}`）询问一次；点击该项可立即询问。回复 `{"application_active":…,"timestamp":…,"healthy":…}` 的显示如下：
+
+| 状态栏 | 含义 |
+| --- | --- |
+| Backend healthy（绿色） | `application_active` 和 `healthy` 均为 true：后端正在运行，其 worker 已激活（FPGA 板已初始化） |
+| Backend running · workers not active（琥珀色） | 后端正在运行，`healthy` 为 false |
+| Backend: not running（红色） | `application_active` 为 false |
+| Backend: no reply（红色） | NATS 服务器或后端没有应答 |
+
+提示框显示这两个值以及后端的时间戳。Backend 选项卡列出手动检查和每次状态变化，而不是每次 5 分钟的检查。
 
 # 运行模式
 
@@ -374,6 +388,19 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 ![虚拟通道的 Frame Analysis 页面](images/28_run_vc_frames.png)
 
 > **注意：** 虚拟通道命令使用以下 NATS 主题：`vision.channel.frameGrab`（Save Image、Save Raw、Save Multiple）、`vision.show.imageDisplay`, `vision.image.refresh`、`vision.image.getELInfo` 和 `vision.image.saveEL`。Frame Analysis 通过 `vision.measurements.query_measurements` 查询记录 `Frame_Measurement`。
+
+# Camera Flashing
+
+工具栏中的 **Camera Flashing** 按钮（位于 **Start** 旁边）打开烧录窗口。只有在打开测试台配置时才可用。该窗口为模态窗口：关闭它（**×** 或 **Esc**）之前，无法使用后面的编辑器。
+
+1. **SERDES Initialization。** *Select Camera Model (Board Name)* 列出当前测试台的相机型号；随后 *Select Input Channel* 列出该型号的通道。**Initialize SERDES** 发送 `vision.channel.connect` `{"cameraModels":"<型号>","channelNames":["<通道>"]}`。
+2. **Boot Loader Configurations。** 选择引导加载程序脚本（**…**，仅限 `.txt`），然后按 **Flash Boot Loader**：`vision.channel.sendI2CFile` `{"cameraModel","channelName","filepath":"<完整路径>"}`，回复 `{"completed":true,"Response":[44]}`。
+3. **Erase Flash memory。** 使用擦除脚本（`.txt`）和 **Erase Flash**，方式相同。
+4. **Flash Firmware。** 选择固件（`.bin`），然后按 **Flash Firmware**：`vision.channel.flashFW` `{"cameraModel","channelName","filepath"}`。后端回复 *flashing started* 后，**Progress** 进度条按照 `vision.cameraflash.progress` 中的 `number_of_bytes_written` / `total_byte` 显示进度；`vision.cameraflash.complete`（`"completed?":true`）表示结束。`error_status` 中 `"status":true` 表示烧录失败。
+
+每个按钮旁的圆形指示灯显示结果：黑色 = 未执行，琥珀色 = 进行中，绿色 = 完成，红色 = 失败或无回复。底部的深色区域列出每个步骤和回复；Backend 选项卡中有完整的请求和回复。
+
+> **注意：** 路径会发送给后端，由后端打开文件，因此必须是后端 PC 上的路径。在网页模式下，浏览器无法提供文件路径：请输入完整路径。路径会被记住以便下次使用。在固件烧录过程中关闭窗口会先询问；后端会继续烧录。
 
 # 键盘快捷键
 

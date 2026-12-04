@@ -211,7 +211,7 @@ with sync_playwright() as p:
     send.locator(".btn", has_text="Execute").click()
     page.wait_for_selector("[data-testid=file-done].on")
     assert commands()[-1] == {"subject": "vision.channel.sendI2CFile", "payload": {**chan, "filepath": full}}, commands()[-1]
-    assert "Done" in page.locator("[data-testid=file-response]").inner_text()
+    assert "Completed · Response [44]" in page.locator("[data-testid=file-response]").inner_text(), page.locator("[data-testid=file-response]").inner_text()
     # Camera power: Enable → powerEnable, Disable → powerDisable; data.response is shown
     power = chs.locator(".run-card", has_text="Camera power")
     power.locator(".btn", has_text="Execute").click()
@@ -307,7 +307,7 @@ with sync_playwright() as p:
         page.locator(".bottom-tabs .tab", has_text="Backend").click()
     logtext = page.locator(".backend-log").inner_text()
     for t in ["Connect all – Capture_Camera: connected", "Start logging – Capture_Camera: Done", "Set pulse configuration – Capture_Camera › Front: valid configuration",
-              "Get voltage – Capture_Camera › Front: status 200", "Send I2C file – Capture_Camera › Front: Done",
+              "Get voltage – Capture_Camera › Front: status 200", "Send I2C file – Capture_Camera › Front: completed · Response [44]",
               "Power disable – Capture_Camera › Front: power disabled sucessfully", "I2C transaction – Capture_Camera › Front: done"]:
         assert t in logtext, (t, logtext)
     # live image: start as on a fresh PC, before the backend has written any image (Linux stand-in file)
@@ -347,8 +347,13 @@ with sync_playwright() as p:
     page.wait_for_function("() => /320 × 240 px/.test(document.querySelector('[data-testid=viewer-status]').innerText)", timeout=10000)
     assert commands()[n]["subject"] == "vision.channel.frameGrab" and commands()[n]["payload"] == {
         "cameraModels": "Capture_Camera", "channelName": "Front", "type": "Image", "path": grabs}, commands()[n]
-    page.locator(".viewer-box").hover(position={"x": 300, "y": 200})
-    page.wait_for_function("() => document.querySelector('[data-testid=viewer-status]').innerText.includes('RGB (')", timeout=5000)  # pixel value under the pointer
+    # pixel value under the pointer (move again until the view has been fitted to the new image)
+    for i in range(20):
+        page.locator(".viewer-box").hover(position={"x": 300 + i % 2, "y": 200})
+        if "RGB (" in page.get_by_test_id("viewer-status").inner_text():
+            break
+        page.wait_for_timeout(150)
+    assert "RGB (" in page.get_by_test_id("viewer-status").inner_text(), page.get_by_test_id("viewer-status").inner_text()
     n = len(commands())
     page.locator(".btn", has_text="Save Raw").click()
     page.wait_for_function("() => /\\.bin/.test(document.querySelector('[data-testid=saved-files]')?.innerText ?? '')")
@@ -423,9 +428,10 @@ with sync_playwright() as p:
     node("Capture_Camera")
     page.screenshot(path=f"{OUT}/run_camera_status.png")
 
-    # Stop returns to editing
+    # Stop returns to editing, after telling the backend: vision.stop {}
     page.locator(".tb", has_text="Stop").click()
     page.wait_for_selector(".tb:has-text('Start')")
+    assert commands()[-1] == {"subject": "vision.stop", "payload": {}}, commands()[-1]
     assert page.locator(".status-run").count() == 0
     assert "Stopped" in last_entry(page).inner_text()
     assert page.locator(".run-pages").count() == 0 and page.locator("fieldset.run-locked").count() == 0
@@ -492,6 +498,60 @@ with sync_playwright() as p:
     page.wait_for_selector(".toast:has-text('before starting')")
     assert len(requests()) == n, "nothing sent with errors"
     page.keyboard.press("Control+z")
+
+    # backend health: vision.healthCheck {} at start-up (and every 5 minutes); a click checks now
+    set_mode("ok")
+    health = page.get_by_test_id("health")
+    health.click()
+    page.wait_for_function("() => /Backend (healthy|running)/.test(document.querySelector('[data-testid=health]').innerText)", timeout=10000)
+    with open(os.path.join(RECORD, "health.jsonl"), encoding="utf-8") as f:
+        checks = [json.loads(l) for l in f if l.strip()]
+    assert len(checks) >= 2 and all(c == {"subject": "vision.healthCheck", "payload": {}} for c in checks), checks
+    assert "application_active" in health.get_attribute("title") or "Backend running" in health.get_attribute("title"), health.get_attribute("title")
+
+    # Camera Flashing: a modal window (toolbar); camera models and channels of the tester
+    page.locator(".tb", has_text="Camera Flashing").click()
+    dlg = page.get_by_role("dialog", name="Camera Flashing")
+    dlg.wait_for()
+    assert page.locator(".flash-backdrop").count() == 1
+    assert dlg.get_by_role("button", name="Initialize SERDES").is_disabled(), "no camera model / channel yet"
+    cams = dlg.locator("#flash-cam option").all_inner_texts()
+    assert "Capture_Camera" in cams, cams
+    dlg.locator("#flash-cam").select_option("Capture_Camera")
+    chans = dlg.locator("#flash-ch option").all_inner_texts()
+    assert "Front" in chans, chans
+    dlg.locator("#flash-ch").select_option("Front")
+    dlg.get_by_role("button", name="Initialize SERDES").click()
+    page.wait_for_selector("[data-testid=flash-led-serdes].led-ok")
+    assert commands()[-1] == {"subject": "vision.channel.connect", "payload": {"cameraModels": "Capture_Camera", "channelNames": ["Front"]}}, commands()[-1]
+    fdir = os.path.join(RECORD, "flash")
+    os.makedirs(fdir, exist_ok=True)
+    files = {"boot": os.path.join(fdir, "boot_loader.txt"), "erase": os.path.join(fdir, "erase_flash.txt"), "firmware": os.path.join(fdir, "camera_fw.bin")}
+    for k, f in files.items():
+        with open(f, "wb") as fh:
+            fh.write(b"\x00" * 230 if k == "firmware" else b"0x6C 0x00 0x01\n")
+    # .txt for the scripts, .bin for the firmware
+    dlg.locator("#flash-boot").fill(files["firmware"])
+    assert dlg.get_by_role("button", name="Flash Boot Loader", exact=True).is_disabled() and "Choose a .txt file" in dlg.inner_text()
+    for k in files:
+        dlg.locator(f"#flash-{k}").fill(files[k])
+    dlg.get_by_role("button", name="Flash Boot Loader", exact=True).click()
+    page.wait_for_selector("[data-testid=flash-led-boot].led-ok")
+    assert commands()[-1] == {"subject": "vision.channel.sendI2CFile", "payload": {"cameraModel": "Capture_Camera", "channelName": "Front", "filepath": files["boot"]}}, commands()[-1]
+    assert "completed · Response [44]" in dlg.get_by_test_id("flash-log").inner_text()
+    dlg.get_by_role("button", name="Erase Flash", exact=True).click()
+    page.wait_for_selector("[data-testid=flash-led-erase].led-ok")
+    assert commands()[-1]["payload"]["filepath"] == files["erase"]
+    dlg.get_by_role("button", name="Flash Firmware", exact=True).click()
+    page.wait_for_selector("[data-testid=flash-led-firmware].led-ok", timeout=15000)
+    assert commands()[-1] == {"subject": "vision.channel.flashFW", "payload": {"cameraModel": "Capture_Camera", "channelName": "Front", "filepath": files["firmware"]}}, commands()[-1]
+    assert "230 of 230 bytes (100 %)" in dlg.get_by_test_id("flash-progress-text").inner_text(), dlg.get_by_test_id("flash-progress-text").inner_text()
+    assert dlg.get_by_role("progressbar").get_attribute("aria-valuenow") == "100"
+    assert "Firmware flashed: 230 bytes written" in dlg.get_by_test_id("flash-log").inner_text()
+    page.screenshot(path=f"{OUT}/camera_flashing.png")
+    page.keyboard.press("Escape")
+    dlg.wait_for(state="detached")
+    assert page.locator(".flash-backdrop").count() == 0
 
     # running, then another configuration is opened → stopped
     set_mode("ok")

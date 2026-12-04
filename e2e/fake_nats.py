@@ -26,7 +26,8 @@ COMMANDS = {"vision.channel.connect", "vision.logging.startStop", "vision.loggin
             "vision.channel.getFirstFrame", "vision.channel.getVoltage", "vision.channel.getCurrent",
             "vision.channel.sendI2CFile", "vision.channel.sendI2C", "vision.channel.powerEnable", "vision.channel.powerDisable",
             "vision.measurements.query_measurements", "vision.channel.frameGrab", "vision.image.refresh", "vision.show.imageDisplay",
-            "vision.image.getELInfo", "vision.image.saveEL"}
+            "vision.image.getELInfo", "vision.image.saveEL", "vision.healthCheck", "vision.stop", "vision.close",
+            "vision.channel.flashFW"}
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=14222)
 ap.add_argument("--record", required=True)
@@ -107,6 +108,7 @@ async def backend(payload: bytes, reply: str | None):
             VC_NAMES.clear()
             image_sizes.update(vc_image_sizes(payload))
             streaming.clear()
+            LOADED[:] = [True]
         except Exception as e:  # not a tester configuration
             body = {"status": "error", "message": f"invalid tester configuration: {e}"}
         await deliver(reply, json.dumps(body).encode())
@@ -218,7 +220,9 @@ def logical(subject: str) -> str | None:
 
 
 async def command(subject: str, payload: bytes, reply: str | None, wire: str | None = None):
-    with open(os.path.join(args.record, "commands.jsonl"), "a", encoding="utf-8") as f:   # recorded as sent
+    # recorded as sent; the health check (at start-up and every 5 minutes) in a file of its own
+    log_name = "health.jsonl" if subject == "vision.healthCheck" else "commands.jsonl"
+    with open(os.path.join(args.record, log_name), "a", encoding="utf-8") as f:
         f.write(json.dumps({"subject": wire or subject, "payload": json.loads(payload or b"null")}) + "\n")
     print(f"command {subject}: {payload.decode(errors='replace')[:200]}", flush=True)
     m = mode()
@@ -246,8 +250,24 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
         body = json.dumps({"code": 500, "data": {**data, "status": "no power supply"}} if bad else {"code": 200, "data": {**data, key: value}})
     elif subject == "vision.channel.sendI2CFile":
         found = os.path.isfile(p.get("filepath", ""))
-        code, status = (500, "Failed") if bad else (200, "Done") if found else (404, "file not found")
-        body = json.dumps({"code": code, "data": {"cameraModel": p.get("cameraModel"), "channelName": p.get("channelName"), "status": status}})
+        # as specified for the Camera Flashing window: {"completed":true,"Response":[44]}
+        body = json.dumps({"completed": True, "Response": [44]} if found and not bad
+                          else {"completed": False, "Response": [], "message": "I2C NACK" if bad else "file not found"})
+    elif subject == "vision.healthCheck":
+        body = json.dumps({"application_active": not bad, "timestamp": time.strftime("%d-%m-%Y %H:%M:%S"), "healthy": not bad and bool(LOADED)})
+    elif subject == "vision.stop":
+        LOADED.clear()
+        body = json.dumps({"status": 500, "data": {"status": "not running"}} if bad else {"status": 200, "data": {"status": "stopped"}})
+    elif subject == "vision.close":
+        body = json.dumps({"status": 200, "data": {"status": "closed"}})
+    elif subject == "vision.channel.flashFW":
+        found = os.path.isfile(p.get("filepath", ""))
+        if bad or not found:
+            body = json.dumps({"status": "error", "message": "firmware file not found" if not bad else "flash failed"})
+        else:
+            body = json.dumps({"Camera Info": {"cameraModel": p.get("cameraModel"), "channelName": p.get("channelName")},
+                               "Path": p.get("filepath"), "status": "flashing started"})
+            asyncio.get_running_loop().create_task(flash_progress(os.path.getsize(p["filepath"])))
     elif subject == "vision.measurements.query_measurements":
         import re
         q = p.get("query", "")
@@ -314,6 +334,20 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
     else:  # i2cCheck, start / stop pulse
         body = json.dumps({"status": "error", "message": "channel not connected"} if bad else {"status": "ok"})
     await deliver(reply, body.encode())
+
+
+LOADED = []        # a tester was loaded (healthCheck "healthy"); cleared by vision.stop
+
+
+async def flash_progress(total: int):
+    """vision.cameraflash.progress every 0.3 s in 5 steps, then vision.cameraflash.complete."""
+    await asyncio.sleep(0.3)
+    for i in range(1, 6):
+        written = total * i // 5
+        await deliver(f"{args.topic}.cameraflash.progress", json.dumps({"number_of_bytes _written": written,
+            "error_status": {"status": False, "code": 0, "source": ""}, "total_byte": total, "read_response": [45, 78]}).encode())
+        await asyncio.sleep(0.3)
+    await deliver(f"{args.topic}.cameraflash.complete", json.dumps({"completed?": True, "bytes_written": total}).encode())
 
 
 STARTED = time.time()

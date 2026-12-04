@@ -39,6 +39,8 @@ import { applyRenames, catalogUsage, defaultCatalog, normalizeCatalog, usageKey,
 import { SettingsWindow } from "./ui/Settings";
 import { OpenDialog } from "./ui/OpenDialog";
 import { PickProjectDialog } from "./ui/PickProjectDialog";
+import { FlashDialog, type FlashCamera } from "./ui/FlashDialog";
+import { HEALTH_EVERY_MS, HEALTH_TEXT, noHealth, parseHealth, type Health } from "./core/flash";
 import { configFileName } from "./core/filename";
 import { exportNodeJson } from "./core/ctpTester";
 
@@ -417,7 +419,7 @@ function Studio() {
   };
 
   // ---- Start / Stop: send the tester configuration to the vision backend (NATS) ------------------
-  const [run, setRun] = useState<"idle" | "starting" | "running">("idle");
+  const [run, setRun] = useState<"idle" | "starting" | "running" | "stopping">("idle");
   const [backendLog, setBackendLog] = useState<BackendEntry[]>([]);
   const [nats, setNats] = useState<NatsInfo | null>(null);
   useEffect(() => { void natsInfo().then(setNats); }, []);
@@ -472,11 +474,44 @@ function Studio() {
     setRun(reply.accepted ? "running" : "idle");
     toast(`${reply.accepted ? "Started" : "Not started"} – backend: ${reply.message}`, reply.accepted ? "success" : "error");
   };
-  const stop = () => {
-    if (run === "idle") return;
+  /** Stop: vision.stop {} to the backend, then back to editing (also when the backend doesn't answer). */
+  const stop = async () => {
+    if (run !== "running") return;
+    setRun("stopping");
+    setBottomTab("backend");
+    const reply = await command("Stop", TOPIC.stop, {});
     setRun("idle");
-    log({ level: "info", title: "Stopped" });
+    log({ level: "info", title: reply?.ok ? "Stopped" : "Stopped in Vision Studio – the backend did not confirm" });
+    if (reply?.ok) toast(`Stopped – backend: ${reply.message}`, "success");
   };
+
+  // ---- backend health: vision.healthCheck {} at start-up, every 5 minutes and on request ---------
+  const [health, setHealth] = useState<Health>(noHealth);
+  const healthRef = useRef(health);
+  healthRef.current = health;
+  const checkHealth = async (manual = false) => {
+    if (healthRef.current.level === "checking") return;
+    const before = healthRef.current;
+    setHealth({ ...before, level: "checking", message: HEALTH_TEXT.checking });
+    const r = await natsRequest(TOPIC.healthCheck, "{}");
+    const h: Health = r.ok ? parseHealth(r.reply.payload, Date.now())
+      : { ...noHealth(), level: "unreachable", checkedAt: Date.now(), message: `${HEALTH_TEXT.unreachable}: ${r.failure.message}` };
+    setHealth(h);
+    // the Backend tab gets manual checks and changes, not every 5-minute check
+    if (manual || h.level !== before.level) {
+      const ok = h.level === "healthy";
+      log({ level: ok ? "ok" : h.level === "unreachable" || h.level === "stopped" ? "error" : "info", title: `Health check: ${h.message}`,
+        subject: TOPIC.healthCheck, server: r.ok ? r.reply.server : r.failure.server, elapsedMs: r.ok ? r.reply.elapsedMs : undefined,
+        body: r.ok ? `Request\n{}\n\nReply\n${r.reply.payload}` : undefined });
+    }
+  };
+  useEffect(() => {
+    if (!nats) return;
+    void checkHealth();
+    const t = window.setInterval(() => void checkHealth(), HEALTH_EVERY_MS);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nats]);
 
   // ---- Run mode: pages of camera models and channels, commands to the vision backend -------------
   const runMode = run === "running";
@@ -511,6 +546,16 @@ function Studio() {
     walk(root);
     return out;
   }, [root]);
+  // Camera Flashing: the camera models of the open tester and their channels
+  const [flashOpen, setFlashOpen] = useState(false);
+  const flashOpenRef = useRef(false);
+  flashOpenRef.current = flashOpen;
+  const flashCameras = useMemo<FlashCamera[]>(() => testerCams.map((cam) => {
+    const channels: string[] = [];
+    const walk = (n: CNode) => { if (n.type === "testerChannel") channels.push(String(n.params.channelName ?? "")); else n.children.forEach(walk); };
+    cam.children.forEach(walk);
+    return { name: String(cam.params.name ?? ""), channels: channels.filter(Boolean) };
+  }).filter((c) => c.name), [testerCams]);
   const camKey = testerCams.map((c) => `${c.id}=${String(c.params.name ?? "")}`).join("|");
   useEffect(() => {
     if (!runMode) return;
@@ -774,7 +819,7 @@ function Studio() {
           onChannel(node.id, { fileDone: null, fileResponse: "Sending…" });
           const reply = await command(title, TOPIC.sendI2cFile, sendI2cFilePayload(camName, chName(node), filepath));
           onChannel(node.id, reply
-            ? { fileDone: reply.ok, fileResponse: reply.ok ? `${reply.message === "done" ? "Done" : reply.message} – ${ch.i2cFile}` : reply.message }
+            ? { fileDone: reply.ok, fileResponse: reply.ok ? `${reply.message === "done" ? "Done" : reply.message.replace(/^completed/, "Completed")} – ${ch.i2cFile}` : reply.message }
             : { fileDone: false, fileResponse: "No reply from the backend" });
           break;
         }
@@ -1111,6 +1156,7 @@ function Studio() {
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       const h = handlers.current;
+      if (flashOpenRef.current) return;   // Camera Flashing is modal: no editor shortcuts behind it
       const run = (name: string) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur?.(); h[name](); };
       if (e.key === "F5" || (mod && e.key === "Enter")) return run("validate");
       if (e.key === "F1") { e.preventDefault(); h.details(); return; }
@@ -1181,6 +1227,8 @@ function Studio() {
               { label: hasDoc ? `Save as ${targetName}` : "Save", icon: "save", shortcut: `${MOD}S`, disabled: !hasDoc, onSelect: () => void save() },
               { label: "Close", icon: "close", disabled: !hasDoc, hint: "Back to the start screen", onSelect: () => void closeDoc() },
               { kind: "separator" },
+              { label: "Validate", icon: "check", shortcut: "F5", disabled: !hasDoc, hint: "Check the whole configuration", onSelect: validate },
+              { kind: "separator" },
               { label: "Settings…", icon: "gear", shortcut: `${MOD},`, onSelect: () => setSettingsAt("features") },
               { kind: "separator" },
               { label: "Keyboard shortcuts", icon: "keyboard", onSelect: () => void confirm({ title: "Keyboard shortcuts", confirmLabel: "Close", cancelLabel: "OK", message: <Shortcuts /> }) },
@@ -1196,13 +1244,16 @@ function Studio() {
           <TB icon="redo" label="Redo" kbd={`${MOD}Y`} onClick={() => dispatch({ type: "redo" })} disabled={!hasDoc || runMode || !state.future.length} iconOnly />
         </div>
         <div className="tb-group">
-          <TB icon="check" label="Validate" kbd="F5" onClick={validate} disabled={!hasDoc} />
+          <TB icon="flash" label="Camera Flashing" onClick={() => setFlashOpen(true)} disabled={!canRun}
+            title={canRun ? "Camera Flashing: initialize the SerDes, flash the boot loader, erase the flash memory and flash the firmware"
+              : "Camera Flashing uses the camera models of a tester configuration – open a tester"} />
           {run === "idle"
             ? <TB icon="play" label="Start" onClick={() => void start()} disabled={!canRun} accent={canRun}
                 title={canRun ? `Start: send the tester configuration to the vision backend (${wireSubject(NATS_LOAD_TESTER, nats?.topic)}${nats ? ` on ${nats.url}` : ""})`
                   : "Start is available for tester configurations"} />
-            : <TB icon={run === "starting" ? "spinner" : "stop"} label={run === "starting" ? "Starting…" : "Stop"} onClick={stop}
-                disabled={run === "starting"} danger={run === "running"} title="Stop" />}
+            : <TB icon={run === "running" ? "stop" : "spinner"} label={run === "starting" ? "Starting…" : run === "stopping" ? "Stopping…" : "Stop"}
+                onClick={() => void stop()} disabled={run !== "running"} danger={run === "running"}
+                title={`Stop: tell the vision backend to stop (${wireSubject(TOPIC.stop, nats?.topic)})`} />}
         </div>
         <span className="spacer" />
         {hasDoc && <div className="file-chip" title={renamed
@@ -1295,7 +1346,15 @@ function Studio() {
       <footer className="statusbar">
         <span className="status-item"><Icon name={isDesktop ? "desktop" : "globe"} size={13} />{platformName}</span>
         {run !== "idle" && <span className={`status-item status-run run-${run}`} title={nats?.url}>
-          <span className="run-dot" />{run === "starting" ? "Starting…" : "Running"}</span>}
+          <span className="run-dot" />{run === "starting" ? "Starting…" : run === "stopping" ? "Stopping…" : "Running"}</span>}
+        {nats && <button className={`status-item status-btn health health-${health.level}`} data-testid="health" onClick={() => void checkHealth(true)}
+          title={[`${health.message}`,
+            `Backend running (application_active): ${health.active === null ? "–" : health.active ? "yes" : "no"}`,
+            `Workers active / FPGA board initialized (healthy): ${health.healthy === null ? "–" : health.healthy ? "yes" : "no"}`,
+            health.timestamp ? `Backend time: ${health.timestamp}` : "",
+            health.checkedAt ? `Checked ${new Date(health.checkedAt).toLocaleTimeString()} – again every 5 minutes; click to check now (${wireSubject(TOPIC.healthCheck, nats.topic)})` : "",
+          ].filter(Boolean).join("\n")}>
+          <span className="health-dot" />{HEALTH_TEXT[health.level]}</button>}
         {!hasDoc ? <span className="status-item">No configuration open</span> : <>
         <span className="status-item">{kind === "tester" ? `Tester · ${String(root.params.project || "no project")}` : `Schema ${String(root.params.schemaVersion ?? "")}`}</span>
         <span className="status-item">{state.dirty ? "Unsaved changes" : state.fileName ? "Saved" : "Not saved yet"}</span>
@@ -1313,6 +1372,7 @@ function Studio() {
       </footer>
 
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
+      {flashOpen && canRun && <FlashDialog cameras={flashCameras} command={command} topic={nats?.topic} onClose={() => setFlashOpen(false)} />}
       {pickProject && <PickProjectDialog dir={pickProject.dir} files={pickProject.files} error={pickProject.error}
         onPick={createTester} onCancel={() => setPickProject(null)} />}
       {openList && <OpenDialog listing={openList} title={`Open ${openList.kind} configuration`}

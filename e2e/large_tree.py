@@ -57,7 +57,7 @@ with sync_playwright() as p:
     assert "Frame Verification" in page.locator(".editor-scroll").inner_text()
 
     # Problems: jump to an issue on a node far down → selected and in view
-    page.click("button:has-text('Validate')")   # opens the Problems panel
+    page.keyboard.press("F5")   # Validate: opens the Problems panel
     page.wait_for_timeout(300)
     if not page.locator(".problem").count(): page.locator("button", has_text="Problems").first.click()
     page.wait_for_selector(".problem")

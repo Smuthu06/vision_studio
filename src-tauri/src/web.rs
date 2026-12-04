@@ -223,7 +223,9 @@ fn handle_nats(nats: &Nats, path: &str, mut request: Request) {
                 None => fail(400, "request", "Malformed request"),
                 Some(r) => match tauri::async_runtime::block_on(nats.request(&r.subject, r.payload.into_bytes())) {
                     Ok(reply) => json_response(200, &reply),
-                    Err(e) => json_response(502, &e),
+                    // 200 with the failure ({kind, message}): no reply is an answer, not an HTTP error
+                    // (the health check fails quietly every 5 minutes while no backend runs)
+                    Err(e) => json_response(200, &e),
                 },
             }
         }

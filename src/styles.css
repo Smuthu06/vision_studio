@@ -1005,3 +1005,43 @@ textarea.run-input.run-text { height: auto; padding: 8px 10px; resize: vertical;
 .live-state.ok::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; }
 .live-state.bad { background: var(--err-soft); color: var(--err); }
 .log-meta.bad { color: var(--err); }
+
+/* ---- backend health (status bar) */
+.health { display: inline-flex; align-items: center; gap: 6px; }
+.health-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3, #888); }
+.health-healthy .health-dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+.health-workers .health-dot { background: var(--warn); }
+.health-stopped .health-dot, .health-unreachable .health-dot { background: var(--err); }
+.health-checking .health-dot { background: var(--warn); animation: vs-pulse 1s ease-in-out infinite; }
+.run-stopping .run-dot { background: var(--warn); animation: vs-pulse 1s ease-in-out infinite; }
+
+/* ---- Camera Flashing (modal) */
+.flash-backdrop { z-index: 1050; }
+.flash-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.flash-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px 18px; border-bottom: 1px solid var(--border); }
+.flash-head h3 { margin: 0; font-size: 15px; }
+.flash-head > .ui-icon { color: var(--accent); }
+.flash-body { overflow: auto; padding: 10px 18px 4px; display: flex; flex-direction: column; gap: 10px; }
+.flash-group { border: 1px solid var(--border); border-radius: 10px; padding: 6px 14px 12px; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.flash-group legend { padding: 0 6px; font-weight: 600; font-size: 13px; }
+.flash-group .form-label { margin-top: 6px; }
+.flash-path { display: flex; gap: 6px; }
+.flash-path .inp { flex: 1; min-width: 0; font-family: var(--mono, monospace); font-size: 12px; }
+.flash-action { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+.flash-action .btn { min-width: 150px; justify-content: center; gap: 6px; }
+.flash-led { width: 16px; height: 16px; border-radius: 50%; background: #111; border: 1px solid var(--border-strong); box-shadow: inset 0 1px 2px rgba(255,255,255,0.15); }
+.flash-led.led-busy { background: var(--warn); animation: vs-pulse 1s ease-in-out infinite; }
+.flash-led.led-ok { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.flash-led.led-fail { background: var(--err); box-shadow: 0 0 6px var(--err); }
+.flash-progress { height: 12px; border-radius: 99px; background: var(--bg-sunken, rgba(127,127,127,0.15)); border: 1px solid var(--border); overflow: hidden; margin-top: 2px; }
+.flash-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width 0.2s ease; }
+.flash-bar.ok { background: var(--ok); }
+.flash-bar.bad { background: var(--err); }
+.flash-hint { font-size: 12px; color: var(--text-2); min-height: 16px; }
+.flash-hint.bad { color: var(--err); }
+.flash-log { margin-top: 10px; height: 120px; overflow: auto; background: #1c0a63; color: #e8e6ff; font-family: var(--mono, monospace); font-size: 12px; padding: 8px 12px; border-top: 1px solid var(--border); }
+.flash-line { white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
+.flash-line.ok { color: #8ff0b4; }
+.flash-line.error { color: #ff9c9c; }
+.flash-line.muted { color: #a9a3d6; }
+.flash-time { color: #a9a3d6; margin-right: 8px; }

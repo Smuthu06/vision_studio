@@ -44,10 +44,21 @@ pub const ALLOWED_SUBJECTS: &[&str] = &[
     "vision.image.refresh", "vision.show.imageDisplay",
     "vision.image.getELInfo",
     "vision.image.saveEL",
+    "vision.healthCheck",
+    "vision.stop",
+    "vision.close",
+    "vision.channel.flashFW",
 ];
 
-/// Subscriptions are allowed on vision.frameInfo.<cameraModel>.<channel or *> only.
+/// Camera flashing progress: vision.cameraflash.progress and vision.cameraflash.complete.
+pub const FLASH_SUBJECT: &str = "vision.cameraflash.*";
+
+/// Subscriptions are allowed on vision.frameInfo.<cameraModel>.<channel or *> and on
+/// vision.cameraflash.* only.
 pub fn subscription_allowed(subject: &str) -> bool {
+    if subject == FLASH_SUBJECT {
+        return true;
+    }
     let t: Vec<&str> = subject.split('.').collect();
     t.len() == 4
         && t[0] == "vision"
@@ -305,6 +316,9 @@ mod tests {
         assert!(!subscription_allowed("vision.frameInfo.>"));
         assert!(!subscription_allowed("vision.frameInfo.sample.front.extra"));
         assert!(!subscription_allowed("vision.channel.connect"));
+        assert!(subscription_allowed("vision.cameraflash.*"));
+        assert!(!subscription_allowed("vision.cameraflash.>"));
+        assert!(!subscription_allowed("vision.*"));
         assert!(!subscription_allowed("vision.frameInfo.my camera.*"));
     }
 

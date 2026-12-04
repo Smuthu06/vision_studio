@@ -34,7 +34,7 @@ with sync_playwright() as p:
     # nothing is open at start: the start screen, no tree, Save / Validate disabled
     page.wait_for_selector("[data-testid=start-screen]")
     assert page.locator(".tree-row").count() == 0, "nothing may be open before the user chooses"
-    assert page.locator(".tb", has_text="Save").is_disabled() and page.locator(".tb", has_text="Validate").is_disabled()
+    assert page.locator(".tb", has_text="Save").is_disabled() and page.locator(".tb", has_text="Camera Flashing").is_disabled()
     assert "No configuration open" in page.locator(".statusbar").inner_text()
     page.keyboard.press("Control+s"); page.keyboard.press("F5")              # ignored: nothing to save / validate
     assert page.locator(".modal").count() == 0 and page.locator(".tree-row").count() == 0
