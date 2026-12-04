@@ -48,6 +48,7 @@ pub const ALLOWED_SUBJECTS: &[&str] = &[
     "vision.stop",
     "vision.close",
     "vision.channel.flashFW",
+    "vision.errorInfo.frameErrorMonitoring",
 ];
 
 /// Camera flashing progress: vision.cameraflash.progress and vision.cameraflash.complete.

@@ -37,6 +37,8 @@ export const TOPIC = {
   close: "vision.close",
   // Camera Flashing window (Initialize SERDES = connect, boot loader / erase = sendI2CFile)
   flashFw: "vision.channel.flashFW",
+  // Frame Analysis Worker (camera model tab and node): frame errors per channel
+  frameErrors: "vision.errorInfo.frameErrorMonitoring",
 } as const;
 
 /** Subjects Vision Studio may send requests to. */
@@ -199,7 +201,7 @@ export function readCommandReply(text: string): CommandReply {
   const completed = typeof j.completed === "boolean" ? j.completed : typeof data.completed === "boolean" ? data.completed : undefined;
   const resp = j.Response ?? data.Response;
   const done = completed === undefined ? undefined
-    : `${completed ? "completed" : "not completed"}${Array.isArray(resp) ? ` · Response ${JSON.stringify(resp)}` : ""}`;
+    : `${completed ? "completed" : "not completed"}${Array.isArray(resp) ? ` · Response ${resp.length ? resp.map(hexDec).join(", ") : "(none)"}` : ""}`;
   const message = valid !== undefined ? (valid === true ? "valid configuration" : "invalid configuration")
     : said ?? done ?? (codes.length ? `status ${codes[0]}` : bad ? "refused" : "done");
   return { ok: !bad, message, json: j, data, pretty: JSON.stringify(j, null, 2) };
@@ -236,13 +238,16 @@ export function replyNumber(reply: CommandReply, ...keys: string[]): number | nu
  * The answer of an I2C transaction: {"response":[{"mode":"read",…,"response":[55],…}]}.
  * Values are shown as hex and decimal: "0x37 (55)". Null when the reply has no response list.
  */
+/** A byte as hex and decimal: 44 → "0x2C (44)"; anything else as it is. */
+export function hexDec(v: unknown): string {
+  const n = typeof v === "string" && /^0x/i.test(v) ? parseInt(v, 16) : typeof v === "string" && v.trim() === "" ? NaN : Number(v);
+  return Number.isInteger(n) && n >= 0 ? `0x${n.toString(16).toUpperCase().padStart(2, "0")} (${n})` : String(v);
+}
+const hex = hexDec;
+
 export function i2cResponseText(reply: CommandReply): string | null {
   const list = reply.json?.response;
   if (!Array.isArray(list)) return null;
-  const hex = (v: unknown) => {
-    const n = typeof v === "string" && /^0x/i.test(v) ? parseInt(v, 16) : Number(v);
-    return Number.isInteger(n) && n >= 0 ? `0x${n.toString(16).toUpperCase().padStart(2, "0")} (${n})` : String(v);
-  };
   return list.map((t) => {
     const o: Record<string, unknown> = isObj(t) ? t : { response: t };
     const vals = Array.isArray(o.response) ? o.response : o.response === undefined ? [] : [o.response];

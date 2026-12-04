@@ -329,11 +329,17 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 ![相机型号的 Pulse 页面](images/23_run_camera_pulse.png)
 
+## 相机型号：Frame Analysis Worker
+
+**Frame Analysis Worker** 选项卡列出后端帧分析 worker 发现的帧错误。**Fetch** 会查询该相机型号的每个通道（`vision.errorInfo.frameErrorMonitoring` `{"cameraModel":"sample","channel":"front","option":"500"}`，每个通道一个请求），并将所有通道的错误合并显示，最新的在前：**Timestamp**（本机时间）、**Error**（错误和消息，例如 *CRC Error: 26 ocurrencies in the last second*）和 **Channel**。**Enable Auto Fetch?** 在显示该选项卡时每隔 **Interval (Sec)** 秒（默认 20）重复查询；**Clear** 清空表格。手动查询会列在 Backend 选项卡中。
+
+虚拟通道的 **Frame Analysis Worker** 节点有相同的页面（位于其 Configuration 旁边），只针对其所属通道。
+
 ## 通道：Status
 
 * **First valid frame：** 通道的 **First Frame time (ms)**，由 **Connect** 和 **Connect All** 填入。
 * **Camera power：** **State**（Enable 或 Disable）、**Execute** 以及后端的 **Response**。
-* **Send file：** 从 I2C 文件夹中选择一个文本文件（显示完整路径），然后按 **Execute**。文件发送完成后 **Completed?** 指示灯亮起。
+* **Send file：** 从 I2C 文件夹中选择一个文本文件（显示完整路径），然后按 **Execute**。文件发送完成后 **Completed?** 指示灯亮起；**Response** 以十六进制和十进制显示后端的响应字节，例如 `0x2C (44)`。
 * **Power measurements：** **Get Voltage** 和 **Get Current**。
 * **Connect** 连接该通道。**Streaming status** 显示其实时帧信息。
 

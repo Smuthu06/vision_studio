@@ -27,7 +27,7 @@ COMMANDS = {"vision.channel.connect", "vision.logging.startStop", "vision.loggin
             "vision.channel.sendI2CFile", "vision.channel.sendI2C", "vision.channel.powerEnable", "vision.channel.powerDisable",
             "vision.measurements.query_measurements", "vision.channel.frameGrab", "vision.image.refresh", "vision.show.imageDisplay",
             "vision.image.getELInfo", "vision.image.saveEL", "vision.healthCheck", "vision.stop", "vision.close",
-            "vision.channel.flashFW"}
+            "vision.channel.flashFW", "vision.errorInfo.frameErrorMonitoring"}
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=14222)
 ap.add_argument("--record", required=True)
@@ -253,6 +253,12 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
         # as specified for the Camera Flashing window: {"completed":true,"Response":[44]}
         body = json.dumps({"completed": True, "Response": [44]} if found and not bad
                           else {"completed": False, "Response": [], "message": "I2C NACK" if bad else "file not found"})
+    elif subject == "vision.errorInfo.frameErrorMonitoring":
+        ch = p.get("channel", "")
+        n = 3 if ch == "Front" else 1
+        rows = [{"timeStamp": f"2026-07-30T11:34:{33 + i:02d}.465Z", "Error": ["CRC Error:", "Frame Drop:", "Line Count Error"][i % 3],
+                 "Message": f"{26 + i} ocurrencies in the last second"} for i in range(n)]
+        body = json.dumps({"Reply Data": rows, "channel": ch, "cameraModel": p.get("cameraModel")})
     elif subject == "vision.healthCheck":
         body = json.dumps({"application_active": not bad, "timestamp": time.strftime("%d-%m-%Y %H:%M:%S"), "healthy": not bad and bool(LOADED)})
     elif subject == "vision.stop":

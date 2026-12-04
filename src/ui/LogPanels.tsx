@@ -9,6 +9,7 @@ import {
   FETCH_OPTIONS, LOG_TITLE, errorCountView, failed, registerView, temperatureView, transactionView,
   type FetchLimit, type LogKind, type LogRow, type SensorLimits, type TemperatureView,
 } from "../core/measurements";
+import { localTimestamp, type FrameErrorRow } from "../core/frameErrors";
 import { Icon } from "./icons";
 
 export interface LogTabState {
@@ -146,6 +147,91 @@ export function I2cLogPage({ kind, state, sensors, onState, onFetch }: {
         <VirtualTable columns={COLUMNS[kind] as Column<unknown>[]} rows={views as unknown[]}
           rowClass={(v) => (failed((v as { status: string }).status) ? "bad" : "")}
           empty={state.rows === null ? "Press Fetch to load the log." : "No rows for this channel yet."} />
+      </section>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Frame Analysis Worker: frame errors
+export interface FrameErrorState {
+  auto: boolean;
+  interval: number;              // seconds
+  rows: FrameErrorRow[] | null;  // null: not fetched yet (or cleared)
+  at: number | null;
+  /** channels asked / channels that failed (message per channel) */
+  channels: string[];
+  failures: string[];
+  busy: boolean;
+}
+export const newFrameErrors = (): FrameErrorState => ({ auto: false, interval: 20, rows: null, at: null, channels: [], failures: [], busy: false });
+
+const FRAME_ERROR_COLUMNS: Column<FrameErrorRow>[] = [
+  { key: "ts", label: "Timestamp", width: "minmax(206px, 1fr)", get: (v) => localTimestamp(v), mono: true },
+  { key: "err", label: "Error", width: "minmax(240px, 2.6fr)", get: (v) => v.error },
+  { key: "ch", label: "Channel", width: "minmax(100px, .6fr)", get: (v) => v.channel },
+];
+
+/**
+ * Frame errors of the backend's frame analysis worker: a camera model's tab (all its channels) and
+ * the Frame Analysis Worker node (its channel). Enable Auto Fetch? · Interval (Sec) · Clear · Fetch.
+ */
+export function FrameErrorsPage({ scope, state, onState, onFetch }: {
+  /** "all channels of Capture_Camera" / "channel Front" */
+  scope: string;
+  state: FrameErrorState;
+  onState: (patch: Partial<FrameErrorState>) => void;
+  onFetch: (manual?: boolean) => Promise<void>;
+}) {
+  const fetchRef = useRef(onFetch);
+  fetchRef.current = onFetch;
+  const busyRef = useRef(false);
+  busyRef.current = state.busy;
+  useEffect(() => {
+    if (!state.auto) return;
+    const secs = Math.max(1, Number.isFinite(state.interval) ? state.interval : 20);
+    const tick = () => { if (!busyRef.current) void fetchRef.current(); };
+    tick();
+    const t = setInterval(tick, secs * 1000);
+    return () => clearInterval(t);
+  }, [state.auto, state.interval]);
+
+  return (
+    <div className="run-status log-page" data-testid="frame-errors">
+      <section className="card run-card log-fetch">
+        <div className="log-fetch-bar">
+          <label className="log-auto">
+            <input type="checkbox" checked={state.auto} onChange={(e) => onState({ auto: e.target.checked })} aria-label="Enable auto fetch" />
+            Enable Auto Fetch?
+          </label>
+          <label className="run-field">
+            <span className="run-field-label">Interval (Sec)</span>
+            <input type="number" className="run-input num log-interval" aria-label="Auto fetch interval in seconds" min={1} max={3600} step={1}
+              value={Number.isFinite(state.interval) ? state.interval : ""}
+              onChange={(e) => onState({ interval: e.target.value === "" ? NaN : Math.max(1, Math.round(Number(e.target.value))) })} />
+          </label>
+          <span className="spacer" />
+          <button className="btn danger-text" onClick={() => onState({ rows: null, at: null, failures: [] })} disabled={state.rows === null && !state.failures.length}
+            data-testid="frame-errors-clear">
+            <Icon name="trash" size={15} />Clear
+          </button>
+          <button className="btn btn-primary run-exec" disabled={state.busy} aria-busy={state.busy} onClick={() => void onFetch(true)} data-testid="frame-errors-fetch"
+            title={`Ask the backend for the frame errors of ${scope}`}>
+            <Icon name={state.busy ? "spinner" : "download"} size={15} className={state.busy ? "spin" : undefined} />Fetch
+          </button>
+        </div>
+        <div className={`log-meta ${state.failures.length ? "bad" : ""}`} data-testid="frame-errors-meta" role={state.failures.length ? "alert" : undefined}>
+          {state.rows === null && !state.failures.length ? `Not fetched yet – press Fetch or enable Auto Fetch (${scope}).`
+            : <>{(state.rows ?? []).length.toLocaleString()} error{(state.rows ?? []).length === 1 ? "" : "s"}
+                {state.channels.length > 0 && <> · {state.channels.length} channel{state.channels.length === 1 ? "" : "s"}</>}
+                {state.at !== null && <> · fetched {new Date(state.at).toLocaleTimeString()}</>}
+                {state.auto && <> · auto every {state.interval} s</>}
+                {state.failures.map((f, i) => <div key={i}><Icon name="warning" size={14} />{f}</div>)}</>}
+        </div>
+      </section>
+      <section className="card card-flush log-table-card">
+        <div className="log-title">Frame Analysis Worker</div>
+        <VirtualTable columns={FRAME_ERROR_COLUMNS} rows={state.rows ?? []} rowClass={() => ""}
+          empty={state.rows === null ? "Press Fetch to load the frame errors." : "No frame errors."} />
       </section>
     </div>
   );

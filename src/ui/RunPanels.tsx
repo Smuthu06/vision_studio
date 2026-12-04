@@ -94,7 +94,7 @@ export const STALE_MS = 2000;
 
 // ------------------------------------------------------------------------------------ pages
 export type RunPage = "config" | "status" | "pulse" | "i2c" | "transactions" | "registers" | "errorCount" | "temperature"
-  | "image" | "el" | "frames";
+  | "image" | "el" | "frames" | "frameErrors";
 const PAGE: Record<RunPage, { label: string; icon: UiIconName }> = {
   config: { label: "Configuration", icon: "gear" },
   status: { label: "Status", icon: "activity" },
@@ -107,8 +107,11 @@ const PAGE: Record<RunPage, { label: string; icon: UiIconName }> = {
   image: { label: "Image Display", icon: "image" },
   el: { label: "Embedded Line Info", icon: "list" },
   frames: { label: "Frame Analysis", icon: "activity" },
+  frameErrors: { label: "Frame Analysis Worker", icon: "warning" },
 };
-export const CAMERA_PAGES: RunPage[] = ["config", "status", "pulse"];
+export const CAMERA_PAGES: RunPage[] = ["config", "status", "pulse", "frameErrors"];
+/** Frame Analysis Worker node: its configuration and the frame errors of its channel. */
+export const FRAME_WORKER_PAGES: RunPage[] = ["config", "frameErrors"];
 export const CHANNEL_PAGES: RunPage[] = ["config", "status", "i2c"];
 /** I2C worker: its configuration and the measurement-log tabs. */
 export const WORKER_PAGES: RunPage[] = ["config", "transactions", "registers", "errorCount", "temperature"];

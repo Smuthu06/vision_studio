@@ -125,7 +125,7 @@ with sync_playwright() as p:
     assert page.locator("fieldset.run-locked").count() == 1 and page.locator(".run-pages").count() == 0
     node("Capture_Camera")
     assert page.locator(".run-page.on").inner_text().strip() == "Status"
-    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Status", "Pulse"]
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Status", "Pulse", "Frame Analysis Worker"]
     cs = page.locator("[data-testid=camera-status]")
     for t in ["Connect All", "Start Logging", "Pause Logging", "Start Continuous Monitoring"]:
         assert cs.locator(".btn", has_text=t).count() == 1, t
@@ -211,7 +211,7 @@ with sync_playwright() as p:
     send.locator(".btn", has_text="Execute").click()
     page.wait_for_selector("[data-testid=file-done].on")
     assert commands()[-1] == {"subject": "vision.channel.sendI2CFile", "payload": {**chan, "filepath": full}}, commands()[-1]
-    assert "Completed · Response [44]" in page.locator("[data-testid=file-response]").inner_text(), page.locator("[data-testid=file-response]").inner_text()
+    assert "Completed · Response 0x2C (44)" in page.locator("[data-testid=file-response]").inner_text(), page.locator("[data-testid=file-response]").inner_text()
     # Camera power: Enable → powerEnable, Disable → powerDisable; data.response is shown
     power = chs.locator(".run-card", has_text="Camera power")
     power.locator(".btn", has_text="Execute").click()
@@ -307,7 +307,7 @@ with sync_playwright() as p:
         page.locator(".bottom-tabs .tab", has_text="Backend").click()
     logtext = page.locator(".backend-log").inner_text()
     for t in ["Connect all – Capture_Camera: connected", "Start logging – Capture_Camera: Done", "Set pulse configuration – Capture_Camera › Front: valid configuration",
-              "Get voltage – Capture_Camera › Front: status 200", "Send I2C file – Capture_Camera › Front: completed · Response [44]",
+              "Get voltage – Capture_Camera › Front: status 200", "Send I2C file – Capture_Camera › Front: completed · Response 0x2C (44)",
               "Power disable – Capture_Camera › Front: power disabled sucessfully", "I2C transaction – Capture_Camera › Front: done"]:
         assert t in logtext, (t, logtext)
     # live image: start as on a fresh PC, before the backend has written any image (Linux stand-in file)
@@ -315,6 +315,42 @@ with sync_playwright() as p:
         stale = os.path.join(os.environ.get("VS_SHM_DIR", "/dev/shm"), "Local_SharedImageMemory")
         if os.path.exists(stale):
             os.remove(stale)
+    # Frame Analysis Worker: camera model tab (all its channels) and the worker node (its channel)
+    node("Capture_Camera")
+    page.locator(".run-page", has_text="Frame Analysis Worker").click()
+    fe = page.get_by_test_id("frame-errors")
+    assert fe.get_by_label("Auto fetch interval in seconds").input_value() == "20"
+    n = len(commands())
+    fe.get_by_test_id("frame-errors-fetch").click()
+    page.wait_for_function("() => /3 errors · 1 channel/.test(document.querySelector('[data-testid=frame-errors-meta]')?.innerText ?? '')", timeout=10000)
+    assert commands()[n:] == [{"subject": "vision.errorInfo.frameErrorMonitoring", "payload": {"cameraModel": "Capture_Camera", "channel": "Front", "option": "500"}}], commands()[n:]
+    cells = fe.locator(".log-row:not(.log-head) .log-cell").all_inner_texts()
+    assert cells[1] == "Line Count Error: 28 ocurrencies in the last second" and cells[2] == "Front", cells[:6]   # newest first
+    assert cells[4] == "Frame Drop: 27 ocurrencies in the last second" and cells[7] == "CRC Error: 26 ocurrencies in the last second", cells
+    assert re.match(r"2026-07-30 \d\d:34:35\.465", cells[0]), cells[0]
+    page.wait_for_selector(".backend-log :text('Frame errors – Capture_Camera › Front: 3 error(s)')")
+    page.screenshot(path=f"{OUT}/run_camera_frame_errors.png")
+    fe.get_by_test_id("frame-errors-clear").click()
+    assert "Not fetched yet" in fe.get_by_test_id("frame-errors-meta").inner_text()
+    # auto fetch every 1 s
+    fe.get_by_label("Auto fetch interval in seconds").fill("1")
+    n = len(commands())
+    fe.get_by_label("Enable auto fetch").check()
+    page.wait_for_timeout(2600)
+    fe.get_by_label("Enable auto fetch").uncheck()
+    auto = [c for c in commands()[n:] if c["subject"] == "vision.errorInfo.frameErrorMonitoring"]
+    assert len(auto) >= 2, auto
+    page.locator(".run-page", has_text="Status").click()   # camera models keep the page shown
+    node("Frame Analysis Worker")
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Frame Analysis Worker"]
+    n = len(commands())
+    page.get_by_test_id("frame-errors-fetch").click()
+    page.wait_for_function("() => /3 errors · 1 channel/.test(document.querySelector('[data-testid=frame-errors-meta]')?.innerText ?? '')", timeout=10000)
+    assert commands()[n:] == [{"subject": "vision.errorInfo.frameErrorMonitoring", "payload": {"cameraModel": "Capture_Camera", "channel": "Front", "option": "500"}}], commands()[n:]
+    page.locator(".run-page", has_text="Configuration").click()
+    assert page.locator("fieldset.run-locked").count() == 1
+    page.locator(".run-page", has_text="Frame Analysis Worker").click()
+
     # virtual channel: Configuration · Image Display · Embedded Line Info · Frame Analysis
     node("VC0 – Front")
     assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Image Display", "Embedded Line Info", "Frame Analysis"]
@@ -576,7 +612,7 @@ with sync_playwright() as p:
     dlg.get_by_role("button", name="Flash Boot Loader", exact=True).click()
     page.wait_for_selector("[data-testid=flash-led-boot].led-ok")
     assert commands()[-1] == {"subject": "vision.channel.sendI2CFile", "payload": {"cameraModel": "Capture_Camera", "channelName": "Front", "filepath": files["boot"]}}, commands()[-1]
-    assert "completed · Response [44]" in dlg.get_by_test_id("flash-log").inner_text()
+    assert "completed · Response 0x2C (44)" in dlg.get_by_test_id("flash-log").inner_text()
     dlg.get_by_role("button", name="Erase Flash", exact=True).click()
     page.wait_for_selector("[data-testid=flash-led-erase].led-ok")
     assert commands()[-1]["payload"]["filepath"] == files["erase"]

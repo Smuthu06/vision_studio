@@ -28,8 +28,9 @@ describe("camera flashing", () => {
   });
   it("sendI2CFile replies: completed + Response", () => {
     const ok = readCommandReply('{"completed":true,"Response":[44]}');
-    expect([ok.ok, ok.message]).toEqual([true, "completed · Response [44]"]);
+    expect([ok.ok, ok.message]).toEqual([true, "completed · Response 0x2C (44)"]);
     expect(readCommandReply('{"completed":false,"Response":[]}').ok).toBe(false);
+    expect(readCommandReply('{"completed":true,"Response":[44,255,"0x0A"]}').message).toBe("completed · Response 0x2C (44), 0xFF (255), 0x0A (10)");
     expect(readCommandReply('{"Camera Info":{"cameraModel":"SVS01"},"Path":"c:\\\\flash\\\\test.bin","status":"flashing started"}').message).toBe("flashing started");
   });
 });

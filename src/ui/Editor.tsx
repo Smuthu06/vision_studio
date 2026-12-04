@@ -11,12 +11,12 @@ import { bitFileDeviceMode, featureEnabled, fieldsInMode, findChild, optionRecor
 import { FEATURE_EMC } from "../core/schema";
 import { i2cCheckingMonitoring } from "../core/ctpTester";
 import {
-  CAMERA_PAGES, CHANNEL_PAGES, VC_PAGES, WORKER_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages,
+  CAMERA_PAGES, CHANNEL_PAGES, FRAME_WORKER_PAGES, VC_PAGES, WORKER_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages,
   type CameraRun, type ChannelRun, type LiveFrames, type PulseRun, type RunCommand, type RunPage,
 } from "./RunPanels";
 import { DEFS } from "../core/model";
 import { sensorLimits, type LogKind } from "../core/measurements";
-import { I2cLogPage, type LogTabState } from "./LogPanels";
+import { FrameErrorsPage, I2cLogPage, type FrameErrorState, type LogTabState } from "./LogPanels";
 import { ElInfoPage, FrameAnalysisPage, ImageDisplayPage, type VcRun } from "./VcPanels";
 
 /** Table spec with its catalog-backed columns turned into dropdowns. */
@@ -42,7 +42,7 @@ export interface EditorProps {
   run?: RunEditor;
 }
 
-export type PagedType = "testerCamera" | "testerChannel" | "i2cWorker" | "testerVc";
+export type PagedType = "testerCamera" | "testerChannel" | "i2cWorker" | "testerVc" | "frameAnalysisWorker";
 export interface RunEditor {
   /** The page shown for camera models / channels / I2C workers (kept while moving between nodes of a type). */
   page: (type: PagedType) => RunPage;
@@ -56,6 +56,10 @@ export interface RunEditor {
   onVc: (id: string, patch: Partial<VcRun>) => void;
   fetchFrames: (vc: CNode, manual?: boolean) => Promise<void>;
   saveElCsv: (vc: CNode) => void;
+  /** Frame Analysis Worker: frame errors per camera model / worker node, and the fetch. */
+  frameErrors: (id: string) => FrameErrorState;
+  onFrameErrors: (id: string, patch: Partial<FrameErrorState>) => void;
+  fetchFrameErrors: (node: CNode, manual?: boolean) => Promise<void>;
   /** Image sizes of a virtual channel (tester configuration) for the live image. */
   vcSizes: (vc: CNode) => Array<[number, number]>;
   camera: (id: string) => CameraRun;
@@ -203,8 +207,19 @@ export function Editor(props: EditorProps) {
           </>;
           const run = props.run;
           if (!run) return config;
-          const paged = node.type === "testerCamera" || node.type === "testerChannel" || node.type === "i2cWorker" || node.type === "testerVc";
+          const paged = node.type === "testerCamera" || node.type === "testerChannel" || node.type === "i2cWorker" || node.type === "testerVc"
+            || node.type === "frameAnalysisWorker";
           if (!paged) return <LockedConfig>{config}</LockedConfig>;
+          if (node.type === "frameAnalysisWorker") {
+            const page = FRAME_WORKER_PAGES.includes(run.page("frameAnalysisWorker")) ? run.page("frameAnalysisWorker") : "frameErrors";
+            const ch = idx.ancestor(node, "testerChannel");
+            return <>
+              <RunPages pages={FRAME_WORKER_PAGES} page={page} onPage={(p) => run.onPage("frameAnalysisWorker", p)} />
+              {page === "config" ? <LockedConfig>{config}</LockedConfig>
+                : <FrameErrorsPage key={node.id} scope={`channel ${String(ch?.params.channelName ?? "")}`} state={run.frameErrors(node.id)}
+                    onState={(p) => run.onFrameErrors(node.id, p)} onFetch={(manual) => run.fetchFrameErrors(node, manual)} />}
+            </>;
+          }
           if (node.type === "testerVc") {
             const page = VC_PAGES.includes(run.page("testerVc")) ? run.page("testerVc") : "image";
             const cmd = { onCommand: (c: RunCommand) => run.onCommand(node, c), busy: (c: RunCommand) => run.busy(node, c) };
@@ -240,6 +255,9 @@ export function Editor(props: EditorProps) {
           return <>
             <RunPages pages={pages} page={page} onPage={(p) => run.onPage(type, p)} />
             {page === "config" ? <LockedConfig>{config}</LockedConfig>
+              : type === "testerCamera" && page === "frameErrors"
+                ? <FrameErrorsPage key={node.id} scope={`all channels of ${String(node.params.name ?? "")}`} state={run.frameErrors(node.id)}
+                    onState={(p) => run.onFrameErrors(node.id, p)} onFetch={(manual) => run.fetchFrameErrors(node, manual)} />
               : type === "testerCamera"
                 ? page === "pulse"
                   ? <CameraPulse node={node} state={run.camera(node.id)} onPulse={(p) => run.onPulse(node.id, p)} cmd={cmd} />

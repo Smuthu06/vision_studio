@@ -477,6 +477,20 @@ Die Seite **Pulse** stellt die Pulserzeugung eines Kanals des Kameramodells ein:
 
 ![Die Pulse-Seite eines Kameramodells](images/23_run_camera_pulse.png)
 
+## Kameramodell: Frame Analysis Worker
+
+Der Tab **Frame Analysis Worker** listet die Frame-Fehler, die der Frame-Analysis-Worker des
+Backends gefunden hat. **Fetch** fragt für jeden Kanal des Kameramodells an
+(`vision.errorInfo.frameErrorMonitoring` `{"cameraModel":"sample","channel":"front","option":"500"}`,
+eine Anfrage pro Kanal) und zeigt die Fehler aller Kanäle zusammen, die neuesten zuerst:
+**Timestamp** (Zeit dieses PCs), **Error** (Fehler und Meldung, z. B. *CRC Error: 26 ocurrencies in
+the last second*) und **Channel**. **Enable Auto Fetch?** wiederholt die Abfrage alle
+**Interval (Sec)** Sekunden (Standard 20), solange der Tab angezeigt wird; **Clear** leert die
+Tabelle. Manuelle Abfragen erscheinen im Backend-Tab.
+
+Der Knoten **Frame Analysis Worker** eines virtuellen Kanals hat dieselbe Seite (neben seiner
+Konfiguration), nur für seinen eigenen Kanal.
+
 ## Kanal: Status
 
 * **First valid frame:** die **First Frame time (ms)** des Kanals, eingetragen durch
@@ -484,7 +498,8 @@ Die Seite **Pulse** stellt die Pulserzeugung eines Kanals des Kameramodells ein:
 * **Camera power:** **State** (Enable oder Disable), **Execute** und die **Response** des
   Backends.
 * **Send file:** Wählen Sie eine I2C-Textdatei aus dem I2C-Ordner (der vollständige Pfad wird
-  angezeigt) und drücken Sie **Execute**. **Completed?** leuchtet, wenn die Datei gesendet ist.
+  angezeigt) und drücken Sie **Execute**. **Completed?** leuchtet, wenn die Datei gesendet ist; **Response**
+  zeigt die Antwortbytes des Backends hexadezimal und dezimal, z. B. `0x2C (44)`.
 * **Power measurements:** **Get Voltage** und **Get Current**.
 * **Connect** verbindet diesen Kanal. **Streaming status** zeigt seine Live-Frame-Informationen.
 

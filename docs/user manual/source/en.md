@@ -451,13 +451,27 @@ The **Pulse** page sets up the pulse generation of one channel of the camera mod
 
 ![The Pulse page of a camera model](images/23_run_camera_pulse.png)
 
+## Camera model: Frame Analysis Worker
+
+The **Frame Analysis Worker** tab lists the frame errors the backend's frame analysis worker
+found. **Fetch** asks for every channel of the camera model (`vision.errorInfo.frameErrorMonitoring`
+`{"cameraModel":"sample","channel":"front","option":"500"}`, one request per channel) and shows
+the errors of all channels together, newest first: **Timestamp** (this PC's time), **Error**
+(error and message, e.g. *CRC Error: 26 ocurrencies in the last second*) and **Channel**.
+**Enable Auto Fetch?** repeats the fetch every **Interval (Sec)** seconds (default 20) while the tab
+is shown; **Clear** empties the table. Manual fetches are listed in the Backend tab.
+
+The **Frame Analysis Worker** node of a virtual channel has the same page (next to its
+Configuration) for its own channel only.
+
 ## Channel: Status
 
 * **First valid frame:** the **First Frame time (ms)** of the channel, filled in by
   **Connect** and **Connect All**.
 * **Camera power:** **State** (Enable or Disable), **Execute** and the backend's **Response**.
 * **Send file:** choose an I2C text file from the I2C folder (the full path is shown) and press
-  **Execute**. **Completed?** lights up when the file has been sent.
+  **Execute**. **Completed?** lights up when the file has been sent; **Response**
+  shows the backend's response bytes as hex and decimal, e.g. `0x2C (44)`.
 * **Power measurements:** **Get Voltage** and **Get Current**.
 * **Connect** connects this channel. **Streaming status** shows its live frame information.
 

@@ -477,13 +477,28 @@ La página **Pulse** configura la generación de pulsos de un canal del modelo d
 
 ![La página Pulse de un modelo de cámara](images/23_run_camera_pulse.png)
 
+## Modelo de cámara: Frame Analysis Worker
+
+La pestaña **Frame Analysis Worker** lista los errores de frame que encontró el worker de análisis
+de frames del backend. **Fetch** consulta cada canal del modelo de cámara
+(`vision.errorInfo.frameErrorMonitoring` `{"cameraModel":"sample","channel":"front","option":"500"}`,
+una solicitud por canal) y muestra los errores de todos los canales juntos, los más recientes
+primero: **Timestamp** (hora de esta PC), **Error** (error y mensaje, p. ej. *CRC Error: 26
+ocurrencies in the last second*) y **Channel**. **Enable Auto Fetch?** repite la consulta cada
+**Interval (Sec)** segundos (20 por omisión) mientras se muestra la pestaña; **Clear** vacía la
+tabla. Las consultas manuales aparecen en la pestaña Backend.
+
+El nodo **Frame Analysis Worker** de un canal virtual tiene la misma página (junto a su
+Configuration), solo para su propio canal.
+
 ## Canal: Status
 
 * **First valid frame:** el **First Frame time (ms)** del canal, que llenan **Connect** y
   **Connect All**.
 * **Camera power:** **State** (Enable o Disable), **Execute** y la **Response** del backend.
 * **Send file:** elige un archivo de texto I2C de la carpeta I2C (se muestra la ruta completa) y
-  presiona **Execute**. **Completed?** se enciende cuando el archivo se envió.
+  presiona **Execute**. **Completed?** se enciende cuando el archivo se envió; **Response**
+  muestra los bytes de respuesta del backend en hexadecimal y decimal, p. ej. `0x2C (44)`.
 * **Power measurements:** **Get Voltage** y **Get Current**.
 * **Connect** conecta este canal. **Streaming status** muestra su información de frames en vivo.
 

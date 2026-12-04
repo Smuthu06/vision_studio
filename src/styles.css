@@ -1057,3 +1057,5 @@ textarea.run-input.run-text { height: auto; padding: 8px 10px; resize: vertical;
 .popout-body > * { flex: 1; min-height: 0; }
 .popout-body .viewer { height: 100%; }
 .popout-body .viewer-box { height: auto; min-height: 200px; }
+.btn.danger-text { color: var(--err); }
+.log-fetch-bar .spacer { flex: 1; }

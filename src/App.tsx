@@ -41,6 +41,8 @@ import { SettingsWindow } from "./ui/Settings";
 import { OpenDialog } from "./ui/OpenDialog";
 import { PickProjectDialog } from "./ui/PickProjectDialog";
 import { FlashDialog, type FlashCamera } from "./ui/FlashDialog";
+import { frameErrorPayload, mergeFrameErrors, parseFrameErrors, type FrameErrorRow } from "./core/frameErrors";
+import { newFrameErrors, type FrameErrorState } from "./ui/LogPanels";
 import { popoutStaysOpen, type PopoutInfo, type PopoutMessage } from "./core/popout";
 import { HEALTH_AFTER_START_MS, HEALTH_EVERY_MS, HEALTH_TEXT, noHealth, parseHealth, type Health } from "./core/flash";
 import { configFileName } from "./core/filename";
@@ -529,7 +531,8 @@ function Studio() {
   const runMode = run === "running";
   lockedRef.current = runMode;
   lockedNotice.current = () => toast("The configuration is locked while running – Stop to edit it", "info");
-  const [runPages, setRunPages] = useState<Record<PagedType, RunPage>>({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image" });
+  const [runPages, setRunPages] = useState<Record<PagedType, RunPage>>({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image", frameAnalysisWorker: "frameErrors" });
+  const [frameErrs, setFrameErrs] = useState<Record<string, FrameErrorState>>({});
   const [logs, setLogs] = useState<Record<string, LogTabState>>({});
   const [vcRuns, setVcRuns] = useState<Record<string, VcRun>>({});
   const [cameraRuns, setCameraRuns] = useState<Record<string, CameraRun>>({});
@@ -539,9 +542,9 @@ function Studio() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (run === "running") {
-      setCameraRuns({}); setChannelRuns({}); setLive({}); setBusy(new Set()); setLogs({});
+      setCameraRuns({}); setChannelRuns({}); setLive({}); setBusy(new Set()); setLogs({}); setFrameErrs({});
       setVcRuns((m) => { Object.values(m).forEach((v) => v.imageUrl?.startsWith("blob:") && URL.revokeObjectURL(v.imageUrl)); return {}; });
-      setRunPages({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image" });
+      setRunPages({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image", frameAnalysisWorker: "frameErrors" });
     }
   }, [run]);
   const cameraRun = (id: string) => cameraRuns[id] ?? newCameraRun();
@@ -654,6 +657,46 @@ function Studio() {
       log({ level: "error", title: `${LOG_TITLE[kind]} – ${device}: ${(e as Error).message}`, subject: QUERY_TOPIC, server: r.reply.server,
         elapsedMs: r.reply.elapsedMs, body: `Request\n${JSON.stringify(queryPayload(query))}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
     }
+  };
+
+  // ---- Frame Analysis Worker: vision.errorInfo.frameErrorMonitoring, per channel ---------------------
+  const onFrameErrors = (id: string, patch: Partial<FrameErrorState>) =>
+    setFrameErrs((m) => ({ ...m, [id]: { ...(m[id] ?? newFrameErrors()), ...patch } }));
+  const frameErrsRef = useRef(frameErrs);
+  frameErrsRef.current = frameErrs;
+  /** Camera model: every channel; Frame Analysis Worker node: its channel. One request per channel, together. */
+  const fetchFrameErrors = async (node: CNode, manual = false) => {
+    if (frameErrsRef.current[node.id]?.busy) return;
+    const cam = node.type === "testerCamera" ? node : idx.ancestor(node, "testerCamera");
+    if (!cam) return;
+    const camName = String(cam.params.name ?? "");
+    const chNodes = node.type === "testerCamera"
+      ? [...walk(cam)].filter((n) => n.type === "testerChannel")
+      : [idx.ancestor(node, "testerChannel")].filter((n): n is CNode => !!n);
+    const channels = chNodes.map((c) => String(c.params.channelName ?? "")).filter(Boolean);
+    if (!channels.length) { onFrameErrors(node.id, { failures: ["No channel with a Channel Name to ask for"] }); return; }
+    onFrameErrors(node.id, { busy: true, channels });
+    const results = await Promise.all(channels.map(async (ch) => {
+      const payload = frameErrorPayload(camName, ch);
+      const title = `Frame errors – ${camName} › ${ch}`;
+      const r = await natsRequest(TOPIC.frameErrors, JSON.stringify(payload));
+      if (!r.ok) {
+        if (manual) log({ level: "error", title: `${title}: ${r.failure.message}`, subject: TOPIC.frameErrors, server: r.failure.server, body: `Request\n${JSON.stringify(payload, null, 2)}` });
+        return { ch, rows: [] as FrameErrorRow[], failure: `${ch}: ${r.failure.message}` };
+      }
+      try {
+        const rows = parseFrameErrors(r.reply.payload, ch);
+        if (manual) log({ level: "ok", title: `${title}: ${rows.length} error(s)`, subject: TOPIC.frameErrors, server: r.reply.server, elapsedMs: r.reply.elapsedMs,
+          body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply${r.reply.payload.length > 2000 ? " (first 2000 characters)" : ""}\n${r.reply.payload.slice(0, 2000)}` });
+        return { ch, rows, failure: null };
+      } catch (e) {
+        log({ level: "error", title: `${title}: ${(e as Error).message}`, subject: TOPIC.frameErrors, server: r.reply.server, elapsedMs: r.reply.elapsedMs,
+          body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
+        return { ch, rows: [] as FrameErrorRow[], failure: `${ch}: ${(e as Error).message}` };
+      }
+    }));
+    onFrameErrors(node.id, { busy: false, rows: mergeFrameErrors(results.map((x) => x.rows)), at: Date.now(),
+      failures: results.map((x) => x.failure).filter((f): f is string => !!f) });
   };
 
   // ---- virtual channel pages: Image Display, Embedded Line Info, Frame Analysis -----------------------
@@ -1384,6 +1427,7 @@ function Studio() {
             run={runMode ? { page: (t) => runPages[t], onPage: (t, p) => setRunPages((m) => ({ ...m, [t]: p })),
               log: (id, kind) => logs[logKey(id, kind)] ?? newLogTab(), onLog, fetchLog,
               vc: vcRun, onVc, fetchFrames, saveElCsv: (n) => void saveElCsv(n), vcSizes,
+              frameErrors: (id) => frameErrs[id] ?? newFrameErrors(), onFrameErrors, fetchFrameErrors,
               camera: cameraRun, channel: channelRun, live: (id) => live[id] ?? noLive(), now, onChannel, onPulse,
               onCommand: (n, c) => void runCommand(n, c), busy: (n, c) => busy.has(busyKey(n, c)),
               i2cFiles: testerCtx?.i2cFiles ?? null, i2cDir: testerCtx?.dirs.i2c } : undefined} />
