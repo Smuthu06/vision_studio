@@ -319,7 +319,7 @@ with sync_playwright() as p:
     node("VC0 – Front")
     assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Image Display", "Embedded Line Info", "Frame Analysis"]
     # selecting the virtual channel switches the backend's image display to it…
-    page.wait_for_function("() => /Live · \\d/.test(document.querySelector('[data-testid=live-state]')?.innerText ?? '')", timeout=15000)
+    page.wait_for_function("() => (document.querySelector('[data-testid=live-state]')?.innerText ?? '') === 'Live'", timeout=15000)
     # as the CTP's own UI: cameraModel, the VC's name; then (Single streaming mode) a refresh
     show = {"subject": "vision.show.imageDisplay", "payload": {"cameraModel": "Capture_Camera", "channelName": "Front", "virtualChannel": "Front"}}
     refresh = {"subject": "vision.image.refresh", "payload": {"cameraModel": "Capture_Camera", "channelName": "Front"}}
@@ -328,9 +328,7 @@ with sync_playwright() as p:
     assert show in sent and refresh in sent and sent.index(refresh) > sent.index(show), sent[-4:]
     # …and the live image comes from the shared memory, sized by the tester configuration (debayer 1632 × 1290)
     page.wait_for_timeout(2000)
-    live_fps = float(re.search(r"([\d.]+) fps", page.get_by_test_id("live-state").inner_text()).group(1))
-    print(f"  live image: {live_fps} fps")
-    assert live_fps >= 5, live_fps   # CI runners have no GPU and little CPU; the value is printed
+    assert page.get_by_test_id("live-state").inner_text() == "Live", page.get_by_test_id("live-state").inner_text()   # no fps figure
     assert re.match(r"image changed \d", page.get_by_test_id("live-changed").inner_text()), page.get_by_test_id("live-changed").inner_text()
     vb = page.locator(".viewer-box").bounding_box()
     page.locator(".viewer-box").hover(position={"x": vb["width"] / 2, "y": vb["height"] * 0.7})

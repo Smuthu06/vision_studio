@@ -417,7 +417,7 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
   `0xAARRGGBB` (bytes B, G, R, A), row after row, no header. Width and height come from the
   virtual channel in the tester configuration: `debayerConfiguration.imageSize`, else the "Image"
   frame output (`xSize` × `ySize`); the one whose size matches the shared memory is used.
-  The status shows the read rate (fps) and **"image changed hh:mm:ss"**, the last time the picture
+  The status shows *Live* and **"image changed hh:mm:ss"**, the last time the picture
   in the memory changed: in Single streaming mode it should change after each Refresh Image (the
   backend writes one frame), in Continuous mode about 30 times a second.
   Vision Studio opens the memory read-only for each frame and closes it again, so it never keeps

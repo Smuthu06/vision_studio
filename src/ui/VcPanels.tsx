@@ -86,7 +86,6 @@ const intIn = (v: number, set: (n: number) => void, label: string, min: number, 
 function useLiveImage(on: boolean, sizes: Array<[number, number]> | null) {
   const [frame, setFrame] = useState<LiveFrame | null>(null);
   const [error, setError] = useState("");
-  const [fps, setFps] = useState<number | null>(null);
   /** when the picture in the shared memory last changed (a new frame was written) */
   const [changedAt, setChangedAt] = useState<Date | null>(null);
   const key = sizes ? sizes.map((s) => s.join("x")).join(",") : "";
@@ -94,7 +93,6 @@ function useLiveImage(on: boolean, sizes: Array<[number, number]> | null) {
     if (!on || !sizes) return;
     let stop = false;
     let timer: number | undefined;
-    const times: number[] = [];
     let sig: number | null = null;
     setChangedAt(null);
     const tick = async () => {
@@ -107,14 +105,9 @@ function useLiveImage(on: boolean, sizes: Array<[number, number]> | null) {
         setError("");
         const sg = frameSignature(f);
         if (sg !== sig) { sig = sg; setChangedAt(new Date()); }
-        times.push(t0);
-        while (times.length > 2 && t0 - times[0] > 1000) times.shift();
-        setFps(times.length > 1 ? ((times.length - 1) * 1000) / (t0 - times[0]) : null);
       } catch (e) {
         if (stop) return;
         setError(e instanceof Error ? e.message : String(e));
-        setFps(null);
-        times.length = 0;
         wait = 1000; // the backend may not have written an image yet: try again in a second
       }
       timer = window.setTimeout(() => void tick(), Math.max(0, wait - (performance.now() - t0)));
@@ -123,7 +116,7 @@ function useLiveImage(on: boolean, sizes: Array<[number, number]> | null) {
     return () => { stop = true; window.clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, key]);
-  return { frame: on && sizes ? frame : null, error: on && sizes ? error : "", fps: on && sizes ? fps : null,
+  return { frame: on && sizes ? frame : null, error: on && sizes ? error : "",
     changedAt: on && sizes ? changedAt : null };
 }
 
@@ -176,7 +169,7 @@ export function ImageDisplayPage({ state, onState, cmd, liveSizes, streamingMode
           )}
           {liveOn
             ? <span className={`live-state ${live.error ? "bad" : live.frame ? "ok" : ""}`} data-testid="live-state" title={live.error || undefined}>
-                {live.error ? "No live image" : live.frame ? `Live · ${live.fps !== null ? `${live.fps.toFixed(1)} fps` : "…"}` : "Waiting for the live image…"}
+                {live.error ? "No live image" : live.frame ? "Live" : "Waiting for the live image…"}
               </span>
             : null}
           {liveOn && !live.error && live.changedAt
