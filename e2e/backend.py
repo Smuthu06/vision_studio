@@ -337,6 +337,39 @@ with sync_playwright() as p:
     w, h, x, y, r, g, bl = map(int, m.groups())
     assert (w, h) == (1632, 1290) and (r, g, bl) == (x * 255 // w, y * 255 // h, 128), m.group(0)
     page.screenshot(path=f"{OUT}/run_vc_live.png")
+
+    # pop out the image: right-click the virtual channel › Pop out image → a window of its own
+    vc_row = page.locator(".tree-row", has_text="VC0 – Front").first
+    vc_row.click(button="right")
+    with page.expect_popup() as pop:
+        page.locator(".menu-item", has_text="Pop out image").click()
+    pp = pop.value
+    pp.wait_for_load_state()
+    pp.set_viewport_size({"width": 1000, "height": 760})
+    assert pp.get_by_test_id("popout-title").inner_text() == "Capture_Camera › Front › VC0 (Front)", pp.get_by_test_id("popout-title").inner_text()
+    pp.wait_for_function("() => (document.querySelector('[data-testid=live-state]')?.innerText ?? '') === 'Live'", timeout=15000)
+    assert pp.get_by_test_id("popout-refresh").count() == 1, "Single streaming mode: Refresh Image"
+    n = len(commands())
+    pp.get_by_test_id("popout-refresh").click()
+    pp.wait_for_function("() => /Refreshed/.test(document.querySelector('[data-testid=popout-message]')?.innerText ?? '')", timeout=15000)
+    assert commands()[n:] == [refresh], commands()[n:]
+    page.wait_for_selector(".backend-log :text('Refresh Image (pop-out) – Capture_Camera › Front › VC0 (Front)')")
+    pp.screenshot(path=f"{OUT}/run_vc_popout.png")
+    # its camera model and its own channel keep it open; another channel closes it
+    node("Capture_Camera")
+    node("SI0 – Front")
+    page.wait_for_timeout(500)
+    assert not pp.is_closed(), "the camera model / channel of the pop-out keeps it open"
+    page.locator(".tree-row", has_text="SI0 – Front").nth(1).click()        # Pass_Camera's channel
+    for _ in range(50):                      # (it may close before a wait for the event starts)
+        if pp.is_closed():
+            break
+        page.wait_for_timeout(100)
+    assert pp.is_closed(), "another channel closes the pop-out"
+    node("VC0 – Front")
+    page.wait_for_function("() => (document.querySelector('[data-testid=live-state]')?.innerText ?? '') === 'Live'", timeout=15000)
+    page.wait_for_timeout(1000)            # Show Image + Refresh of the re-selected VC
+
     page.get_by_label("Show the live image").uncheck()      # back to the saved images
     grabs = os.path.join(RECORD, "grabs")
     page.get_by_label("Folder the backend saves the images in").fill(grabs)

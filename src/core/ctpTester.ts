@@ -171,8 +171,10 @@ export function exportMode(m: CNode, x: Ctx): Json {
   return stable({
     mode,
     features,
-    ...(x.emc || s.multiple_display !== undefined ? { multiple_display: m.params.multipleDisplay === true } : {}),
     hardwareInfo: x.project ? hw : s.hardwareInfo ?? [],
+    // always written (default false); true only when the project enables EMC for this mode
+    // (without the project file: the value as it is)
+    multiple_display: m.params.multipleDisplay === true && (x.emc || !x.project),
     cameraModels: m.children.map((c) => {
       if (!x.reuse) return exportCamera(c, mode, x);
       const hit = cameraJson.get(c);

@@ -1045,3 +1045,15 @@ textarea.run-input.run-text { height: auto; padding: 8px 10px; resize: vertical;
 .flash-line.error { color: var(--err); }
 .flash-line.muted { color: var(--text-3); }
 .flash-time { color: var(--text-3); margin-right: 8px; }
+
+/* ---- pop-out image window */
+.popout { height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); }
+.popout-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--bg-elev); flex-wrap: wrap; }
+.popout-head > .ui-icon { color: var(--accent); }
+.popout-title { font-weight: 600; }
+.popout-head .btn { display: inline-flex; align-items: center; gap: 6px; }
+.popout-error { padding: 4px 12px; }
+.popout-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px; }
+.popout-body > * { flex: 1; min-height: 0; }
+.popout-body .viewer { height: 100%; }
+.popout-body .viewer-box { height: auto; min-height: 200px; }

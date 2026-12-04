@@ -177,6 +177,15 @@ describe("tester configuration (CTP cameraTester schema)", () => {
     expect(validate(documentToJson(doc, c))).toBe(true);
   });
 
+  it("always writes multiple_display: false without EMC, after hardwareInfo", () => {
+    const c = ctx({}, project());
+    const { doc, mode } = complete(c);
+    mode.params.multipleDisplay = true;               // hidden without EMC: not used
+    const m = documentToJson(doc, c).cameraTester.testModes[0];
+    expect(m.multiple_display).toBe(false);
+    expect(Object.keys(m)).toEqual(["mode", "features", "hardwareInfo", "multiple_display", "cameraModels"]);
+  });
+
   it("opens an existing file and writes everything it does not edit back unchanged", () => {
     const c = ctx({ dirs: { bitfile: "C:\\bench\\fpga_bitfile" } });
     const { doc } = complete(c);

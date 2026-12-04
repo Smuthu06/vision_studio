@@ -83,7 +83,7 @@ const intIn = (v: number, set: (n: number) => void, label: string, min: number, 
  * Live image: while the page is shown and `liveSizes` is set (Run mode), the backend's shared memory
  * is read every LIVE_EVERY_MS. Kept in this page, so only the page redraws 30 times a second.
  */
-function useLiveImage(on: boolean, sizes: Array<[number, number]> | null) {
+export function useLiveImage(on: boolean, sizes: Array<[number, number]> | null) {
   const [frame, setFrame] = useState<LiveFrame | null>(null);
   const [error, setError] = useState("");
   /** when the picture in the shared memory last changed (a new frame was written) */
@@ -204,8 +204,10 @@ const TOOLS: Array<{ id: Tool; icon: UiIconName; title: string }> = [
 ];
 
 /** The image with zoom / pointer / pan / crosshair tools and a status line (size, zoom, pixel). */
-export function ImageViewer({ url, frame = null, empty }: {
+export function ImageViewer({ url, frame = null, empty, fitOnResize = false }: {
   url: string | null;
+  /** fit the image again when the viewer is resized (pop-out window) */
+  fitOnResize?: boolean;
   /** live frame (RGBA), drawn on a canvas instead of the image at url */
   frame?: LiveFrame | null;
   empty?: string;
@@ -226,6 +228,13 @@ export function ImageViewer({ url, frame = null, empty }: {
     setView({ s, x: (el.clientWidth - w * s) / 2, y: (el.clientHeight - h * s) / 2 });
   };
   useEffect(() => { if (!frame) { setSize(null); setAt(null); } }, [url, frame === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const el = box.current;
+    if (!fitOnResize || !el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => fit());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fitOnResize, size?.w, size?.h]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // live frame: draw it, and fit the view when its size changes
   useEffect(() => {

@@ -9,6 +9,7 @@ import {
   browseFile, downloadJson, guardClose, isDesktop, isProjectHandle, listFolder, loadUiConfig, platformName, ProjectFileError,
   readProject, saveProject, saveUiConfig, setWindowTitle, storage, type FolderKind, type ProjectEntry, type ProjectListing,
   UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, natsInfo, natsRequest, natsSubscribe, type NatsInfo, openManual, loadImageFile, saveCsv,
+  openPopout, closePopout, popoutListen, popoutPost,
 } from "./platform";
 import { MANUALS } from "./core/manuals";
 import { initialState, useAppStore, type Action, type Recipe } from "./state/store";
@@ -40,6 +41,7 @@ import { SettingsWindow } from "./ui/Settings";
 import { OpenDialog } from "./ui/OpenDialog";
 import { PickProjectDialog } from "./ui/PickProjectDialog";
 import { FlashDialog, type FlashCamera } from "./ui/FlashDialog";
+import { popoutStaysOpen, type PopoutInfo, type PopoutMessage } from "./core/popout";
 import { HEALTH_AFTER_START_MS, HEALTH_EVERY_MS, HEALTH_TEXT, noHealth, parseHealth, type Health } from "./core/flash";
 import { configFileName } from "./core/filename";
 import { exportNodeJson } from "./core/ctpTester";
@@ -351,6 +353,11 @@ function Studio() {
   const openContext = (node: CNode, x: number, y: number) => {
     const items: MenuItem[] = [{ kind: "header", label: nodeLabel(node), nodeIcon: defOf(node).icon }];
     if (lockedRef.current) { // Run mode: nothing to add, duplicate or delete
+      if (node.type === "testerVc") {
+        items.push({ label: "Pop out image", icon: "image", hint: "Show this virtual channel's live image in a window of its own",
+          onSelect: () => void popOut(node) });
+        items.push({ kind: "separator" });
+      }
       items.push({ label: "Locked while running – Stop to edit", icon: "lock", disabled: true, onSelect: () => {} });
       setMenu({ x, y, items, minWidth: 260 });
       return;
@@ -921,6 +928,50 @@ function Studio() {
     shownVc.current = selected.id;
     void runCommand(selected, "showImage");
   }, [runMode, selected.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- pop-out image window (Run mode, right-click a virtual channel › Pop out image) -------------
+  const popoutRef = useRef<PopoutInfo | null>(null);
+  const popOut = async (vc: CNode) => {
+    const ch = idx.ancestor(vc, "testerChannel"), cam = idx.ancestor(vc, "testerCamera");
+    if (!ch || !cam) return;
+    const vcName = String(vc.params.name ?? "");
+    const info: PopoutInfo = {
+      vcId: vc.id, channelId: ch.id, cameraId: cam.id, sizes: vcSizes(vc), streamingMode: String(ch.params.streamingMode ?? ""),
+      title: `${String(cam.params.name ?? "")} › ${String(ch.params.channelName ?? "")} › VC${Number(vc.params.virtualChannel) || 0}${vcName ? ` (${vcName})` : ""}`,
+    };
+    try {
+      await openPopout(info);
+      popoutRef.current = info;
+      log({ level: "info", title: `Image popped out: ${info.title}` });
+    } catch (e) { toast(`Pop out image: ${(e as Error).message}`, "error"); }
+  };
+  const dropPopout = () => {
+    if (!popoutRef.current) return;
+    popoutRef.current = null;
+    void closePopout();
+  };
+  // another channel (or virtual channel) selected → close it; its camera model keeps it open
+  useEffect(() => {
+    const p = popoutRef.current;
+    if (p && !popoutStaysOpen(p, idx.path(selected).map((n) => n.id), selected.type)) dropPopout();
+  }, [selected.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!runMode) dropPopout(); }, [runMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the pop-out's Refresh Image is sent from here, so it is logged in the Backend tab
+  const popoutHandler = useRef<(m: PopoutMessage) => void>(() => {});
+  popoutHandler.current = (m) => {
+    const p = popoutRef.current;
+    if (m.type === "closed") { if (p?.vcId === m.vcId) popoutRef.current = null; return; }
+    if (m.type !== "refresh" || !p || p.vcId !== m.vcId) return;
+    const vc = idx.get(m.vcId), ch = vc && idx.ancestor(vc, "testerChannel"), cam = vc && idx.ancestor(vc, "testerCamera");
+    if (!vc || !ch || !cam || !runMode) { void popoutPost({ type: "refreshed", vcId: m.vcId, ok: false, message: "Not running" }); return; }
+    void (async () => {
+      const reply = await command(`Refresh Image (pop-out) – ${p.title}`, TOPIC.imageRefresh,
+        refreshPayload(String(cam.params.name ?? ""), String(ch.params.channelName ?? "")));
+      void popoutPost({ type: "refreshed", vcId: m.vcId, ok: !!reply?.ok,
+        message: reply ? (reply.ok ? reply.message : `Refused: ${reply.message}`) : "No reply from the backend" });
+    })();
+  };
+  useEffect(() => popoutListen((m) => popoutHandler.current(m)), []);
 
   /** Image sizes of a virtual channel from the tester configuration (cached per node; locked while running). */
   const vcSizeCache = useRef(new WeakMap<CNode, Array<[number, number]>>());

@@ -303,7 +303,8 @@ runs Vision Studio can change them; other PCs see them read-only.
 2. Fill in the tester node: **Application Name**, **Version**, **Author**, **Email Address** and
    **Date**.
 3. Right-click the tester and choose **Add Mode**. The list offers the modes of the project. Each
-   mode can be added once.
+   mode can be added once. **Multiple Display** appears only when the project enables the EMC
+   feature; it is saved as `multiple_display` (false unless switched on).
 4. Right-click the mode and choose **Add Camera Model**. Select the project camera model and fill
    in the bench details: **Device Manufacturer**, **Device Model**, **Device Resource**
    (for example `PXI1Slot2`), **Bit File**, **Datalogger Configuration** and
@@ -523,6 +524,13 @@ In Run mode a **virtual channel** has the pages **Configuration**, **Image Displ
   **1:1**.
 
 ![The Image Display page of a virtual channel](images/26_run_vc_image.png)
+
+**Pop out image.** In Run mode, right-click a virtual channel and choose **Pop out image** to show
+its live image in a window of its own (the same zoom, pointer, pan and crosshair tools). In Single
+streaming mode the window has **Refresh Image**; in Continuous mode it has none. Its request goes
+through the main window and is listed in the Backend tab. Selecting another channel or virtual
+channel in the main window closes the pop-out; selecting its camera model or its own channel keeps
+it open. Stop also closes it.
 
 ## Virtual channel: Embedded Line Info
 

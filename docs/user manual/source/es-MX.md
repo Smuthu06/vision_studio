@@ -323,7 +323,8 @@ que ejecuta Vision Studio puede modificarlas; las demás PC las ven en modo de s
 2. Llena el nodo del tester: **Application Name**, **Version**, **Author**, **Email Address** y
    **Date**.
 3. Haz clic derecho en el tester y elige **Add Mode**. La lista ofrece los modos del proyecto.
-   Cada modo se puede agregar una vez.
+   Cada modo se puede agregar una vez. **Multiple Display** aparece solo cuando el proyecto habilita
+   la función EMC; se guarda como `multiple_display` (false si no se activa).
 4. Haz clic derecho en el modo y elige **Add Camera Model**. Selecciona el modelo de cámara del
    proyecto y llena los datos del banco: **Device Manufacturer**, **Device Model**,
    **Device Resource** (por ejemplo `PXI1Slot2`), **Bit File**, **Datalogger Configuration** y
@@ -550,6 +551,13 @@ En el modo Run, un **canal virtual** tiene las páginas **Configuration**, **Ima
   **Ajustar** y **1:1**.
 
 ![La página Image Display de un canal virtual](images/26_run_vc_image.png)
+
+**Separar la imagen.** En modo Run, haz clic derecho en un canal virtual y elige **Pop out image**
+para ver su imagen en vivo en una ventana propia (con las mismas herramientas de zoom, puntero,
+desplazamiento y retícula). En el modo de streaming Single la ventana tiene **Refresh Image**; en
+Continuous no. La solicitud pasa por la ventana principal y aparece en la pestaña Backend. Elegir
+otro canal o canal virtual en la ventana principal cierra la ventana; elegir su modelo de cámara o
+su propio canal la deja abierta. Stop también la cierra.
 
 ## Canal virtual: Embedded Line Info
 

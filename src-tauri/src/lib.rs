@@ -130,6 +130,14 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        // the main window closes: the pop-out image window goes too, so the app exits (and closes the backend)
+        .on_window_event(|w, e| {
+            if w.label() == "main" && matches!(e, tauri::WindowEvent::Destroyed) {
+                if let Some(p) = w.app_handle().get_webview_window("popout") {
+                    let _ = p.destroy();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, shm_read])
         .setup(move |app| {
             let mut extra = Vec::new();

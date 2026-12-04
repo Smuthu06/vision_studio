@@ -5,6 +5,7 @@
  *             otherwise <input type=file> for opening and a download for saving.
  */
 import { decodeLiveFrame, type LiveFrame } from "./core/vision";
+import { popoutUrl, type PopoutInfo, type PopoutMessage } from "./core/popout";
 
 export const isDesktop: boolean = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 export const platformName = isDesktop ? "Desktop" : "Web";
@@ -569,4 +570,77 @@ export async function saveCsv(text: string, suggestedName: string): Promise<stri
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
   return name;
+}
+
+// ---------------------------------------------------------------------------------- pop-out image window
+const POPOUT_LABEL = "popout";
+const POPOUT_EVENT = "vs-popout";
+let webPopout: Window | null = null;
+
+/** Opens (or replaces) the pop-out image window of one virtual channel. */
+export async function openPopout(info: PopoutInfo): Promise<void> {
+  if (isDesktop) {
+    const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
+    const old = await WebviewWindow.getByLabel(POPOUT_LABEL);
+    if (old) await old.destroy().catch(() => undefined);
+    const w = new WebviewWindow(POPOUT_LABEL, {
+      url: popoutUrl(info, "index.html"), title: `Image – ${info.title}`, width: 1000, height: 780, minWidth: 360, minHeight: 280,
+    });
+    await new Promise<void>((resolve, reject) => {
+      void w.once("tauri://created", () => resolve());
+      void w.once("tauri://error", (e) => reject(new Error(String(e.payload))));
+    });
+    return;
+  }
+  const url = popoutUrl(info, location.pathname);
+  if (webPopout && !webPopout.closed) webPopout.close();
+  webPopout = window.open(url, "vs-popout", "popup,width=1000,height=780");
+  if (!webPopout) throw new Error("The browser blocked the pop-up window – allow pop-ups for this page");
+}
+
+/** Closes the pop-out image window, if open. */
+export async function closePopout(): Promise<void> {
+  if (isDesktop) {
+    const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
+    const w = await WebviewWindow.getByLabel(POPOUT_LABEL);
+    if (w) await w.destroy().catch(() => undefined);
+    return;
+  }
+  if (webPopout && !webPopout.closed) webPopout.close();
+  webPopout = null;
+}
+
+/** The pop-out closes itself. */
+export async function closeSelf(): Promise<void> {
+  if (isDesktop) {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    await getCurrentWindow().destroy();
+    return;
+  }
+  window.close();
+}
+
+/** Messages between the main window and the pop-out (Tauri events / BroadcastChannel). */
+export function popoutListen(onMessage: (m: PopoutMessage) => void): () => void {
+  if (isDesktop) {
+    let off: (() => void) | null = null, gone = false;
+    void import("@tauri-apps/api/event").then(({ listen }) => listen<PopoutMessage>(POPOUT_EVENT, (e) => onMessage(e.payload)))
+      .then((u) => { if (gone) u(); else off = u; });
+    return () => { gone = true; off?.(); };
+  }
+  if (typeof BroadcastChannel === "undefined") return () => {};
+  const bc = new BroadcastChannel(POPOUT_EVENT);
+  bc.onmessage = (e) => onMessage(e.data as PopoutMessage);
+  return () => bc.close();
+}
+export async function popoutPost(m: PopoutMessage): Promise<void> {
+  if (isDesktop) {
+    const { emit } = await import("@tauri-apps/api/event");
+    await emit(POPOUT_EVENT, m);
+    return;
+  }
+  if (typeof BroadcastChannel === "undefined") return;
+  const bc = new BroadcastChannel(POPOUT_EVENT);
+  bc.postMessage(m);
+  bc.close();
 }

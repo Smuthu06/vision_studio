@@ -320,7 +320,9 @@ lesend.
 2. Füllen Sie den Tester-Knoten aus: **Application Name**, **Version**, **Author**,
    **Email Address** und **Date**.
 3. Rechtsklick auf den Tester, **Add Mode** wählen. Die Liste bietet die Modi des Projekts an.
-   Jeder Modus kann einmal hinzugefügt werden.
+   Jeder Modus kann einmal hinzugefügt werden. **Multiple Display** erscheint nur, wenn das Projekt
+   die EMC-Funktion aktiviert; gespeichert wird es als `multiple_display` (false, solange nicht
+   eingeschaltet).
 4. Rechtsklick auf den Modus, **Add Camera Model** wählen. Wählen Sie das Kameramodell des
    Projekts und geben Sie die Prüfstandsdaten ein: **Device Manufacturer**, **Device Model**,
    **Device Resource** (z. B. `PXI1Slot2`), **Bit File**, **Datalogger Configuration** und
@@ -551,6 +553,13 @@ Im Run-Modus hat ein **virtueller Kanal** die Seiten **Configuration**, **Image 
   **Einpassen** und **1:1**.
 
 ![Die Seite Image Display eines virtuellen Kanals](images/26_run_vc_image.png)
+
+**Bild auslagern.** Im Run-Modus Rechtsklick auf einen virtuellen Kanal und **Pop out image**
+wählen: Sein Livebild erscheint in einem eigenen Fenster (mit denselben Werkzeugen Zoom, Zeiger,
+Verschieben und Fadenkreuz). Im Streaming-Modus Single hat das Fenster **Refresh Image**, im Modus
+Continuous nicht. Die Anfrage läuft über das Hauptfenster und erscheint im Backend-Tab. Wird im
+Hauptfenster ein anderer Kanal oder virtueller Kanal gewählt, schließt sich das Fenster; das
+Kameramodell oder der eigene Kanal lassen es offen. Stop schließt es ebenfalls.
 
 ## Virtueller Kanal: Embedded Line Info
 

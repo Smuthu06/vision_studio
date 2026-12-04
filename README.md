@@ -208,7 +208,8 @@ each have a *Project* and a *Tester* entry.
    project you chose is shown as *Project Configuration* and can be changed later.
 3. **Right-click the tester › Add Mode.** The *Mode* dropdown lists the modes of the selected
    project (the schema allows CaptureMode and PassthroughMode). Each mode can be added once.
-   *Multiple Display* appears only when the project enables EMCfeature.
+   *Multiple Display* appears only when the project enables EMCfeature; `multiple_display` is
+   always saved (false unless switched on with EMC).
 4. **Right-click a mode › Add Camera Model.**
 5. **Right-click a camera model › Add Channel.** In PassthroughMode the entry is *Add Channel
    Pair*: an input (SI) and the output (SO) it's passed to. Each channel comes with an **I2C
@@ -417,6 +418,10 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
   `0xAARRGGBB` (bytes B, G, R, A), row after row, no header. Width and height come from the
   virtual channel in the tester configuration: `debayerConfiguration.imageSize`, else the "Image"
   frame output (`xSize` × `ySize`); the one whose size matches the shared memory is used.
+  **Pop out image** (Run mode, right-click a virtual channel): the live image in a window of its own
+  (desktop: a second app window; web mode: a browser pop-up). Refresh Image there only in Single
+  streaming mode; it is sent by the main window (Backend tab). Selecting another channel or virtual
+  channel closes it; its camera model or own channel keeps it open; Stop closes it.
   The status shows *Live* and **"image changed hh:mm:ss"**, the last time the picture
   in the memory changed: in Single streaming mode it should change after each Refresh Image (the
   backend writes one frame), in Continuous mode about 30 times a second.
