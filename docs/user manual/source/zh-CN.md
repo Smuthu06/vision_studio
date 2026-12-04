@@ -286,7 +286,7 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 **关闭 Vision Studio** 时（关闭窗口，或在网页模式下点击托盘中的 **Quit**）会发送 `vision.close` `{}`，后端也会随之关闭。Vision Studio 最多等待 3 秒回复。
 
-**后端状态。** 状态栏显示后端的状态。Vision Studio 在启动时以及每 5 分钟通过 `vision.healthCheck`（内容 `{}`）询问一次；点击该项可立即询问。回复 `{"application_active":…,"timestamp":…,"healthy":…}` 的显示如下：
+**后端状态。** 状态栏显示后端的状态。Vision Studio 在启动时、发送 **Start** 20 秒后以及每 5 分钟通过 `vision.healthCheck`（内容 `{}`）询问一次；点击该项可立即询问。回复 `{"application_active":…,"timestamp":…,"healthy":…}` 的显示如下：
 
 | 状态栏 | 含义 |
 | --- | --- |
@@ -391,14 +391,14 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 # Camera Flashing
 
-工具栏中的 **Camera Flashing** 按钮（位于 **Start** 旁边）打开烧录窗口。只有在打开测试台配置时才可用。该窗口为模态窗口：关闭它（**×** 或 **Esc**）之前，无法使用后面的编辑器。
+工具栏中的 **Camera Flashing** 按钮（位于 **Start** 旁边）打开烧录窗口。只有在测试运行期间（按下 **Start** 之后）才可用。该窗口为模态窗口：关闭它（**×** 或 **Esc**）之前，无法使用后面的编辑器。
 
 1. **SERDES Initialization。** *Select Camera Model (Board Name)* 列出当前测试台的相机型号；随后 *Select Input Channel* 列出该型号的通道。**Initialize SERDES** 发送 `vision.channel.connect` `{"cameraModels":"<型号>","channelNames":["<通道>"]}`。
 2. **Boot Loader Configurations。** 选择引导加载程序脚本（**…**，仅限 `.txt`），然后按 **Flash Boot Loader**：`vision.channel.sendI2CFile` `{"cameraModel","channelName","filepath":"<完整路径>"}`，回复 `{"completed":true,"Response":[44]}`。
 3. **Erase Flash memory。** 使用擦除脚本（`.txt`）和 **Erase Flash**，方式相同。
 4. **Flash Firmware。** 选择固件（`.bin`），然后按 **Flash Firmware**：`vision.channel.flashFW` `{"cameraModel","channelName","filepath"}`。后端回复 *flashing started* 后，**Progress** 进度条按照 `vision.cameraflash.progress` 中的 `number_of_bytes_written` / `total_byte` 显示进度；`vision.cameraflash.complete`（`"completed?":true`）表示结束。`error_status` 中 `"status":true` 表示烧录失败。
 
-每个按钮旁的圆形指示灯显示结果：黑色 = 未执行，琥珀色 = 进行中，绿色 = 完成，红色 = 失败或无回复。底部的深色区域列出每个步骤和回复；Backend 选项卡中有完整的请求和回复。
+每个按钮旁的圆形指示灯显示结果：黑色 = 未执行，琥珀色 = 进行中，绿色 = 完成，红色 = 失败或无回复。底部的消息区域列出每个步骤和回复；Backend 选项卡中有完整的请求和回复。
 
 > **注意：** 路径会发送给后端，由后端打开文件，因此必须是后端 PC 上的路径。在网页模式下，浏览器无法提供文件路径：请输入完整路径。路径会被记住以便下次使用。在固件烧录过程中关闭窗口会先询问；后端会继续烧录。
 

@@ -1039,9 +1039,9 @@ textarea.run-input.run-text { height: auto; padding: 8px 10px; resize: vertical;
 .flash-bar.bad { background: var(--err); }
 .flash-hint { font-size: 12px; color: var(--text-2); min-height: 16px; }
 .flash-hint.bad { color: var(--err); }
-.flash-log { margin-top: 10px; height: 120px; overflow: auto; background: #1c0a63; color: #e8e6ff; font-family: var(--mono, monospace); font-size: 12px; padding: 8px 12px; border-top: 1px solid var(--border); }
+.flash-log { margin-top: 10px; height: 120px; overflow: auto; background: var(--bg-input); color: var(--text); font-family: var(--mono, monospace); font-size: 12px; padding: 8px 18px; border-top: 1px solid var(--border); }
 .flash-line { white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
-.flash-line.ok { color: #8ff0b4; }
-.flash-line.error { color: #ff9c9c; }
-.flash-line.muted { color: #a9a3d6; }
-.flash-time { color: #a9a3d6; margin-right: 8px; }
+.flash-line.ok { color: var(--ok); }
+.flash-line.error { color: var(--err); }
+.flash-line.muted { color: var(--text-3); }
+.flash-time { color: var(--text-3); margin-right: 8px; }

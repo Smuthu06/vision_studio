@@ -8,7 +8,7 @@ Usage: python e2e/backend.py <url> <bench> <record dir> <mode file> <screenshots
   sample_v1.0.0.json; the fake server writes each request to <record dir>/request_<n>.json and
   answers as <mode file> says (ok, error, text, silent, none).
 """
-import glob, json, os, re, sys
+import glob, json, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 URL, BENCH, RECORD, MODE_FILE, OUT = sys.argv[1:6]
@@ -507,8 +507,15 @@ with sync_playwright() as p:
     assert len(checks) >= 2 and all(c == {"subject": "vision.healthCheck", "payload": {}} for c in checks), checks
     assert "application_active" in health.get_attribute("title") or "Backend running" in health.get_attribute("title"), health.get_attribute("title")
 
-    # Camera Flashing: a modal window (toolbar); camera models and channels of the tester
-    page.locator(".tb", has_text="Camera Flashing").click()
+    # Camera Flashing: only after Start; a modal window (toolbar); camera models and channels of the tester
+    flash_btn = page.locator(".tb", has_text="Camera Flashing")
+    assert flash_btn.is_disabled(), "Camera Flashing before Start"
+    n_health = len(open(os.path.join(RECORD, "health.jsonl"), encoding="utf-8").readlines())
+    started_at = time.time()
+    start_btn(page).click()
+    page.wait_for_selector(".tb:has-text('Stop')")
+    assert flash_btn.is_enabled()
+    flash_btn.click()
     dlg = page.get_by_role("dialog", name="Camera Flashing")
     dlg.wait_for()
     assert page.locator(".flash-backdrop").count() == 1
@@ -550,6 +557,14 @@ with sync_playwright() as p:
     page.keyboard.press("Escape")
     dlg.wait_for(state="detached")
     assert page.locator(".flash-backdrop").count() == 0
+    # health is checked once more 20 s after Start was sent
+    while len(open(os.path.join(RECORD, "health.jsonl"), encoding="utf-8").readlines()) == n_health and time.time() - started_at < 30:
+        page.wait_for_timeout(500)
+    waited = time.time() - started_at
+    assert len(open(os.path.join(RECORD, "health.jsonl"), encoding="utf-8").readlines()) == n_health + 1 and 19 <= waited < 30, waited
+    page.wait_for_selector(".backend-log :text('Health check: Backend healthy')")
+    page.locator(".tb", has_text="Stop").click()
+    page.wait_for_selector(".tb:has-text('Start')")
 
     # running, then another configuration is opened → stopped
     set_mode("ok")

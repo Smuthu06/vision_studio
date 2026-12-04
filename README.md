@@ -340,13 +340,13 @@ shared_memory = Local\SharedImageMemory   ; live image of Run mode › virtual c
 * **Closing Vision Studio** (window, or tray *Quit* in web mode) sends `vision.close` `{}`, which
   closes the backend; at most 3 s are spent waiting for the reply.
 * **Backend health:** `vision.healthCheck` `{}` at start-up, every 5 minutes and when the status
-  bar item is clicked. Reply `{"application_active":…,"timestamp":…,"healthy":…}`:
+  bar item is clicked, and once 20 s after Start is sent. Reply `{"application_active":…,"timestamp":…,"healthy":…}`:
   *Backend healthy* (both true; workers active = FPGA board initialized), *Backend running ·
   workers not active*, *not running* (`application_active` false) or *no reply*. The Backend tab
   lists manual checks and changes only. (Web mode answers a failed NATS request with HTTP 200
   and `{kind, message}`, so the browser console stays clean while no backend runs.)
-* **Camera Flashing** (toolbar; **Validate** moved to *File*, F5 still works): a modal window for
-  the open tester.
+* **Camera Flashing** (toolbar; **Validate** moved to *File*, F5 still works): a modal window,
+  enabled only while running (after Start).
 
   | Control | Subject | Payload |
   | --- | --- | --- |

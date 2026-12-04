@@ -407,7 +407,7 @@ configuração também encerra a execução (sem mensagem ao backend).
 3 segundos.
 
 **Estado do backend.** A barra de status mostra o estado do backend. O Vision Studio pergunta em
-`vision.healthCheck` (conteúdo `{}`) ao iniciar e a cada 5 minutos; clique no item para perguntar
+`vision.healthCheck` (conteúdo `{}`) ao iniciar, 20 segundos depois de enviar **Start** e a cada 5 minutos; clique no item para perguntar
 agora. A resposta `{"application_active":…,"timestamp":…,"healthy":…}` aparece assim:
 
 | Barra de status | Significado |
@@ -574,7 +574,7 @@ naquele instante. Desmarque a caixa de um sinal para ocultar o gráfico.
 # Camera Flashing
 
 O botão **Camera Flashing** da barra de ferramentas (ao lado de **Start**) abre a janela de
-gravação (flashing). Ele fica disponível enquanto uma configuração de tester está aberta. A
+gravação (flashing). Ele só fica disponível durante uma execução (depois de **Start**). A
 janela é modal: o editor atrás dela só pode ser usado depois de fechá-la (**×** ou **Esc**).
 
 1. **SERDES Initialization.** *Select Camera Model (Board Name)* lista os modelos de câmera do
@@ -592,7 +592,7 @@ janela é modal: o editor atrás dela só pode ser usado depois de fechá-la (**
    falha.
 
 A luz redonda ao lado de cada botão mostra o resultado: preto = não executado, âmbar = em
-andamento, verde = concluído, vermelho = falhou ou sem resposta. A área escura embaixo lista
+andamento, verde = concluído, vermelho = falhou ou sem resposta. A área de mensagens embaixo lista
 cada etapa e resposta; a aba Backend tem as solicitações e respostas completas.
 
 > **Observação:** Os caminhos são enviados ao backend, que abre os arquivos; por isso precisam

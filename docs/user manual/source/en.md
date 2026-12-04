@@ -390,7 +390,7 @@ also ends the run (without a message to the backend).
 `{}`, which closes the backend too. Vision Studio waits at most 3 seconds for the reply.
 
 **Backend health.** The status bar shows the backend's state. Vision Studio asks on
-`vision.healthCheck` (payload `{}`) at start-up and every 5 minutes; click the item to ask now.
+`vision.healthCheck` (payload `{}`) at start-up, 20 seconds after **Start** is sent and every 5 minutes; click the item to ask now.
 The reply `{"application_active":…,"timestamp":…,"healthy":…}` is shown as:
 
 | Status bar | Meaning |
@@ -554,7 +554,7 @@ check box to hide its chart.
 # Camera Flashing
 
 The **Camera Flashing** button in the toolbar (next to **Start**) opens the flashing window. It is
-available while a tester configuration is open. The window is modal: the editor behind it can't
+available only while a test run is active (after **Start**). The window is modal: the editor behind it can't
 be used until you close it (**×** or **Esc**).
 
 1. **SERDES Initialization.** *Select Camera Model (Board Name)* lists the camera models of the
@@ -571,7 +571,7 @@ be used until you close it (**×** or **Esc**).
    An `error_status` with `"status":true` marks the flash as failed.
 
 The round light next to each button shows the result: black = not run, amber = running,
-green = done, red = failed or no reply. The dark area at the bottom lists each step and reply;
+green = done, red = failed or no reply. The message area at the bottom lists each step and reply;
 the Backend tab has the full requests and replies.
 
 > **Note:** The paths are sent to the backend, which opens the files, so they must be paths on

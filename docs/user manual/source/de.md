@@ -412,7 +412,7 @@ anderen Konfiguration beendet den Lauf (ohne Nachricht an das Backend).
 3 Sekunden auf die Antwort.
 
 **Zustand des Backends.** Die Statusleiste zeigt den Zustand des Backends. Vision Studio fragt
-über `vision.healthCheck` (Inhalt `{}`) beim Start und alle 5 Minuten; ein Klick auf den Eintrag
+über `vision.healthCheck` (Inhalt `{}`) beim Start, 20 Sekunden nach dem Senden von **Start** und alle 5 Minuten; ein Klick auf den Eintrag
 fragt sofort. Die Antwort `{"application_active":…,"timestamp":…,"healthy":…}` erscheint so:
 
 | Statusleiste | Bedeutung |
@@ -582,7 +582,7 @@ Werte zu diesem Zeitpunkt. Ohne Häkchen wird das Diagramm eines Signals ausgebl
 # Camera Flashing
 
 Die Schaltfläche **Camera Flashing** in der Symbolleiste (neben **Start**) öffnet das
-Flash-Fenster. Sie ist verfügbar, solange eine Testerkonfiguration geöffnet ist. Das Fenster ist
+Flash-Fenster. Sie ist nur während eines Testlaufs verfügbar (nach **Start**). Das Fenster ist
 modal: Der Editor dahinter kann erst nach dem Schließen (**×** oder **Esc**) bedient werden.
 
 1. **SERDES Initialization.** *Select Camera Model (Board Name)* listet die Kameramodelle des
@@ -600,7 +600,7 @@ modal: Der Editor dahinter kann erst nach dem Schließen (**×** oder **Esc**) b
    Vorgang als fehlgeschlagen.
 
 Die runde Leuchte neben jeder Schaltfläche zeigt das Ergebnis: schwarz = nicht ausgeführt,
-gelb = läuft, grün = erledigt, rot = fehlgeschlagen oder keine Antwort. Der dunkle Bereich unten
+gelb = läuft, grün = erledigt, rot = fehlgeschlagen oder keine Antwort. Der Meldungsbereich unten
 listet jeden Schritt und jede Antwort; der Backend-Tab enthält die vollständigen Anfragen und
 Antworten.
 

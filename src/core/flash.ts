@@ -7,6 +7,8 @@ import { parseLoose } from "./vision";
 // ------------------------------------------------------------------------------- health check
 /** Every 5 minutes (and at start-up, and when the status bar item is clicked). */
 export const HEALTH_EVERY_MS = 5 * 60 * 1000;
+/** Once more 20 s after Start is sent (the backend initializes its workers / the FPGA board). */
+export const HEALTH_AFTER_START_MS = 20 * 1000;
 
 /**
  * unreachable: no reply (NATS server or backend not answering) · stopped: application_active false ·

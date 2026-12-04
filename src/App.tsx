@@ -40,7 +40,7 @@ import { SettingsWindow } from "./ui/Settings";
 import { OpenDialog } from "./ui/OpenDialog";
 import { PickProjectDialog } from "./ui/PickProjectDialog";
 import { FlashDialog, type FlashCamera } from "./ui/FlashDialog";
-import { HEALTH_EVERY_MS, HEALTH_TEXT, noHealth, parseHealth, type Health } from "./core/flash";
+import { HEALTH_AFTER_START_MS, HEALTH_EVERY_MS, HEALTH_TEXT, noHealth, parseHealth, type Health } from "./core/flash";
 import { configFileName } from "./core/filename";
 import { exportNodeJson } from "./core/ctpTester";
 
@@ -438,6 +438,8 @@ function Studio() {
     });
   }, [root.id]);
 
+  const startHealthTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(startHealthTimer.current), []);
   const start = async () => {
     if (!canRun || run !== "idle") return;
     setRun("starting");
@@ -461,6 +463,9 @@ function Studio() {
     if (offline)
       log({ level: "info", title: `Project ${doc.root.params.project} not found (${proj?.error ?? "not loaded"}) – sending the project values saved in the tester` });
     log({ level: "info", title: `Start: sending ${targetName} to the vision backend`, subject: NATS_LOAD_TESTER, server: nats?.url });
+    // the backend initializes its workers after Start: ask how it is 20 s after sending
+    window.clearTimeout(startHealthTimer.current);
+    startHealthTimer.current = window.setTimeout(() => void checkHealth(true), HEALTH_AFTER_START_MS);
     const r = await natsRequest(NATS_LOAD_TESTER, payload);
     if (!r.ok) {
       setRun("idle");
@@ -1244,9 +1249,9 @@ function Studio() {
           <TB icon="redo" label="Redo" kbd={`${MOD}Y`} onClick={() => dispatch({ type: "redo" })} disabled={!hasDoc || runMode || !state.future.length} iconOnly />
         </div>
         <div className="tb-group">
-          <TB icon="flash" label="Camera Flashing" onClick={() => setFlashOpen(true)} disabled={!canRun}
-            title={canRun ? "Camera Flashing: initialize the SerDes, flash the boot loader, erase the flash memory and flash the firmware"
-              : "Camera Flashing uses the camera models of a tester configuration – open a tester"} />
+          <TB icon="flash" label="Camera Flashing" onClick={() => setFlashOpen(true)} disabled={run !== "running"}
+            title={run === "running" ? "Camera Flashing: initialize the SerDes, flash the boot loader, erase the flash memory and flash the firmware"
+              : canRun ? "Camera Flashing is available after Start (the backend needs the tester)" : "Camera Flashing needs a tester configuration – open a tester and press Start"} />
           {run === "idle"
             ? <TB icon="play" label="Start" onClick={() => void start()} disabled={!canRun} accent={canRun}
                 title={canRun ? `Start: send the tester configuration to the vision backend (${wireSubject(NATS_LOAD_TESTER, nats?.topic)}${nats ? ` on ${nats.url}` : ""})`
@@ -1372,7 +1377,7 @@ function Studio() {
       </footer>
 
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
-      {flashOpen && canRun && <FlashDialog cameras={flashCameras} command={command} topic={nats?.topic} onClose={() => setFlashOpen(false)} />}
+      {flashOpen && kind === "tester" && <FlashDialog cameras={flashCameras} command={command} topic={nats?.topic} onClose={() => setFlashOpen(false)} />}
       {pickProject && <PickProjectDialog dir={pickProject.dir} files={pickProject.files} error={pickProject.error}
         onPick={createTester} onCancel={() => setPickProject(null)} />}
       {openList && <OpenDialog listing={openList} title={`Open ${openList.kind} configuration`}
