@@ -321,8 +321,10 @@ lesend.
    **Email Address** und **Date**.
 3. Rechtsklick auf den Tester, **Add Mode** wählen. Die Liste bietet die Modi des Projekts an.
    Jeder Modus kann einmal hinzugefügt werden. **Multiple Display** erscheint nur, wenn das Projekt
-   die EMC-Funktion aktiviert; gespeichert wird es als `multiple_display` (false, solange nicht
-   eingeschaltet).
+   die EMC-Funktion aktiviert, und nur im CaptureMode; gespeichert wird es als `multiple_display`
+   (false, solange nicht eingeschaltet). Ist es eingeschaltet, zeigt das Backend die Bilder in eigenen
+   Fenstern: Im Run-Modus sendet die Auswahl eines virtuellen Kanals weder Show Image noch Refresh
+   Image, und Image Display zeigt kein Livebild.
 4. Rechtsklick auf den Modus, **Add Camera Model** wählen. Wählen Sie das Kameramodell des
    Projekts und geben Sie die Prüfstandsdaten ein: **Device Manufacturer**, **Device Model**,
    **Device Resource** (z. B. `PXI1Slot2`), **Bit File**, **Datalogger Configuration** und
@@ -465,7 +467,7 @@ und der Zustand bleibt unverändert.
 
 ## Kameramodell: Pulse
 
-Die Seite **Pulse** stellt die Pulserzeugung eines Kanals des Kameramodells ein:
+Die Seite **Pulse** (nur Kameramodelle im CaptureMode) stellt die Pulserzeugung eines Kanals des Kameramodells ein:
 
 * **Channel**, **Pulse Mode**, **T High** und **T Low** in Einheiten von 0,1 µs (10000 = 1 ms;
   der Wert in µs steht neben dem Feld), **SerDes ID**, **GPIO** und die zwölf

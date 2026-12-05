@@ -229,7 +229,7 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
    ![为新测试台选择项目](images/13_new_tester_pick_project.png)
 
 2. 填写测试台节点：**Application Name**、**Version**、**Author**、**Email Address** 和 **Date**。
-3. 右键单击测试台节点并选择 **Add Mode**。列表中提供项目的模式，每个模式只能添加一次。只有在项目启用 EMC 功能时才会显示 **Multiple Display**；它保存为 `multiple_display`（未打开时为 false）。
+3. 右键单击测试台节点并选择 **Add Mode**。列表中提供项目的模式，每个模式只能添加一次。只有在项目启用 EMC 功能时才会显示 **Multiple Display**（仅限 CaptureMode）；它保存为 `multiple_display`（未打开时为 false）。打开后，后端会在自己的窗口中显示图像：在 Run 模式下选择虚拟通道时不会发送 Show Image / Refresh Image，Image Display 也不显示实时图像。
 4. 右键单击模式并选择 **Add Camera Model**。选择项目中的相机型号，并填写测试台信息：**Device Manufacturer**、**Device Model**、**Device Resource**（例如 `PXI1Slot2`）、**Bit File**、**Datalogger Configuration** 和 **FPGA Board Defaults**。**Device Mode** 由位文件名决定。
 
    ![测试台相机型号](images/14_tester_camera.png)
@@ -321,7 +321,7 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 ## 相机型号：Pulse
 
-**Pulse** 页面用于设置相机型号中某个通道的脉冲生成：
+**Pulse** 页面（仅限 CaptureMode 的相机型号）用于设置相机型号中某个通道的脉冲生成：
 
 * **Channel**、**Pulse Mode**、以 0.1 µs 为单位的 **T High** 和 **T Low**（10000 = 1 ms；字段旁显示以 µs 为单位的值）、**SerDes ID**、**GPIO** 以及 0–11 共十二个 **Output Enable** 方框。
 * **Update** 发送该配置（`vision.set.pulse.configuration`）。状态标记显示后端是否认为该配置有效。

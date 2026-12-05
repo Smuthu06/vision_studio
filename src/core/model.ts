@@ -389,7 +389,7 @@ export function featureEnabled(idx: TreeIndex, feature: string, catalog?: Catalo
 /** Fields of a node that apply below its tester mode (FieldSpec.showInMode). */
 export function fieldsInMode(fields: readonly FieldSpec[], n: CNode, idx: TreeIndex): FieldSpec[] {
   if (!fields.some((f) => f.showInMode)) return [...fields];
-  const mode = String(idx.ancestor(n, "testerMode")?.params.mode ?? "");
+  const mode = String((n.type === "testerMode" ? n : idx.ancestor(n, "testerMode"))?.params.mode ?? "");
   return fields.filter((f) => !f.showInMode || f.showInMode.toLowerCase() === mode.toLowerCase());
 }
 
@@ -735,7 +735,7 @@ export const DEFS: Record<NodeType, NodeDef> = {
     childTypes: ["testerCamera"],
     fields: [
       { key: "mode", label: "Mode", help: "Mode from the selected project configuration", source: "projectModes", strict: true },
-      { key: "multipleDisplay", label: "Multiple Display", kind: "bool", required: false, help: "Show the camera streams on multiple displays (multiple_display)", showIf: FEATURE_EMC },
+      { key: "multipleDisplay", label: "Multiple Display", kind: "bool", required: false, help: "CaptureMode: the backend shows the images in its own pop-up windows (multiple_display); Vision Studio then neither switches nor reads the image display", showIf: FEATURE_EMC, showInMode: "CaptureMode" },
     ],
     jsonOrder: ["mode", "multipleDisplay"],
     defaultParams: () => ({ mode: "", multipleDisplay: false }),

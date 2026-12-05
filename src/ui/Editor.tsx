@@ -9,7 +9,7 @@ import type { Recipe } from "../state/store";
 import { cascadeHardware, cascadeTesterCamera, resolveSpec, type Catalog } from "../core/catalog";
 import { bitFileDeviceMode, featureEnabled, fieldsInMode, findChild, optionRecord } from "../core/model";
 import { FEATURE_EMC } from "../core/schema";
-import { i2cCheckingMonitoring, testerFusaRules } from "../core/ctpTester";
+import { i2cCheckingMonitoring, multipleDisplayOn, testerFusaRules } from "../core/ctpTester";
 import { FusaPage, FusaRulesSection, type FusaState } from "./FusaPanels";
 import {
   CAMERA_PAGES, CHANNEL_PAGES, FRAME_WORKER_PAGES, FUSA_PAGES, VC_PAGES, WORKER_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages,
@@ -248,7 +248,8 @@ export function Editor(props: EditorProps) {
             return <>
               <RunPages pages={VC_PAGES} page={page} onPage={(p) => run.onPage("testerVc", p)} />
               {page === "config" ? <LockedConfig>{config}</LockedConfig>
-                : page === "image" ? <ImageDisplayPage key={node.id} state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} cmd={cmd} liveSizes={run.vcSizes(node)}
+                : page === "image" ? <ImageDisplayPage key={node.id} state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} cmd={cmd}
+                    multipleDisplay={multipleDisplayOn(node, idx, props.catalog)} liveSizes={multipleDisplayOn(node, idx, props.catalog) ? null : run.vcSizes(node)}
                     streamingMode={String(ch?.params.streamingMode ?? "")} />
                 : page === "el" ? <ElInfoPage state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} cmd={cmd} onCsv={() => run.saveElCsv(node)} />
                 : <FrameAnalysisPage key={node.id} state={run.vc(node.id)} onState={(p) => run.onVc(node.id, p)} device={String(ch?.params.channelName ?? "")}
@@ -267,7 +268,9 @@ export function Editor(props: EditorProps) {
             </>;
           }
           const type = node.type as "testerCamera" | "testerChannel";
-          const pages = type === "testerCamera" ? CAMERA_PAGES : CHANNEL_PAGES;
+          // PassthroughMode camera models have no Pulse page
+          const passCam = type === "testerCamera" && /^passthrough/i.test(String(idx.ancestor(node, "testerMode")?.params.mode ?? ""));
+          const pages = type === "testerCamera" ? CAMERA_PAGES.filter((p) => !(passCam && p === "pulse")) : CHANNEL_PAGES;
           const page = pages.includes(run.page(type)) ? run.page(type) : "status";
           const cmd = { onCommand: (c: RunCommand) => run.onCommand(node, c), busy: (c: RunCommand) => run.busy(node, c) };
           const camera = (type === "testerCamera" ? node : idx.ancestor(node, "testerCamera")) ?? undefined;

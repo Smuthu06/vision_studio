@@ -120,8 +120,10 @@ export function useLiveImage(on: boolean, sizes: Array<[number, number]> | null)
     changedAt: on && sizes ? changedAt : null };
 }
 
-export function ImageDisplayPage({ state, onState, cmd, liveSizes, streamingMode }: {
+export function ImageDisplayPage({ state, onState, cmd, liveSizes, streamingMode, multipleDisplay = false }: {
   state: VcRun; onState: (p: Partial<VcRun>) => void; cmd: Cmd;
+  /** CaptureMode with Multiple Display: the backend shows the images in its own windows (no shared memory) */
+  multipleDisplay?: boolean;
   /** the channel's Streaming Mode: Refresh Image only in Single */
   streamingMode: string;
   /** Run mode: image sizes of this virtual channel (tester configuration) for the live image; null = no live image */
@@ -141,7 +143,8 @@ export function ImageDisplayPage({ state, onState, cmd, liveSizes, streamingMode
             <CmdButton cmd={cmd} c="refreshImage" icon="refresh" label="Refresh Image" testId="refresh-image" disabled={!refreshAllowed(streamingMode)}
               title={refreshAllowed(streamingMode) ? "Take a new frame (Single streaming mode)"
                 : `Refresh Image is available only when the channel's Streaming Mode is Single (this channel: ${streamingMode || "not set"})`} />
-            <CmdButton cmd={cmd} c="showImage" icon="image" label="Show Image" testId="show-image" />
+            <CmdButton cmd={cmd} c="showImage" icon="image" label="Show Image" testId="show-image" disabled={multipleDisplay}
+              title={multipleDisplay ? "Multiple Display is on for this mode: the backend shows the images in its own windows" : undefined} />
           </div>
           <div className="vc-group">
             <Field label="Format">
@@ -159,6 +162,12 @@ export function ImageDisplayPage({ state, onState, cmd, liveSizes, streamingMode
             onChange={(e) => onState({ folder: e.target.value })} aria-invalid={!folderOk} />
         </Field>
         {state.imageMessage && <div className="log-meta" data-testid="image-message">{state.imageMessage}</div>}
+        {multipleDisplay && (
+          <div className="log-meta vc-multi" data-testid="multiple-display" role="note">
+            <Icon name="info" size={14} /> Multiple Display is on for this CaptureMode: the backend shows the images in its own pop-up
+            windows. Selecting a virtual channel sends no Show Image / Refresh Image, and there is no live image here.
+          </div>
+        )}
       </section>
       <section className="card run-card">
         <div className="run-card-head"><h3 className="card-title">Image</h3>

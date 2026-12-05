@@ -46,7 +46,7 @@ import { newFrameErrors, type FrameErrorState } from "./ui/LogPanels";
 import { popoutStaysOpen, type PopoutInfo, type PopoutMessage } from "./core/popout";
 import { HEALTH_AFTER_START_MS, HEALTH_EVERY_MS, HEALTH_TEXT, noHealth, parseHealth, type Health } from "./core/flash";
 import { configFileName } from "./core/filename";
-import { exportNodeJson, syncTesterFusa, testerFusaRules } from "./core/ctpTester";
+import { exportNodeJson, multipleDisplayOn, syncTesterFusa, testerFusaRules } from "./core/ctpTester";
 import { fusaPayload, parseFusaReply } from "./core/fusa";
 import { newFusa, type FusaState } from "./ui/FusaPanels";
 
@@ -358,7 +358,9 @@ function Studio() {
     const items: MenuItem[] = [{ kind: "header", label: nodeLabel(node), nodeIcon: defOf(node).icon }];
     if (lockedRef.current) { // Run mode: nothing to add, duplicate or delete
       if (node.type === "testerVc") {
-        items.push({ label: "Pop out image", icon: "image", hint: "Show this virtual channel's live image in a window of its own",
+        const multi = multipleDisplayOn(node, idx, catalog);
+        items.push({ label: "Pop out image", icon: "image", disabled: multi,
+          hint: multi ? "Multiple Display is on: the backend shows the images in its own windows" : "Show this virtual channel's live image in a window of its own",
           onSelect: () => void popOut(node) });
         items.push({ kind: "separator" });
       }
@@ -1008,6 +1010,8 @@ function Studio() {
     if (!runMode || selected.type !== "testerVc") { shownVc.current = null; return; }
     if (shownVc.current === selected.id) return;
     shownVc.current = selected.id;
+    // Multiple Display (CaptureMode): the backend shows every image in its own window – nothing to switch
+    if (multipleDisplayOn(selected, idx, catalog)) return;
     void runCommand(selected, "showImage");
   }, [runMode, selected.id]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -521,6 +521,7 @@ with sync_playwright() as p:
     # the backend refuses a command → state unchanged, its message shown
     set_mode("error")
     node("Pass_Camera")
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Status", "Frame Analysis Worker"], "no Pulse in PassthroughMode"
     page.locator("[data-testid=camera-status] .btn", has_text="Connect All").click()
     page.wait_for_selector(".toast:has-text('camera not found')")
     assert page.locator("[data-testid=badge-connected]:not(.on)").count() == 1

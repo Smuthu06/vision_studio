@@ -304,7 +304,9 @@ runs Vision Studio can change them; other PCs see them read-only.
    **Date**.
 3. Right-click the tester and choose **Add Mode**. The list offers the modes of the project. Each
    mode can be added once. **Multiple Display** appears only when the project enables the EMC
-   feature; it is saved as `multiple_display` (false unless switched on).
+   feature, and only for CaptureMode; it is saved as `multiple_display` (false unless switched on).
+   When it is on, the backend shows the images in its own pop-up windows: in Run mode, selecting a
+   virtual channel sends no Show Image / Refresh Image, and Image Display has no live image.
 4. Right-click the mode and choose **Add Camera Model**. Select the project camera model and fill
    in the bench details: **Device Manufacturer**, **Device Model**, **Device Resource**
    (for example `PXI1Slot2`), **Bit File**, **Datalogger Configuration** and
@@ -440,7 +442,7 @@ the backend refuses or doesn't answer, a notification says why and the state sta
 
 ## Camera model: Pulse
 
-The **Pulse** page sets up the pulse generation of one channel of the camera model:
+The **Pulse** page (CaptureMode camera models only) sets up the pulse generation of one channel of the camera model:
 
 * **Channel**, **Pulse Mode**, **T High** and **T Low** in units of 0.1 µs (10000 = 1 ms; the
   value in µs is shown next to the field), **SerDes ID**, **GPIO** and the twelve

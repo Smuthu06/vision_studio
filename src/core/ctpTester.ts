@@ -23,7 +23,7 @@ import { projectHardware, projectModeFeatures, type Catalog } from "./catalog";
 import type { BoardDefaults, DebayerConfig, PixelFormat } from "./benchDefaults";
 import { projectFileName } from "./filename";
 import {
-  DEFS, findChild, mk, nodeToJson, type CNode, type ConfigDocument, type Issue,
+  DEFS, findChild, mk, nodeToJson, type CNode, type TreeIndex, type ConfigDocument, type Issue,
 } from "./model";
 import { ERROR, WARNING, type Json } from "./schema";
 
@@ -172,9 +172,9 @@ export function exportMode(m: CNode, x: Ctx): Json {
     mode,
     features,
     hardwareInfo: x.project ? hw : s.hardwareInfo ?? [],
-    // always written (default false); true only when the project enables EMC for this mode
+    // always written (default false); true only for CaptureMode when the project enables EMC
     // (without the project file: the value as it is)
-    multiple_display: m.params.multipleDisplay === true && (x.emc || !x.project),
+    multiple_display: multipleDisplayValue(m, x),
     cameraModels: m.children.map((c) => {
       if (!x.reuse) return exportCamera(c, mode, x);
       const hit = cameraJson.get(c);
@@ -557,4 +557,20 @@ export function syncTesterFusa(root: CNode, catalog: Catalog, apply = true): boo
     }
   }
   return changed;
+}
+
+// ---------------------------------------------------------------------------- multiple display
+/** multiple_display as saved: CaptureMode only, and only when the project enables EMC (without the project file: as set). */
+function multipleDisplayValue(mode: CNode, x: ReturnType<typeof makeCtx>): boolean {
+  return mode.params.multipleDisplay === true && !isPassthrough(mode.params.mode) && (x.emc || !x.project);
+}
+
+/**
+ * Multiple Display (CaptureMode, multiple_display true as saved): the backend shows the images in its own
+ * pop-up windows and does not write the shared memory, so Vision Studio sends no Show Image / Refresh Image
+ * when a virtual channel is selected and shows no live image.
+ */
+export function multipleDisplayOn(n: CNode, idx: TreeIndex, catalog: Catalog): boolean {
+  const mode = n.type === "testerMode" ? n : idx.ancestor(n, "testerMode");
+  return !!mode && multipleDisplayValue(mode, makeCtx(catalog));
 }

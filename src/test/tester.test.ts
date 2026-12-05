@@ -3,13 +3,13 @@ import { produce } from "immer";
 import sample from "../assets/sample.json";
 import { cascadeTesterCamera, defaultCatalog, optionsFor, type Catalog, type TesterContext } from "../core/catalog";
 import { configFileName } from "../core/filename";
-import { exportTester, i2cCheckingMonitoring, importCameraTester, schemaIssues, syncTesterFusa, testerFusaRules } from "../core/ctpTester";
+import { exportTester, i2cCheckingMonitoring, importCameraTester, multipleDisplayOn, schemaIssues, syncTesterFusa, testerFusaRules } from "../core/ctpTester";
 import Ajv from "ajv";
 import schema from "../assets/tester_configuration.schema.json";
 import {
   copyName, duplicateNode, nextFreeChannel,
   childOptions, DEFS, documentFromJson, documentToJson, featureEnabled, findChild, insertChild, mk, newTesterDocument,
-  nodeLabel, optionRecord, TreeIndex, validateTree, type CNode,
+  fieldsInMode, nodeLabel, optionRecord, TreeIndex, validateTree, walk, type CNode,
 } from "../core/model";
 
 const project = () => documentFromJson(structuredClone(sample)).root;
@@ -175,6 +175,20 @@ describe("tester configuration (CTP cameraTester schema)", () => {
     expect(t.testModes[0].multiple_display).toBe(true);
     expect(t.testModes[0].cameraModels[0]).toMatchObject({ imagerAddress: 52, eeprom: { Lenght: 0, Address: [] } });
     expect(validate(documentToJson(doc, c))).toBe(true);
+    // Run mode: no Show Image / live image for the virtual channels of this CaptureMode
+    const idx = new TreeIndex(doc.root);
+    const vc = [...walk(doc.root)].find((n) => n.type === "testerVc")!;
+    expect(multipleDisplayOn(vc, idx, c)).toBe(true);
+    mode.params.multipleDisplay = false;
+    expect(multipleDisplayOn(vc, idx, c)).toBe(false);
+    // PassthroughMode: never (the option is CaptureMode only)
+    mode.params.multipleDisplay = true;
+    mode.params.mode = "PassthroughMode";
+    expect(multipleDisplayOn(vc, idx, c)).toBe(false);
+    expect(documentToJson(doc, c).cameraTester.testModes[0].multiple_display).toBe(false);
+    expect(fieldsInMode(DEFS.testerMode.fields!, mode, idx).some((f) => f.key === "multipleDisplay")).toBe(false);
+    mode.params.mode = "CaptureMode";
+    expect(fieldsInMode(DEFS.testerMode.fields!, mode, idx).some((f) => f.key === "multipleDisplay")).toBe(true);
   });
 
   it("always writes multiple_display: false without EMC, after hardwareInfo", () => {

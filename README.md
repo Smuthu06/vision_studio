@@ -208,8 +208,11 @@ each have a *Project* and a *Tester* entry.
    project you chose is shown as *Project Configuration* and can be changed later.
 3. **Right-click the tester › Add Mode.** The *Mode* dropdown lists the modes of the selected
    project (the schema allows CaptureMode and PassthroughMode). Each mode can be added once.
-   *Multiple Display* appears only when the project enables EMCfeature; `multiple_display` is
-   always saved (false unless switched on with EMC).
+   *Multiple Display* appears only for CaptureMode and when the project enables EMCfeature;
+   `multiple_display` is always saved (false unless switched on with EMC). When on, the backend
+   shows the images in its own pop-up windows: in Run mode Vision Studio sends no Show Image /
+   Refresh Image on selecting a virtual channel, shows no live image and offers no Pop out image.
+   PassthroughMode camera models have no Pulse page.
 4. **Right-click a mode › Add Camera Model.**
 5. **Right-click a camera model › Add Channel.** In PassthroughMode the entry is *Add Channel
    Pair*: an input (SI) and the output (SO) it's passed to. Each channel comes with an **I2C

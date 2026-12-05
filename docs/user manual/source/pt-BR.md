@@ -317,7 +317,10 @@ que executa o Vision Studio pode alterá-las; os outros PCs as veem apenas para 
    **Date**.
 3. Clique com o botão direito no tester e escolha **Add Mode**. A lista oferece os modos do
    projeto. Cada modo pode ser adicionado uma vez. **Multiple Display** só aparece quando o projeto
-   habilita o recurso EMC; é salvo como `multiple_display` (false se não for ativado).
+   habilita o recurso EMC, e só no CaptureMode; é salvo como `multiple_display` (false se não for
+   ativado). Se estiver ativado, o backend mostra as imagens em janelas próprias: no modo Run,
+   escolher um canal virtual não envia Show Image nem Refresh Image, e Image Display não mostra
+   imagem ao vivo.
 4. Clique com o botão direito no modo e escolha **Add Camera Model**. Selecione o modelo de
    câmera do projeto e preencha os dados da bancada: **Device Manufacturer**,
    **Device Model**, **Device Resource** (por exemplo `PXI1Slot2`), **Bit File**,
@@ -458,7 +461,7 @@ muda.
 
 ## Modelo de câmera: Pulse
 
-A página **Pulse** configura a geração de pulsos de um canal do modelo de câmera:
+A página **Pulse** (só modelos de câmera em CaptureMode) configura a geração de pulsos de um canal do modelo de câmera:
 
 * **Channel**, **Pulse Mode**, **T High** e **T Low** em unidades de 0,1 µs (10000 = 1 ms; o
   valor em µs aparece ao lado do campo), **SerDes ID**, **GPIO** e as doze caixas

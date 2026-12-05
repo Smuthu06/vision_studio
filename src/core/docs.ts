@@ -243,7 +243,7 @@ export const FIELD_DOCS: Record<NodeType, Record<string, InputDoc>> = {
   },
   testerMode: {
     mode: { doc: "A mode defined in the selected project configuration; the tester schema allows CaptureMode and PassthroughMode. Each mode can be added once. Its features and hardwareInfo are written from the project.", example: "CaptureMode" },
-    multipleDisplay: { doc: "Shows the camera streams of this mode on multiple displays (multiple_display). Offered only when the selected project enables EMCfeature.", example: "Enabled" },
+    multipleDisplay: { doc: "CaptureMode only: the backend shows the images in its own pop-up windows (multiple_display). Vision Studio then sends no Show Image / Refresh Image when a virtual channel is selected and shows no live image (the shared memory is not written). Offered only when the selected project enables EMCfeature; saved as false otherwise.", example: "Enabled" },
   },
   testerCamera: {
     cameraModel: { doc: "Camera model of the selected project. Its imager, packet format, serializer, operating voltage, EMC values and hardware are written into the tester file.", example: "ADAS_Camera_Model_A" },
