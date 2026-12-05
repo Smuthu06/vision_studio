@@ -29,6 +29,8 @@ export type Action =
   | { type: "close" }
   | { type: "mutate"; id: string; recipe: Recipe; key?: string }
   | { type: "mutateDoc"; recipe: (root: CNode) => void }
+  /** derived nodes kept in step with other files (no undo step, not "unsaved") */
+  | { type: "sync"; recipe: (root: CNode) => void }
   | { type: "add"; parentId: string; node: CNode }
   | { type: "delete"; id: string }
   | { type: "duplicate"; id: string }
@@ -86,6 +88,10 @@ export function reducer(state: AppState, a: Action): AppState {
         if (n) a.recipe(n.params, n);
       });
       return commit(state, doc, {}, a.key ?? null);
+    }
+    case "sync": {
+      const doc = produce(state.doc, (d) => { a.recipe(d.root); });
+      return doc === state.doc ? state : { ...state, doc, revision: state.revision + 1 };
     }
     case "mutateDoc": {
       const doc = produce(state.doc, (d) => { a.recipe(d.root); });

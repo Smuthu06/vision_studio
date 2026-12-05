@@ -217,7 +217,18 @@ export function exportCamera(c: CNode, mode: Json, x: Ctx): Json {
       ? { inputChannel: ch.params.channel ?? "", outputChannel: ch.params.outputChannel ?? "", name: ch.params.channelName ?? "" }
       : { Channel: ch.params.channel ?? "", Name: ch.params.channelName ?? "" })),
     channelConfiguration: chans.map((ch) => exportChannel(ch, pass, pc, x)),
-  }, without(s, ["channelInfo", "channelConfiguration"]));
+  }, without(s, ["channelInfo", "channelConfiguration", "reactionAnalysis"]));
+  // Reaction analysis (CaptureMode): the project's rules; without the project file, as saved
+  const rules = pass ? [] : pc ? projectFusaRules(pc) : savedFusaRules(c);
+  if (rules.length) {
+    const ra = { ...(s.reactionAnalysis && typeof s.reactionAnalysis === "object" ? s.reactionAnalysis : {}), reaction_analysis: rules };
+    // placed before channelInfo, as the CTP writes it
+    const ordered: Json = {};
+    for (const [k, v] of Object.entries(out)) { if (k === "channelInfo") ordered.reactionAnalysis = ra; ordered[k] = v; }
+    if (!("reactionAnalysis" in ordered)) ordered.reactionAnalysis = ra;
+    Object.keys(out).forEach((k) => delete out[k]);
+    Object.assign(out, ordered);
+  }
   const gpio = pass && hw && Array.isArray(hw.gpioRouting) ? hw.gpioRouting : undefined;
   if (gpio?.length) out.gpioRouting = gpio.map((g: Json) => ({ ...g, serialChannel: toInt(g.serialChannel) ?? 0 }));
   if (pc && x.emc) { // EMC parameters of the camera model (project), as the schema's integer fields
@@ -335,6 +346,7 @@ export function importCameraTester(data: Json): ConfigDocument {
         ...keep(c, ["cameraModel", "name", "manufacturer", "deviceModel", "deviceMode", "deviceResource", "fpgaBoardName", "channelInfo", "channelConfiguration"]),
       });
       for (const cc of Array.isArray(c.channelConfiguration) ? c.channelConfiguration : []) cam.children.push(importChannel(cc, pass));
+      if (!pass && fusaList(c.reactionAnalysis).length) cam.children.push(mk("testerFusa", {}));
       mode.children.push(cam);
     }
     root.children.push(mode);
@@ -499,4 +511,50 @@ export function exportNodeJson(root: CNode, n: CNode, catalog: Catalog): Json {
     }
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------- reaction analysis (FuSa)
+const fusaList = (ra: Json): Json[] => (ra && typeof ra === "object" && Array.isArray(ra.reaction_analysis) ? ra.reaction_analysis : []);
+
+/** The project camera model's reaction analysis rules (Fault Injection › Reaction Analysis), as JSON. */
+export function projectFusaRules(pc: CNode): Json[] {
+  const ra = findChild(findChild(pc, "fault") ?? pc, "reactionAnalysis");
+  return ra ? ra.children.filter((r) => r.type === "reactionRule").map((r) => nodeToJson(r) as Json) : [];
+}
+/** The rules saved in the tester file for this camera model (used without the project file). */
+export function savedFusaRules(cam: CNode): Json[] {
+  return fusaList(src(cam).reactionAnalysis);
+}
+/** The rules a tester camera model uses: the project's (when the project is loaded), else the saved ones. */
+export function testerFusaRules(cam: CNode, catalog: Catalog): Json[] {
+  const x = makeCtx(catalog);
+  const pc = x.project ? x.projectCamera(cam.params.cameraModel) : undefined;
+  return pc ? projectFusaRules(pc) : x.project ? [] : savedFusaRules(cam);
+}
+
+/**
+ * Keeps the Reaction FuSa nodes in step with the project: a CaptureMode camera model whose project
+ * camera model has reaction analysis rules gets one; one without rules loses it. Without the project
+ * file nothing changes. Returns whether anything would change (and changes it when `apply`).
+ */
+export function syncTesterFusa(root: CNode, catalog: Catalog, apply = true): boolean {
+  const x = makeCtx(catalog);
+  if (!x.project) return false;
+  let changed = false;
+  for (const mode of root.children) {
+    if (mode.type !== "testerMode") continue;
+    const pass = isPassthrough(mode.params.mode);
+    for (const cam of mode.children) {
+      if (cam.type !== "testerCamera") continue;
+      const pc = x.projectCamera(cam.params.cameraModel);
+      const want = !pass && !!pc && projectFusaRules(pc).length > 0;
+      const i = cam.children.findIndex((k) => k.type === "testerFusa");
+      if (want === (i >= 0)) continue;
+      changed = true;
+      if (!apply) continue;
+      if (want) cam.children.push(mk("testerFusa", {}));
+      else cam.children.splice(i, 1);
+    }
+  }
+  return changed;
 }

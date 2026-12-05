@@ -24,7 +24,7 @@ import {
 export type NodeType =
   | "project" | "modes" | "mode" | "cameras" | "camera" | "hardware" | "hwCapture" | "hwPassthrough"
   | "frames" | "vc" | "fault" | "reactionAnalysis" | "reactionRule" | "passthroughFaults" | "monitoring"
-  | "tester" | "testerMode" | "testerCamera" | "testerChannel" | "i2cWorker" | "testerVc" | "frameAnalysisWorker";
+  | "tester" | "testerMode" | "testerCamera" | "testerChannel" | "i2cWorker" | "testerVc" | "frameAnalysisWorker" | "testerFusa";
 
 /** Which configuration a document is: decided by its root node. */
 export type DocKind = "project" | "tester";
@@ -32,7 +32,7 @@ export const docKind = (root: CNode): DocKind => (root.type === "tester" ? "test
 
 export type IconName =
   | "project" | "modes" | "mode" | "camera" | "cameras" | "hardware" | "chip" | "film" | "vc" | "fault" | "gauge"
-  | "gpio" | "stream" | "inject" | "ic" | "tester" | "testerMode" | "testerCamera";
+  | "gpio" | "stream" | "inject" | "ic" | "tester" | "testerMode" | "testerCamera" | "fusa";
 
 export interface CNode {
   id: string;
@@ -770,7 +770,7 @@ export const DEFS: Record<NodeType, NodeDef> = {
       { key: "dataloggerCommands", label: "Datalogger Configuration", required: false, help: "Datalogger configuration (.json) from the datalogger_configuration folder; saved with its full path", source: "dataloggers", strict: true },
       { key: "fpgaBoardName", label: "FPGA Board Defaults", help: "FPGA board (Settings › FPGA board defaults); its values are saved as fpgaDefaults", source: "boardDefaults", strict: true, embedded: "fpgaDefaults" },
     ],
-    childTypes: ["testerChannel"],
+    childTypes: ["testerChannel", "testerFusa"],
     childOptions: (n, idx) => {
       const passthrough = /^passthrough/i.test(String(idx.ancestor(n, "testerMode")?.params.mode ?? ""));
       const pool = passthrough ? SI_CHANNELS : TESTER_CHANNELS;
@@ -926,6 +926,14 @@ export const DEFS: Record<NodeType, NodeDef> = {
     defaultParams: () => ({ frameVerification: true }),
     label: () => "Frame Analysis Worker",
     summary: (n) => (n.params.frameVerification ? "Frame Verification" : "–"),
+  },
+
+  testerFusa: {
+    type: "testerFusa", title: "Reaction FuSa", icon: "fusa", deletable: false,
+    description: "The reaction analysis rules of the camera model, from the project's Fault Injection › Reaction Analysis (CaptureMode). Saved as reactionAnalysis; read-only here. In Run mode a rule is checked on a channel (Check FuSa).",
+    defaultParams: () => ({}),
+    label: () => "Reaction FuSa",
+    summary: () => "Reaction analysis (FuSa)",
   },
 
   monitoring: {

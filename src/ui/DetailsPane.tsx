@@ -213,7 +213,9 @@ export function DetailsPane({ node, idx, issues, active, width, onResize, onClos
         ))}
         {listOpen && q && !groups.some((g) => g.entries.length) && <p className="muted small pad">No inputs match “{query}”.</p>}
         {!fieldEntries.length && !tables.length && (
-          <p className="muted small pad">This node has no inputs of its own – it groups its child nodes. Right-click it in the tree to add children.</p>
+          <p className="muted small pad">{node.type === "testerFusa"
+            ? "This node has no inputs of its own – its rules come from the project and are edited there."
+            : "This node has no inputs of its own – it groups its child nodes. Right-click it in the tree to add children."}</p>
         )}
       </div>
     </aside>

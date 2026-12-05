@@ -64,6 +64,8 @@ export const NODE_DOCS: Record<NodeType, string> = {
     "A virtual channel of the project camera model carried on this bench channel, with its debayer setting. Every virtual channel has a frame analysis worker.",
   frameAnalysisWorker:
     "Analyses the frames of the virtual channel while the bench runs. Its settings will be added here.",
+  testerFusa:
+    "The reaction analysis rules of the camera model, taken from the project (Fault Injection › Reaction Analysis, CaptureMode) and saved as reactionAnalysis. Read-only in the tester. In Run mode, choose a rule and a channel and press Check FuSa: the backend injects the trigger and measures the reaction time.",
 };
 
 // --------------------------------------------------------------------------
@@ -280,7 +282,7 @@ export const FIELD_DOCS: Record<NodeType, Record<string, InputDoc>> = {
   },
   frameAnalysisWorker: {
     frameVerification: { doc: "Checks every frame of the virtual channel against its frame information (written as \"Frame Verification\").", example: "Enabled" },
-  },
+  },  testerFusa: {},
 };
 
 // --------------------------------------------------------------------------
@@ -503,6 +505,7 @@ export function jsonPathOf(node: CNode, idx: TreeIndex): string {
     case "i2cWorker": return `${jsonPathOf(parent!, idx)}${passthroughBelow(node, idx) ? ".input" : ""}.i2cWorker`;
     case "testerVc": return `${jsonPathOf(parent!, idx)}${passthroughBelow(node, idx) ? ".input" : ""}.vcConfiguration[${indexIn(parent!)}]`;
     case "frameAnalysisWorker": return `${jsonPathOf(parent!, idx)}.frameAnalysisWorker`;
+    case "testerFusa": return `${jsonPathOf(parent!, idx)}.reactionAnalysis.reaction_analysis`;
   }
 }
 

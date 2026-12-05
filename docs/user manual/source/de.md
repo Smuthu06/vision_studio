@@ -477,6 +477,22 @@ Die Seite **Pulse** stellt die Pulserzeugung eines Kanals des Kameramodells ein:
 
 ![Die Pulse-Seite eines Kameramodells](images/23_run_camera_pulse.png)
 
+## Kameramodell: Reaction FuSa
+
+Hat das Kameramodell des Projekts Reaction-Analysis-Regeln (**Fault Injection › Reaction
+Analysis**, CaptureMode), erhält das Kameramodell des Testers einen Knoten **Reaction FuSa**, und die
+Regeln werden in der Testerdatei als `reactionAnalysis` gespeichert. Im Tester sind die Regeln
+schreibgeschützt: Bearbeiten Sie sie im Projekt. Ohne Projektdatei werden die im Tester gespeicherten
+Regeln verwendet.
+
+Im Run-Modus wählen Sie auf der Seite **Reaction FuSa** des Knotens eine Regel (**Reaction Rules
+(FuSa)**) und einen **Channel**; die Seite zeigt die Regel (Name, Beschreibung, Trigger und
+Erwartung) und prüft sie mit **Check FuSa**: `vision.channel.fusaCheck`
+`{"reaction_analyzer_config":<Regel>,"channelName":"CH0","cameraModel":"Renault"}`. Die Antwort
+`{"fusa_time":22,"status":"passed","data":"DEBA","code":200}` füllt **Time taken for Reaction
+(FuSa Time ms)**, **Status** und die Leuchte **Pass_Fail** (grün bestanden, rot nicht bestanden).
+Jede Prüfung erscheint im Backend-Tab.
+
 ## Kameramodell: Frame Analysis Worker
 
 Der Tab **Frame Analysis Worker** listet die Frame-Fehler, die der Frame-Analysis-Worker des

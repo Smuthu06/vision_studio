@@ -39,6 +39,8 @@ export const TOPIC = {
   flashFw: "vision.channel.flashFW",
   // Frame Analysis Worker (camera model tab and node): frame errors per channel
   frameErrors: "vision.errorInfo.frameErrorMonitoring",
+  // Reaction FuSa node: check one reaction analysis rule on one channel
+  fusaCheck: "vision.channel.fusaCheck",
 } as const;
 
 /** Subjects Vision Studio may send requests to. */

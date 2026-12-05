@@ -9,9 +9,10 @@ import type { Recipe } from "../state/store";
 import { cascadeHardware, cascadeTesterCamera, resolveSpec, type Catalog } from "../core/catalog";
 import { bitFileDeviceMode, featureEnabled, fieldsInMode, findChild, optionRecord } from "../core/model";
 import { FEATURE_EMC } from "../core/schema";
-import { i2cCheckingMonitoring } from "../core/ctpTester";
+import { i2cCheckingMonitoring, testerFusaRules } from "../core/ctpTester";
+import { FusaPage, FusaRulesSection, type FusaState } from "./FusaPanels";
 import {
-  CAMERA_PAGES, CHANNEL_PAGES, FRAME_WORKER_PAGES, VC_PAGES, WORKER_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages,
+  CAMERA_PAGES, CHANNEL_PAGES, FRAME_WORKER_PAGES, FUSA_PAGES, VC_PAGES, WORKER_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages,
   type CameraRun, type ChannelRun, type LiveFrames, type PulseRun, type RunCommand, type RunPage,
 } from "./RunPanels";
 import { DEFS } from "../core/model";
@@ -42,7 +43,7 @@ export interface EditorProps {
   run?: RunEditor;
 }
 
-export type PagedType = "testerCamera" | "testerChannel" | "i2cWorker" | "testerVc" | "frameAnalysisWorker";
+export type PagedType = "testerCamera" | "testerChannel" | "i2cWorker" | "testerVc" | "frameAnalysisWorker" | "testerFusa";
 export interface RunEditor {
   /** The page shown for camera models / channels / I2C workers (kept while moving between nodes of a type). */
   page: (type: PagedType) => RunPage;
@@ -60,6 +61,11 @@ export interface RunEditor {
   frameErrors: (id: string) => FrameErrorState;
   onFrameErrors: (id: string, patch: Partial<FrameErrorState>) => void;
   fetchFrameErrors: (node: CNode, manual?: boolean) => Promise<void>;
+  /** Reaction FuSa: the check state per node, the check, and the node's rules and channels. */
+  fusa: (id: string) => FusaState;
+  onFusa: (id: string, patch: Partial<FusaState>) => void;
+  checkFusa: (node: CNode) => void;
+  fusaOf: (node: CNode) => { rules: Json[]; channels: string[]; subject: string };
   /** Image sizes of a virtual channel (tester configuration) for the live image. */
   vcSizes: (vc: CNode) => Array<[number, number]>;
   camera: (id: string) => CameraRun;
@@ -83,6 +89,10 @@ const SECTION_REGISTRY: Partial<Record<NodeType, SectionRenderer>> = {
   hwPassthrough: (p) => <PassthroughSection {...p} />,
   vc: (p) => <VirtualChannelSection {...p} />,
   i2cWorker: (p) => <I2cCheckingSection {...p} />,
+  testerFusa: (p) => {
+    const cam = p.idx.ancestor(p.node, "testerCamera");
+    return <FusaRulesSection rules={cam ? testerFusaRules(cam, p.catalog) : []} fromProject={!!p.catalog.ctx?.project?.root} />;
+  },
 };
 
 export function Editor(props: EditorProps) {
@@ -208,8 +218,18 @@ export function Editor(props: EditorProps) {
           const run = props.run;
           if (!run) return config;
           const paged = node.type === "testerCamera" || node.type === "testerChannel" || node.type === "i2cWorker" || node.type === "testerVc"
-            || node.type === "frameAnalysisWorker";
+            || node.type === "frameAnalysisWorker" || node.type === "testerFusa";
           if (!paged) return <LockedConfig>{config}</LockedConfig>;
+          if (node.type === "testerFusa") {
+            const page = FUSA_PAGES.includes(run.page("testerFusa")) ? run.page("testerFusa") : "fusa";
+            const { rules, channels, subject } = run.fusaOf(node);
+            return <>
+              <RunPages pages={FUSA_PAGES} page={page} onPage={(p) => run.onPage("testerFusa", p)} />
+              {page === "config" ? <LockedConfig>{config}</LockedConfig>
+                : <FusaPage key={node.id} rules={rules} channels={channels} state={run.fusa(node.id)} subject={subject}
+                    onState={(p) => run.onFusa(node.id, p)} onCheck={() => run.checkFusa(node)} />}
+            </>;
+          }
           if (node.type === "frameAnalysisWorker") {
             const page = FRAME_WORKER_PAGES.includes(run.page("frameAnalysisWorker")) ? run.page("frameAnalysisWorker") : "frameErrors";
             const ch = idx.ancestor(node, "testerChannel");

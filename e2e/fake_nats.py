@@ -27,7 +27,7 @@ COMMANDS = {"vision.channel.connect", "vision.logging.startStop", "vision.loggin
             "vision.channel.sendI2CFile", "vision.channel.sendI2C", "vision.channel.powerEnable", "vision.channel.powerDisable",
             "vision.measurements.query_measurements", "vision.channel.frameGrab", "vision.image.refresh", "vision.show.imageDisplay",
             "vision.image.getELInfo", "vision.image.saveEL", "vision.healthCheck", "vision.stop", "vision.close",
-            "vision.channel.flashFW", "vision.errorInfo.frameErrorMonitoring"}
+            "vision.channel.flashFW", "vision.errorInfo.frameErrorMonitoring", "vision.channel.fusaCheck"}
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=14222)
 ap.add_argument("--record", required=True)
@@ -253,6 +253,11 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
         # as specified for the Camera Flashing window: {"completed":true,"Response":[44]}
         body = json.dumps({"completed": True, "Response": [44]} if found and not bad
                           else {"completed": False, "Response": [], "message": "I2C NACK" if bad else "file not found"})
+    elif subject == "vision.channel.fusaCheck":
+        rule = p.get("reaction_analyzer_config") or {}
+        failed = "fail" in str(rule.get("faultName", "")).lower()
+        body = json.dumps({"code": 500, "message": "worker not running"} if bad else
+                          {"fusa_time": 37 if failed else 22, "status": "failed" if failed else "passed", "data": "DEBA", "code": 200})
     elif subject == "vision.errorInfo.frameErrorMonitoring":
         ch = p.get("channel", "")
         n = 3 if ch == "Front" else 1

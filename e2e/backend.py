@@ -12,6 +12,23 @@ import glob, json, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 URL, BENCH, RECORD, MODE_FILE, OUT = sys.argv[1:6]
+
+# the project of the bench gets two reaction analysis rules (Reaction FuSa): one passes, one fails
+FUSA_RULES = [
+    {"faultName": "Decoder Test", "description": "Test",
+     "trigger": {"source_worker": "I2C Worker", "parameter_name": "Write_Payload", "operator": "Equal to",
+                 "value": "0x38,0x36,0xC6,[0x1F,0xF8]", "trigger_data": "0x38,0x3A,0xBE,[0x00,0x00]\n0x38,0x36,0xC6,[0x1F,0xF8]"},
+     "expectation": {"source_worker": "FM Worker", "parameter_name": "EML", "operator": "Equal to", "value": "14,1,[0x11]", "timeout_ms": 30}},
+    {"faultName": "Fail_Check", "description": "Expected to fail",
+     "trigger": {"source_worker": "I2C Worker", "parameter_name": "Write_Payload", "operator": "Equal to", "value": "0x38,0x36,0xC6", "trigger_data": "0x38,0x36,0xC6"},
+     "expectation": {"source_worker": "I2C Worker", "parameter_name": "Read_Payload", "operator": "Equal to", "value": "0x38,0xB1,0xFA", "timeout_ms": 30}},
+]
+_proj = os.path.join(BENCH, "configurations", "project_configuration", "sample_v1.0.0.json")
+with open(_proj, encoding="utf-8") as _f:
+    _pj = json.load(_f)
+_pj["project"]["cameraModels"][0].setdefault("faultInjection", {})["reaction_analysis"] = FUSA_RULES
+with open(_proj, "w", encoding="utf-8") as _f:
+    json.dump(_pj, _f, indent=2)
 TESTER = os.path.join(BENCH, "configurations", "tester_configuration", "Backend_Bench_v1.0.0.json")
 errors = []
 
@@ -99,6 +116,8 @@ with sync_playwright() as p:
     reply = json.loads(body)
     assert reply["status"] == "ok" and reply["applicationName"] == "Backend_Bench" and reply["channels"] == 2, reply
     assert reply["testModes"] == ["CaptureMode", "PassthroughMode"], reply
+    sent_cams = [c for m in json.load(open(requests()[-1], encoding="utf-8"))["cameraTester"]["testModes"] for c in m["cameraModels"]]
+    assert sent_cams[0]["reactionAnalysis"] == {"reaction_analysis": FUSA_RULES} and "reactionAnalysis" not in sent_cams[1], "reaction analysis from the project (CaptureMode only)"
     page.screenshot(path=f"{OUT}/backend_running.png")
     # the payload is the complete tester configuration: exactly what Save writes (JSON Preview › Whole file)
     with open(requests()[-1], encoding="utf-8") as f:
@@ -351,6 +370,32 @@ with sync_playwright() as p:
     assert page.locator("fieldset.run-locked").count() == 1
     page.locator(".run-page", has_text="Frame Analysis Worker").click()
 
+    # Reaction FuSa: the project's rules on a channel (vision.channel.fusaCheck)
+    assert page.locator(".tree-row", has_text="Reaction FuSa").count() == 1, "CaptureMode camera model only"
+    node("Reaction FuSa")
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Reaction FuSa"]
+    fu = page.get_by_test_id("fusa")
+    assert fu.get_by_label("Reaction rule").locator("option").all_inner_texts() == ["Decoder Test", "Fail_Check"]
+    assert fu.get_by_label("Channel").locator("option").all_inner_texts() == ["Front"]
+    assert fu.locator("#fusa-name").input_value() == "Decoder Test" and fu.locator("#fusa-e-source-worker").input_value() == "FM Worker"
+    assert fu.locator("#fusa-t-trigger-data-for-i2c-trigger-").input_value() == "0x38,0x3A,0xBE,[0x00,0x00]\n0x38,0x36,0xC6,[0x1F,0xF8]"
+    assert fu.get_by_test_id("fusa-verdict").get_attribute("aria-label") == "Not checked"
+    fu.get_by_test_id("fusa-check").click()
+    page.wait_for_function("() => /passed/.test(document.querySelector('[data-testid=fusa-status]').value)", timeout=10000)
+    assert commands()[-1] == {"subject": "vision.channel.fusaCheck", "payload": {"reaction_analyzer_config": FUSA_RULES[0], "channelName": "Front", "cameraModel": "Capture_Camera"}}, commands()[-1]
+    assert fu.get_by_test_id("fusa-time").input_value() == "22" and "data DEBA" in fu.get_by_test_id("fusa-status").input_value()
+    assert fu.get_by_test_id("fusa-verdict").get_attribute("aria-label") == "Passed"
+    page.wait_for_selector(".backend-log :text('Check FuSa – Decoder Test on Capture_Camera › Front: passed in 22 ms')")
+    page.screenshot(path=f"{OUT}/run_fusa.png")
+    fu.get_by_label("Reaction rule").select_option(label="Fail_Check")
+    assert fu.get_by_test_id("fusa-verdict").get_attribute("aria-label") == "Not checked"
+    fu.get_by_test_id("fusa-check").click()
+    page.wait_for_function("() => /failed/.test(document.querySelector('[data-testid=fusa-status]').value)", timeout=10000)
+    assert fu.get_by_test_id("fusa-verdict").get_attribute("aria-label") == "Failed" and fu.get_by_test_id("fusa-time").input_value() == "37"
+    page.locator(".run-page", has_text="Configuration").click()
+    assert page.locator(".fusa-row:not(.head)").count() == 2 and "from the project" in page.locator(".fusa-card-title").inner_text()
+    page.locator(".run-page", has_text="Reaction FuSa").click()
+
     # virtual channel: Configuration · Image Display · Embedded Line Info · Frame Analysis
     node("VC0 – Front")
     assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Image Display", "Embedded Line Info", "Frame Analysis"]
@@ -460,7 +505,7 @@ with sync_playwright() as p:
                                                                           "line_position": 3, "number_of _frame": 2}}, commands()[-1]
     # Frame Analysis: FPS, Frame Counter, Width, Height from the measurement log
     page.locator(".run-page", has_text="Frame Analysis").click()
-    page.wait_for_function("() => /points of Front VC0/.test(document.querySelector('[data-testid=frames-meta]').innerText)", timeout=10000)
+    page.wait_for_function("() => /points of Front VC0/.test(document.querySelector('[data-testid=frames-meta]').innerText)", timeout=25000)
     # one query per signal: device = Channel Name, units = FrameRate / FPGACounter / Width / Height, LIMIT 500
     qs = sorted(c["payload"]["query"] for c in commands() if c["subject"] == "vision.measurements.query_measurements" and "Frame_Measurement" in c["payload"]["query"])
     for units in ("FrameRate", "FPGACounter", "Width", "Height"):

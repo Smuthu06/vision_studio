@@ -451,6 +451,21 @@ The **Pulse** page sets up the pulse generation of one channel of the camera mod
 
 ![The Pulse page of a camera model](images/23_run_camera_pulse.png)
 
+## Camera model: Reaction FuSa
+
+When the project's camera model has reaction analysis rules (**Fault Injection › Reaction
+Analysis**, CaptureMode), the tester camera model gets a **Reaction FuSa** node and the rules are
+saved in the tester file as `reactionAnalysis`. The rules are read-only in the tester: edit them in
+the project. Without the project file, the rules saved in the tester are used.
+
+In Run mode the node's **Reaction FuSa** page lets you choose a rule (**Reaction Rules (FuSa)**) and
+a **Channel**, shows the rule (name, description, trigger and expectation) and checks it with
+**Check FuSa**: `vision.channel.fusaCheck`
+`{"reaction_analyzer_config":<rule>,"channelName":"CH0","cameraModel":"Renault"}`. The reply
+`{"fusa_time":22,"status":"passed","data":"DEBA","code":200}` fills **Time taken for Reaction
+(FuSa Time ms)**, **Status** and the **Pass_Fail** light (green passed, red failed). Each check is
+listed in the Backend tab.
+
 ## Camera model: Frame Analysis Worker
 
 The **Frame Analysis Worker** tab lists the frame errors the backend's frame analysis worker

@@ -46,7 +46,9 @@ import { newFrameErrors, type FrameErrorState } from "./ui/LogPanels";
 import { popoutStaysOpen, type PopoutInfo, type PopoutMessage } from "./core/popout";
 import { HEALTH_AFTER_START_MS, HEALTH_EVERY_MS, HEALTH_TEXT, noHealth, parseHealth, type Health } from "./core/flash";
 import { configFileName } from "./core/filename";
-import { exportNodeJson } from "./core/ctpTester";
+import { exportNodeJson, syncTesterFusa, testerFusaRules } from "./core/ctpTester";
+import { fusaPayload, parseFusaReply } from "./core/fusa";
+import { newFusa, type FusaState } from "./ui/FusaPanels";
 
 /** Without a backend (plain browser) the built-in sample stands in for the project folder. */
 const SAMPLE_NAME = configFileName(documentFromJson(sample).root);
@@ -531,8 +533,9 @@ function Studio() {
   const runMode = run === "running";
   lockedRef.current = runMode;
   lockedNotice.current = () => toast("The configuration is locked while running – Stop to edit it", "info");
-  const [runPages, setRunPages] = useState<Record<PagedType, RunPage>>({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image", frameAnalysisWorker: "frameErrors" });
+  const [runPages, setRunPages] = useState<Record<PagedType, RunPage>>({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image", frameAnalysisWorker: "frameErrors", testerFusa: "fusa" });
   const [frameErrs, setFrameErrs] = useState<Record<string, FrameErrorState>>({});
+  const [fusas, setFusas] = useState<Record<string, FusaState>>({});
   const [logs, setLogs] = useState<Record<string, LogTabState>>({});
   const [vcRuns, setVcRuns] = useState<Record<string, VcRun>>({});
   const [cameraRuns, setCameraRuns] = useState<Record<string, CameraRun>>({});
@@ -542,9 +545,9 @@ function Studio() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (run === "running") {
-      setCameraRuns({}); setChannelRuns({}); setLive({}); setBusy(new Set()); setLogs({}); setFrameErrs({});
+      setCameraRuns({}); setChannelRuns({}); setLive({}); setBusy(new Set()); setLogs({}); setFrameErrs({}); setFusas({});
       setVcRuns((m) => { Object.values(m).forEach((v) => v.imageUrl?.startsWith("blob:") && URL.revokeObjectURL(v.imageUrl)); return {}; });
-      setRunPages({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image", frameAnalysisWorker: "frameErrors" });
+      setRunPages({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image", frameAnalysisWorker: "frameErrors", testerFusa: "fusa" });
     }
   }, [run]);
   const cameraRun = (id: string) => cameraRuns[id] ?? newCameraRun();
@@ -657,6 +660,42 @@ function Studio() {
       log({ level: "error", title: `${LOG_TITLE[kind]} – ${device}: ${(e as Error).message}`, subject: QUERY_TOPIC, server: r.reply.server,
         elapsedMs: r.reply.elapsedMs, body: `Request\n${JSON.stringify(queryPayload(query))}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
     }
+  };
+
+  // ---- Reaction FuSa: vision.channel.fusaCheck, one rule on one channel ---------------------------------
+  const onFusa = (id: string, patch: Partial<FusaState>) => setFusas((m) => ({ ...m, [id]: { ...(m[id] ?? newFusa()), ...patch } }));
+  const fusaRef = useRef(fusas);
+  fusaRef.current = fusas;
+  /** The rules (project, else as saved) and the channel names of a Reaction FuSa node's camera model. */
+  const fusaOf = (node: CNode) => {
+    const cam = idx.ancestor(node, "testerCamera");
+    return {
+      cam, rules: cam ? testerFusaRules(cam, catalog) : [],
+      channels: cam ? cam.children.filter((c) => c.type === "testerChannel").map((c) => String(c.params.channelName ?? "")).filter(Boolean) : [],
+      subject: wireSubject(TOPIC.fusaCheck, nats?.topic),
+    };
+  };
+  const checkFusa = async (node: CNode) => {
+    const st = fusaRef.current[node.id] ?? newFusa();
+    if (st.busy) return;
+    const { cam, rules, channels } = fusaOf(node);
+    const rule = rules[st.rule], channel = channels.includes(st.channel) ? st.channel : channels[0];
+    if (!cam || !rule || !channel) return;
+    const camName = String(cam.params.name ?? "");
+    const payload = fusaPayload(rule, channel, camName);
+    const title = `Check FuSa – ${String(rule.faultName ?? "")} on ${camName} › ${channel}`;
+    onFusa(node.id, { busy: true, channel, result: null });
+    const r = await natsRequest(TOPIC.fusaCheck, JSON.stringify(payload));
+    if (!r.ok) {
+      log({ level: "error", title: `${title}: ${r.failure.message}`, subject: TOPIC.fusaCheck, server: r.failure.server, body: `Request\n${JSON.stringify(payload, null, 2)}` });
+      onFusa(node.id, { busy: false, result: { time: null, status: "", data: "", pass: null, message: r.failure.message, at: Date.now() } });
+      return;
+    }
+    const res = parseFusaReply(r.reply.payload);
+    log({ level: res.pass === true ? "ok" : "error",
+      title: `${title}: ${res.status || res.message}${res.time !== null ? ` in ${res.time} ms` : ""}`, subject: TOPIC.fusaCheck,
+      server: r.reply.server, elapsedMs: r.reply.elapsedMs, body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
+    onFusa(node.id, { busy: false, result: res });
   };
 
   // ---- Frame Analysis Worker: vision.errorInfo.frameErrorMonitoring, per channel ---------------------
@@ -1127,6 +1166,11 @@ function Studio() {
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [testerProject, loadTesterContext]);
+  // Reaction FuSa nodes follow the project's reaction analysis rules (not an edit: no undo, not unsaved)
+  useEffect(() => {
+    if (kind !== "tester" || !testerCtx?.project?.root) return;
+    if (syncTesterFusa(state.doc.root, catalog, false)) dispatch({ type: "sync", recipe: (r) => { syncTesterFusa(r, catalog); } });
+  }, [kind, testerCtx, catalog, state.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { // the project file could not be read: say so once
     if (!testerCtx?.project?.error) return;
     // an opened tester carries the project's values: then this is only information
@@ -1428,6 +1472,7 @@ function Studio() {
               log: (id, kind) => logs[logKey(id, kind)] ?? newLogTab(), onLog, fetchLog,
               vc: vcRun, onVc, fetchFrames, saveElCsv: (n) => void saveElCsv(n), vcSizes,
               frameErrors: (id) => frameErrs[id] ?? newFrameErrors(), onFrameErrors, fetchFrameErrors,
+              fusa: (id) => fusas[id] ?? newFusa(), onFusa, checkFusa: (n) => void checkFusa(n), fusaOf,
               camera: cameraRun, channel: channelRun, live: (id) => live[id] ?? noLive(), now, onChannel, onPulse,
               onCommand: (n, c) => void runCommand(n, c), busy: (n, c) => busy.has(busyKey(n, c)),
               i2cFiles: testerCtx?.i2cFiles ?? null, i2cDir: testerCtx?.dirs.i2c } : undefined} />

@@ -329,6 +329,12 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 ![相机型号的 Pulse 页面](images/23_run_camera_pulse.png)
 
+## 相机型号：Reaction FuSa
+
+当项目的相机型号包含反应分析规则（**Fault Injection › Reaction Analysis**，CaptureMode）时，测试台的相机型号会出现 **Reaction FuSa** 节点，规则以 `reactionAnalysis` 保存在测试台文件中。规则在测试台中为只读：请在项目中编辑。没有项目文件时，使用测试台中保存的规则。
+
+在 Run 模式下，该节点的 **Reaction FuSa** 页面可选择规则（**Reaction Rules (FuSa)**）和 **Channel**，显示规则（名称、描述、触发和期望），并通过 **Check FuSa** 进行检查：`vision.channel.fusaCheck` `{"reaction_analyzer_config":<规则>,"channelName":"CH0","cameraModel":"Renault"}`。回复 `{"fusa_time":22,"status":"passed","data":"DEBA","code":200}` 会填入 **Time taken for Reaction (FuSa Time ms)**、**Status** 以及 **Pass_Fail** 指示灯（绿色通过，红色失败）。每次检查都会列在 Backend 选项卡中。
+
 ## 相机型号：Frame Analysis Worker
 
 **Frame Analysis Worker** 选项卡列出后端帧分析 worker 发现的帧错误。**Fetch** 会查询该相机型号的每个通道（`vision.errorInfo.frameErrorMonitoring` `{"cameraModel":"sample","channel":"front","option":"500"}`，每个通道一个请求），并将所有通道的错误合并显示，最新的在前：**Timestamp**（本机时间）、**Error**（错误和消息，例如 *CRC Error: 26 ocurrencies in the last second*）和 **Channel**。**Enable Auto Fetch?** 在显示该选项卡时每隔 **Interval (Sec)** 秒（默认 20）重复查询；**Clear** 清空表格。手动查询会列在 Backend 选项卡中。

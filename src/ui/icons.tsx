@@ -170,6 +170,14 @@ const ART: Record<IconName, Art> = {
       <path d="M8 11 V15.6" stroke="#5f6f84" strokeWidth="0.9" />
     </g>),
   },
+  /* Reaction FuSa: blue shield with a check mark */
+  fusa: {
+    defs: (id) => lg(id("fs"), "#64b5f6", "#1e63b8"),
+    body: (id) => (<>
+      <path d="M8 0.8 L14.2 3 V7.6 C14.2 11.4 11.6 14 8 15.3 C4.4 14 1.8 11.4 1.8 7.6 V3 Z" fill={`url(#${id("fs")})`} stroke="#123f7a" strokeLinejoin="round" />
+      <path d="M4.9 8.1 L7.1 10.3 L11.3 5.6" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </>),
+  },
   /* I2C IC (dark chip) */
   ic: {
     defs: (id) => lg(id("ic"), "#4b5862", "#222a30"),

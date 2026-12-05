@@ -3,7 +3,7 @@ import { produce } from "immer";
 import sample from "../assets/sample.json";
 import { cascadeTesterCamera, defaultCatalog, optionsFor, type Catalog, type TesterContext } from "../core/catalog";
 import { configFileName } from "../core/filename";
-import { exportTester, i2cCheckingMonitoring, importCameraTester, schemaIssues } from "../core/ctpTester";
+import { exportTester, i2cCheckingMonitoring, importCameraTester, schemaIssues, syncTesterFusa, testerFusaRules } from "../core/ctpTester";
 import Ajv from "ajv";
 import schema from "../assets/tester_configuration.schema.json";
 import {
@@ -186,13 +186,44 @@ describe("tester configuration (CTP cameraTester schema)", () => {
     expect(Object.keys(m)).toEqual(["mode", "features", "hardwareInfo", "multiple_display", "cameraModels"]);
   });
 
+  it("reaction analysis: the project's rules go into the tester; a Reaction FuSa node follows them", () => {
+    const c = ctx();
+    const { doc, cam } = complete(c);
+    const rules = sample.project.cameraModels[0].faultInjection.reaction_analysis;
+    expect(rules.length).toBeGreaterThan(0);
+    // the node is added in step with the project (not an edit of the file)
+    expect(cam.children.some((k) => k.type === "testerFusa")).toBe(false);
+    expect(syncTesterFusa(doc.root, c, false)).toBe(true);
+    syncTesterFusa(doc.root, c);
+    expect(cam.children.map((k) => k.type)).toEqual(["testerChannel", "testerFusa"]);
+    expect(syncTesterFusa(doc.root, c, false)).toBe(false);
+    const json = documentToJson(doc, c);
+    const out = json.cameraTester.testModes[0].cameraModels[0];
+    expect(out.reactionAnalysis).toEqual({ reaction_analysis: rules });
+    const keys = Object.keys(out);
+    expect(keys.indexOf("reactionAnalysis")).toBe(keys.indexOf("channelInfo") - 1);
+    expect(validate(json)).toBe(true);
+    expect(testerFusaRules(cam, c)).toEqual(rules);
+    // opened again without the project: the node and the saved rules stay
+    const back = documentFromJson(structuredClone(json));
+    const bcam = back.root.children[0].children[0];
+    expect(bcam.children.some((k) => k.type === "testerFusa")).toBe(true);
+    expect(testerFusaRules(bcam, defaultCatalog())).toEqual(rules);
+    expect(documentToJson(back, defaultCatalog()).cameraTester.testModes[0].cameraModels[0].reactionAnalysis).toEqual({ reaction_analysis: rules });
+    // a project without rules: no reactionAnalysis, the node goes
+    const noRules = produce(sample, (d: any) => { d.project.cameraModels[0].faultInjection = {}; });
+    const c2 = ctx({}, documentFromJson(structuredClone(noRules)).root);
+    expect(documentToJson(back, c2).cameraTester.testModes[0].cameraModels[0].reactionAnalysis).toBeUndefined();
+    syncTesterFusa(back.root, c2);
+    expect(bcam.children.some((k) => k.type === "testerFusa")).toBe(false);
+  });
+
   it("opens an existing file and writes everything it does not edit back unchanged", () => {
     const c = ctx({ dirs: { bitfile: "C:\\bench\\fpga_bitfile" } });
     const { doc } = complete(c);
     const json = documentToJson(doc, c);
     const cam = json.cameraTester.testModes[0].cameraModels[0];
     cam.fifoCommands = { _comments: "kept", "0x01": { name: "channel", "address[0:7]": "0x01" } };
-    cam.reactionAnalysis = { reaction_analysis: [] };
     cam.channelConfiguration[0].i2cWorker.monitoringCmd = { eventNumber: 3, dataStructure: [] };
     cam.channelConfiguration[0].vcConfiguration[0].frameAnalysisWorker.push({ Height: ["1536"], Width: ["1824"] });
     json.cameraTester.customKey = "x";
