@@ -381,7 +381,10 @@ export async function natsInfo(): Promise<NatsInfo | null> {
     const r = await fetch("api/nats", { cache: "no-store" });
     if (r.ok && (r.headers.get("content-type") ?? "").includes("application/json")) {
       const i = await r.json();
-      if (i && typeof i.url === "string") return i;
+      if (i && typeof i.url === "string") {
+        if (typeof i.timeoutMs === "number" && i.timeoutMs > 0) webNatsTimeoutMs = i.timeoutMs;
+        return i;
+      }
     }
   } catch { /* no backend */ }
   return null;
@@ -398,20 +401,44 @@ export async function natsRequest(subject: string, payload: string): Promise<Nat
     try { return { ok: true, reply: await invoke<NatsReply>("nats_request", { subject, payload }) }; }
     catch (e) { return failure(e, String(e)); }
   }
-  try {
-    const r = await fetch("api/nats/request", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Vision-Studio": "1" },
-      body: JSON.stringify({ subject, payload }),
-    });
-    const body = await r.json().catch(() => null);
-    if (r.ok && body && typeof body.payload === "string") return { ok: true, reply: body };
-    if (r.status === 404 || !body) return { ok: false, failure: { kind: "unavailable", message: "No Vision Studio backend: start the program (desktop or web mode) to use Start" } };
-    return failure(body, `HTTP ${r.status}`);
-  } catch (e) {
-    return { ok: false, failure: { kind: "unavailable", message: `No Vision Studio backend: ${(e as Error).message}` } };
-  }
+  // Web mode: a deadline keeps the page from waiting forever if the program's web server never answers
+  // (it used to hold back one of several requests sent at once); read-only requests are sent again once.
+  const attempt = async (): Promise<NatsResult | "lost"> => {
+    const ctl = new AbortController();
+    const timer = window.setTimeout(() => ctl.abort(), webDeadlineMs());
+    try {
+      const r = await fetch("api/nats/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Vision-Studio": "1" },
+        body: JSON.stringify({ subject, payload }),
+        signal: ctl.signal,
+      });
+      const body = await r.json().catch(() => null);
+      if (r.ok && body && typeof body.payload === "string") return { ok: true, reply: body };
+      if (r.status === 404 || !body) return { ok: false, failure: { kind: "unavailable", message: "No Vision Studio backend: start the program (desktop or web mode) to use Start" } };
+      return failure(body, `HTTP ${r.status}`);
+    } catch (e) {
+      if (ctl.signal.aborted) return "lost";
+      return { ok: false, failure: { kind: "unavailable", message: `No Vision Studio backend: ${(e as Error).message}` } };
+    } finally {
+      window.clearTimeout(timer);
+    }
+  };
+  let r = await attempt();
+  if (r === "lost" && READ_ONLY_SUBJECTS.has(subject)) r = await attempt();
+  return r === "lost"
+    ? { ok: false, failure: { kind: "timeout", message: `Vision Studio's web server did not answer within ${Math.round(webDeadlineMs() / 1000)} s – try again` } }
+    : r;
 }
+
+/** The NATS timeout from the INI (web mode; from api/nats). The program may spend it twice (connect,
+ * then the request); plus slack for the HTTP round trip. */
+let webNatsTimeoutMs = 5000;
+const webDeadlineMs = () => 2 * webNatsTimeoutMs + 3000;
+/** Requests that only read: safe to send a second time when the first got no HTTP answer at all. */
+const READ_ONLY_SUBJECTS = new Set<string>([
+  "vision.measurements.query_measurements", "vision.healthCheck", "vision.errorInfo.frameErrorMonitoring", "vision.image.getELInfo",
+]);
 
 // --------------------------------------------------------------------------
 // Help › User manual
