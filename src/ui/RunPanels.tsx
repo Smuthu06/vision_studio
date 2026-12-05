@@ -94,7 +94,7 @@ export const STALE_MS = 2000;
 
 // ------------------------------------------------------------------------------------ pages
 export type RunPage = "config" | "status" | "pulse" | "i2c" | "transactions" | "registers" | "errorCount" | "temperature"
-  | "image" | "el" | "frames" | "frameErrors" | "fusa";
+  | "image" | "el" | "frames" | "frameErrors" | "fusa" | "elFault" | "i2cFault";
 const PAGE: Record<RunPage, { label: string; icon: UiIconName }> = {
   config: { label: "Configuration", icon: "gear" },
   status: { label: "Status", icon: "activity" },
@@ -109,12 +109,17 @@ const PAGE: Record<RunPage, { label: string; icon: UiIconName }> = {
   frames: { label: "Frame Analysis", icon: "activity" },
   frameErrors: { label: "Frame Analysis Worker", icon: "warning" },
   fusa: { label: "Reaction FuSa", icon: "check" },
+  elFault: { label: "Embedded Line Injection", icon: "bolt" },
+  i2cFault: { label: "I2C Injection", icon: "bolt" },
 };
 export const CAMERA_PAGES: RunPage[] = ["config", "status", "pulse", "frameErrors"];
 /** Frame Analysis Worker node: its configuration and the frame errors of its channel. */
 export const FRAME_WORKER_PAGES: RunPage[] = ["config", "frameErrors"];
 /** Reaction FuSa node: its rules and the check. */
 export const FUSA_PAGES: RunPage[] = ["config", "fusa"];
+/** Fault Injection nodes (PassthroughMode): the faults and enabling them. */
+export const EL_FAULT_PAGES: RunPage[] = ["config", "elFault"];
+export const I2C_FAULT_PAGES: RunPage[] = ["config", "i2cFault"];
 export const CHANNEL_PAGES: RunPage[] = ["config", "status", "i2c"];
 /** I2C worker: its configuration and the measurement-log tabs. */
 export const WORKER_PAGES: RunPage[] = ["config", "transactions", "registers", "errorCount", "temperature"];

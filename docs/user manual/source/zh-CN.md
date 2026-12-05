@@ -335,6 +335,25 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 在 Run 模式下，该节点的 **Reaction FuSa** 页面可选择规则（**Reaction Rules (FuSa)**）和 **Channel**，显示规则（名称、描述、触发和期望），并通过 **Check FuSa** 进行检查：`vision.channel.fusaCheck` `{"reaction_analyzer_config":<规则>,"channelName":"CH0","cameraModel":"Renault"}`。回复 `{"fusa_time":22,"status":"passed","data":"DEBA","code":200}` 会填入 **Time taken for Reaction (FuSa Time ms)**、**Status**（数据以字节显示，例如 `0xDE, 0xBA`）以及 **Pass_Fail** 指示灯（绿色通过，红色失败）。每次检查都会列在 Backend 选项卡中。
 
+## 相机型号：Fault Injection（PassthroughMode）
+
+当项目的相机型号配置了 PassthroughMode 故障（**Fault Injection › Passthrough Faults**）时，
+PassthroughMode 下的测试仪相机型号会出现 **Fault Injection** 节点，包含 **Embedded Line Injection**
+和 **I2C Injection**。故障在测试仪中为只读（请在项目中编辑），不会保存到测试仪文件中。数值按测试台的
+方式显示：地址、Data Identifier、Position 和 CRC Position 为十六进制；虚拟通道 `0xFF` 表示所有虚拟通道。
+
+在 Run 模式下：
+
+- **Embedded Line Injection**：选择一个故障并按 **Enable Fault**：
+  `vision.faultInjection.setEmbeddedLineFault`
+  `{"cameraModel":"SVS","fault":{<故障>},"enableFault":true}`。回复 `{}` 表示已启用。
+- **I2C Injection**：勾选一个或多个故障（**Select all** 全选）；勾选的故障显示在下方，**Enable**
+  将它们作为一个列表发送：`vision.faultInjection.setI2CFault`
+  `{"cameraModel":"SVS","fault":[<故障>, …],"enableFault":true}`。
+- **Disable** 以 `"enableFault":false` 再次发送已启用的故障。
+
+每个请求及其回复都列在 Backend 选项卡中；被拒绝的请求不会改变状态，并显示后端的消息。
+
 ## 相机型号：Frame Analysis Worker
 
 **Frame Analysis Worker** 选项卡列出后端帧分析 worker 发现的帧错误。**Fetch** 会查询该相机型号的每个通道（`vision.errorInfo.frameErrorMonitoring` `{"cameraModel":"sample","channel":"front","option":"500"}`，每个通道一个请求），并将所有通道的错误合并显示，最新的在前：**Timestamp**（本机时间）、**Error**（错误和消息，例如 *CRC Error: 26 ocurrencies in the last second*）和 **Channel**。**Enable Auto Fetch?** 在显示该选项卡时每隔 **Interval (Sec)** 秒（默认 20）重复查询；**Clear** 清空表格。手动查询会列在 Backend 选项卡中。

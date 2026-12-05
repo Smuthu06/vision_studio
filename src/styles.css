@@ -1084,3 +1084,38 @@ textarea.fusa-ro { font-family: var(--mono, monospace); font-size: 12px; resize:
 .fusa-run .fusa-time { flex: 1; }
 .fusa-status.pass { color: var(--ok); font-weight: 600; }
 .fusa-status.fail { color: var(--err); font-weight: 600; }
+
+/* Fault Injection (PassthroughMode) */
+.fi-page { display: flex; flex-direction: column; gap: 14px; }
+.fi-table { display: grid; font-size: 13px; }
+.fi-row { display: contents; }
+.fi-row > span { padding: 8px 10px; border-top: 1px solid var(--border); min-width: 0; }
+.fi-row > span:first-child { padding-left: 16px; }
+.fi-row.head > span { font-weight: 600; color: var(--text-2); font-size: 12px; background: var(--bg-elev); }
+.fi-row code { font-size: 12px; }
+.fi-desc { display: block; margin-top: 2px; }
+.fi-title { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.fi-title svg { color: #f5a623; }
+.fi-description { margin: -4px 0 12px; font-style: italic; }
+.fi-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; }
+.fi-field { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--bg-input); min-width: 0; }
+.fi-field.wide { grid-column: span 2; }
+.fi-field dt { font-size: 11px; color: var(--text-2); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.fi-field dd { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.fi-tag { margin-left: 8px; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.fi-all { margin-left: auto; }
+.fi-list { list-style: none; margin: 0; padding: 0; }
+.fi-item { display: grid; grid-template-columns: 22px minmax(180px, auto) 1fr; align-items: center; gap: 10px; padding: 9px 16px; border-top: 1px solid var(--border); cursor: pointer; }
+.fi-item:hover { background: var(--bg-elev); }
+.fi-item.sel { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.fi-item-name { font-weight: 600; }
+.fi-item-sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi-section { margin: 4px 2px -4px; font-size: 13px; color: var(--text-2); font-weight: 600; }
+.fi-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.fi-actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -6px 18px -8px rgba(0,0,0,.25); }
+.fi-state { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+.fi-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); font-weight: 600; }
+.fi-pill.on { border-color: #f5a623; color: #c77d00; background: color-mix(in srgb, #f5a623 14%, transparent); }
+.fi-result.ok { color: var(--ok); }
+.fi-result.err { color: var(--err); font-weight: 600; }
+.fi-buttons { display: flex; gap: 10px; }

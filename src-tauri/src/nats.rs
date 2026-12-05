@@ -50,6 +50,8 @@ pub const ALLOWED_SUBJECTS: &[&str] = &[
     "vision.channel.flashFW",
     "vision.errorInfo.frameErrorMonitoring",
     "vision.channel.fusaCheck",
+    "vision.faultInjection.setEmbeddedLineFault",
+    "vision.faultInjection.setI2CFault",
 ];
 
 /// Camera flashing progress: vision.cameraflash.progress and vision.cameraflash.complete.

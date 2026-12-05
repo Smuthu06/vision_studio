@@ -3,7 +3,8 @@ import { produce } from "immer";
 import sample from "../assets/sample.json";
 import { cascadeTesterCamera, defaultCatalog, optionsFor, type Catalog, type TesterContext } from "../core/catalog";
 import { configFileName } from "../core/filename";
-import { exportTester, i2cCheckingMonitoring, importCameraTester, multipleDisplayOn, schemaIssues, syncTesterFusa, testerFusaRules } from "../core/ctpTester";
+import { exportTester, i2cCheckingMonitoring, importCameraTester, multipleDisplayOn, schemaIssues, syncTesterFusa, testerFusaRules, testerPassFaults } from "../core/ctpTester";
+import { elFaultPayload, i2cFaultPayload, parseFaultReply, elFaultFields, i2cFaultFields } from "../core/faultInjection";
 import Ajv from "ajv";
 import schema from "../assets/tester_configuration.schema.json";
 import {
@@ -230,6 +231,43 @@ describe("tester configuration (CTP cameraTester schema)", () => {
     expect(documentToJson(back, c2).cameraTester.testModes[0].cameraModels[0].reactionAnalysis).toBeUndefined();
     syncTesterFusa(back.root, c2);
     expect(bcam.children.some((k) => k.type === "testerFusa")).toBe(false);
+  });
+
+  it("fault injection: PassthroughMode camera models get the project's faults; payloads as the backend logs them", () => {
+    const c = ctx();
+    const { doc, cam, mode } = complete(c);
+    mode.params.mode = "PassthroughMode";
+    syncTesterFusa(doc.root, c);
+    const fi = cam.children.find((k) => k.type === "testerFault")!;
+    expect(fi.children.map((k) => k.type)).toEqual(["testerElFault", "testerI2cFault"]);
+    expect(cam.children.some((k) => k.type === "testerFusa")).toBe(false);
+    expect(syncTesterFusa(doc.root, c, false)).toBe(false);
+    // not saved in the tester file
+    const json = documentToJson(doc, c);
+    expect(JSON.stringify(json)).not.toContain("CRC-Corruption");
+    const f = testerPassFaults(cam, c);
+    expect(f.embeddedLine[0].faultName).toBe("Over-Temperature CH0");
+    expect(f.i2c[0].faultName).toBe("CRC-Corruption_SerDesInit_1");
+    // back to CaptureMode: the Fault Injection node goes, Reaction FuSa comes
+    mode.params.mode = "CaptureMode";
+    syncTesterFusa(doc.root, c);
+    expect(cam.children.map((k) => k.type)).toEqual(["testerChannel", "testerFusa"]);
+
+    const el = { faultName: "OverTemp_AllCams", description: "Simulates an over-temperature condition in the embedded line Header",
+      virtualChannel: 255, dataIdentifier: 19, lineNumber: 0, position: 26, length: 1, mode: 0, faultValues: "80", crcAlgorithm: 3,
+      crcPosition: 950, enableMipiCrcFault: false, operation: 1, frameQuantity: 0 };
+    expect(JSON.stringify(elFaultPayload("SVS", el, true))).toBe('{"cameraModel":"SVS","fault":{"faultName":"OverTemp_AllCams","description":"Simulates an over-temperature condition in the embedded line Header","virtualChannel":255,"mode":0,"faultValues":"80","dataIdentifier":19,"position":26,"length":1,"lineNumber":0,"crcAlgorithm":3,"crcPosition":950,"enableMipiCrcFault":false,"operation":1,"frameQuantity":0},"enableFault":true}');
+    const i2c = (n: number, reg: string, v: string) => ({ faultName: `CRC-Corruption_SerDesInit_${n}`, description: "Corrupts the CRC Value during serializer Initialization",
+      slaveAdress: 17, i2cMode: 1, registerAdress: reg, commandType: 0, interceptAttempt: 255, faultValues: v, setAckNack: 0 });
+    expect(JSON.stringify(i2cFaultPayload("SVS", [i2c(1, "3180", "CC"), i2c(2, "3181", "BC")], true))).toBe('{"cameraModel":"SVS","fault":[{"faultName":"CRC-Corruption_SerDesInit_1","description":"Corrupts the CRC Value during serializer Initialization","slaveAdress":17,"i2cMode":1,"registerAdress":"3180","commandType":0,"interceptAttempt":255,"faultValues":"CC","setAckNack":0},{"faultName":"CRC-Corruption_SerDesInit_2","description":"Corrupts the CRC Value during serializer Initialization","slaveAdress":17,"i2cMode":1,"registerAdress":"3181","commandType":0,"interceptAttempt":255,"faultValues":"BC","setAckNack":0}],"enableFault":true}');
+    // shown as the bench shows them
+    const ef = Object.fromEntries(elFaultFields(el).map((x) => [x.label, x.value]));
+    expect(ef).toMatchObject({ "Virtual Channel": "0xFF (all)", "Data Identifier": "0x13", Position: "0x1A", "CRC Position": "0x3B6", "CRC Algorithm": "CRC32C_X3N", Operation: "Continuous" });
+    const iff = Object.fromEntries(i2cFaultFields(i2c(1, "3180", "CC")).map((x) => [x.label, x.value]));
+    expect(iff).toMatchObject({ "Slave Address": "0x11", "I2C Mode": "16-bit registers", "Command Type": "Read", "Register Address": "0x3180", "Fault Values": "0xCC" });
+    expect(parseFaultReply("{}")).toEqual({ ok: true, message: "" });
+    expect(parseFaultReply('{"error":"not running"}').ok).toBe(false);
+    expect(parseFaultReply('{"code":500,"message":"busy"}')).toEqual({ ok: false, message: "busy" });
   });
 
   it("opens an existing file and writes everything it does not edit back unchanged", () => {

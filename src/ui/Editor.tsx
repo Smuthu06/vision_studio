@@ -9,10 +9,11 @@ import type { Recipe } from "../state/store";
 import { cascadeHardware, cascadeTesterCamera, resolveSpec, type Catalog } from "../core/catalog";
 import { bitFileDeviceMode, featureEnabled, fieldsInMode, findChild, optionRecord } from "../core/model";
 import { FEATURE_EMC } from "../core/schema";
-import { i2cCheckingMonitoring, multipleDisplayOn, testerFusaRules } from "../core/ctpTester";
+import { i2cCheckingMonitoring, multipleDisplayOn, testerFusaRules, testerPassFaults } from "../core/ctpTester";
 import { FusaPage, FusaRulesSection, type FusaState } from "./FusaPanels";
+import { ElFaultPage, FaultListSection, I2cFaultPage, type FaultRunState } from "./FaultPanels";
 import {
-  CAMERA_PAGES, CHANNEL_PAGES, FRAME_WORKER_PAGES, FUSA_PAGES, VC_PAGES, WORKER_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages,
+  CAMERA_PAGES, CHANNEL_PAGES, EL_FAULT_PAGES, FRAME_WORKER_PAGES, FUSA_PAGES, I2C_FAULT_PAGES, VC_PAGES, WORKER_PAGES, CameraPulse, CameraStatus, ChannelI2c, ChannelStatus, LockedConfig, RunPages,
   type CameraRun, type ChannelRun, type LiveFrames, type PulseRun, type RunCommand, type RunPage,
 } from "./RunPanels";
 import { DEFS } from "../core/model";
@@ -43,7 +44,7 @@ export interface EditorProps {
   run?: RunEditor;
 }
 
-export type PagedType = "testerCamera" | "testerChannel" | "i2cWorker" | "testerVc" | "frameAnalysisWorker" | "testerFusa";
+export type PagedType = "testerCamera" | "testerChannel" | "i2cWorker" | "testerVc" | "frameAnalysisWorker" | "testerFusa" | "testerElFault" | "testerI2cFault";
 export interface RunEditor {
   /** The page shown for camera models / channels / I2C workers (kept while moving between nodes of a type). */
   page: (type: PagedType) => RunPage;
@@ -66,6 +67,11 @@ export interface RunEditor {
   onFusa: (id: string, patch: Partial<FusaState>) => void;
   checkFusa: (node: CNode) => void;
   fusaOf: (node: CNode) => { rules: Json[]; channels: string[]; subject: string };
+  /** Fault Injection (PassthroughMode): the run state per node, Enable / Disable, the node's faults. */
+  fault: (id: string) => FaultRunState;
+  onFault: (id: string, patch: Partial<FaultRunState>) => void;
+  setFault: (node: CNode, enable: boolean) => void;
+  faultsOf: (node: CNode) => { faults: Json[]; subject: string };
   /** Image sizes of a virtual channel (tester configuration) for the live image. */
   vcSizes: (vc: CNode) => Array<[number, number]>;
   camera: (id: string) => CameraRun;
@@ -92,6 +98,14 @@ const SECTION_REGISTRY: Partial<Record<NodeType, SectionRenderer>> = {
   testerFusa: (p) => {
     const cam = p.idx.ancestor(p.node, "testerCamera");
     return <FusaRulesSection rules={cam ? testerFusaRules(cam, p.catalog) : []} fromProject={!!p.catalog.ctx?.project?.root} />;
+  },
+  testerElFault: (p) => {
+    const cam = p.idx.ancestor(p.node, "testerCamera");
+    return <FaultListSection kind="el" faults={cam ? testerPassFaults(cam, p.catalog).embeddedLine : []} fromProject={!!p.catalog.ctx?.project?.root} />;
+  },
+  testerI2cFault: (p) => {
+    const cam = p.idx.ancestor(p.node, "testerCamera");
+    return <FaultListSection kind="i2c" faults={cam ? testerPassFaults(cam, p.catalog).i2c : []} fromProject={!!p.catalog.ctx?.project?.root} />;
   },
 };
 
@@ -218,8 +232,21 @@ export function Editor(props: EditorProps) {
           const run = props.run;
           if (!run) return config;
           const paged = node.type === "testerCamera" || node.type === "testerChannel" || node.type === "i2cWorker" || node.type === "testerVc"
-            || node.type === "frameAnalysisWorker" || node.type === "testerFusa";
+            || node.type === "frameAnalysisWorker" || node.type === "testerFusa" || node.type === "testerElFault" || node.type === "testerI2cFault";
           if (!paged) return <LockedConfig>{config}</LockedConfig>;
+          if (node.type === "testerElFault" || node.type === "testerI2cFault") {
+            const el = node.type === "testerElFault";
+            const pages = el ? EL_FAULT_PAGES : I2C_FAULT_PAGES;
+            const page = pages.includes(run.page(node.type)) ? run.page(node.type) : pages[1];
+            const { faults, subject } = run.faultsOf(node);
+            const common = { faults, subject, state: run.fault(node.id), onState: (p: Partial<FaultRunState>) => run.onFault(node.id, p),
+              onEnable: (on: boolean) => run.setFault(node, on) };
+            return <>
+              <RunPages pages={pages} page={page} onPage={(p) => run.onPage(node.type as PagedType, p)} />
+              {page === "config" ? <LockedConfig>{config}</LockedConfig>
+                : el ? <ElFaultPage key={node.id} {...common} /> : <I2cFaultPage key={node.id} {...common} />}
+            </>;
+          }
           if (node.type === "testerFusa") {
             const page = FUSA_PAGES.includes(run.page("testerFusa")) ? run.page("testerFusa") : "fusa";
             const { rules, channels, subject } = run.fusaOf(node);

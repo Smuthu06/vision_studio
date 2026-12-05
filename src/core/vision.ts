@@ -41,6 +41,9 @@ export const TOPIC = {
   frameErrors: "vision.errorInfo.frameErrorMonitoring",
   // Reaction FuSa node: check one reaction analysis rule on one channel
   fusaCheck: "vision.channel.fusaCheck",
+  // Fault Injection (PassthroughMode): enable / disable embedded line and I2C faults
+  setElFault: "vision.faultInjection.setEmbeddedLineFault",
+  setI2cFault: "vision.faultInjection.setI2CFault",
 } as const;
 
 /** Subjects Vision Studio may send requests to. */

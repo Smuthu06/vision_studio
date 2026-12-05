@@ -53,16 +53,18 @@ export const GPIO_PINS = Array.from({ length: 12 }, (_, i) => `GPIO ${i}`);
 export const GPIO_DIRECTIONS = ["SO to SI", "SI to SO"];
 export const SERIAL_CHANNEL_MAX = 3;
 export const VC_MAX = 15;
+/** Embedded line faults: virtual channel 255 (0xFF) means all virtual channels. */
+export const VC_ALL = 255;
 export const VC_NAME_SUGGESTIONS = ["Front", "Rear", "Left", "Right", "VC"];
 export const FRAME_OUTPUT_NAMES = ["Image", "Header", "Metadata"];
 export const BYTE_ORDERS = ["Little Indian", "Big Indian"]; // schema spelling kept verbatim
 
 export type IntOption = readonly [number, string];
 export const EL_FAULT_MODES: IntOption[] = [[0, "None"], [1, "Bitwise"], [2, "Fixed"]];
-export const CRC_ALGORITHMS: IntOption[] = [[0, "None"], [1, "CRC-8"], [2, "CRC-16"], [3, "CRC-32"]];
+export const CRC_ALGORITHMS: IntOption[] = [[0, "None"], [1, "CRC-8"], [2, "CRC-16"], [3, "CRC32C_X3N"]];
 export const EL_OPERATIONS: IntOption[] = [[0, "Single Mode"], [1, "Continuous"]];
 export const I2C_REG_MODES: IntOption[] = [[0, "8-bit registers"], [1, "16-bit registers"]];
-export const I2C_COMMAND_TYPES: IntOption[] = [[0, "Write"], [1, "Read"]];
+export const I2C_COMMAND_TYPES: IntOption[] = [[0, "Read"], [1, "Write"]];
 export const I2C_ACK_NACK: IntOption[] = [[0, "None"], [1, "Force ACK"], [2, "Force NACK"]];
 export const MONITOR_MODES = ["Read", "Write"];
 export const LINK_OPTIONS = ["Link A", "Link B", "None"];

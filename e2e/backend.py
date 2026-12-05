@@ -27,6 +27,12 @@ _proj = os.path.join(BENCH, "configurations", "project_configuration", "sample_v
 with open(_proj, encoding="utf-8") as _f:
     _pj = json.load(_f)
 _pj["project"]["cameraModels"][0].setdefault("faultInjection", {})["reaction_analysis"] = FUSA_RULES
+# PassthroughMode fault injection: a second I2C fault, so two can be enabled together
+I2C_FAULT_2 = {"faultName": "CRC-Corruption_SerDesInit_2", "description": "Corrupts the CRC Value during serializer Initialization",
+               "slaveAdress": 17, "i2cMode": 1, "registerAdress": "3181", "commandType": 0, "interceptAttempt": 255, "faultValues": "BC", "setAckNack": 0}
+_pj["project"]["cameraModels"][0]["faultInjection"]["i2c"].append(I2C_FAULT_2)
+EL_FAULTS = _pj["project"]["cameraModels"][0]["faultInjection"]["embeddedLine"]
+I2C_FAULTS = _pj["project"]["cameraModels"][0]["faultInjection"]["i2c"]
 with open(_proj, "w", encoding="utf-8") as _f:
     json.dump(_pj, _f, indent=2)
 TESTER = os.path.join(BENCH, "configurations", "tester_configuration", "Backend_Bench_v1.0.0.json")
@@ -522,6 +528,40 @@ with sync_playwright() as p:
     set_mode("error")
     node("Pass_Camera")
     assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Status", "Frame Analysis Worker"], "no Pulse in PassthroughMode"
+    # Fault Injection (PassthroughMode): the project's faults; embedded line one at a time, I2C several together
+    set_mode("ok")
+    page.locator(".tree-row", has_text="Embedded Line Injection").first.click()
+    el = page.get_by_test_id("el-fault")
+    el.wait_for()
+    assert EL_FAULTS[0]["faultName"] in el.inner_text() and el.get_by_test_id("fault-state").inner_text().strip() == "No fault enabled"
+    el.get_by_test_id("fault-enable").click()
+    page.wait_for_selector("[data-testid=el-fault] [data-testid=fault-result]:has-text('Enabled')")
+    sent = commands()[-1]
+    assert sent["subject"] == "vision.faultInjection.setEmbeddedLineFault" and sent["payload"]["cameraModel"] == "Pass_Camera", sent
+    assert sent["payload"]["enableFault"] is True and sent["payload"]["fault"] == {k: EL_FAULTS[0][k] for k in sent["payload"]["fault"]}, sent
+    assert list(sent["payload"]["fault"])[:5] == ["faultName", "description", "virtualChannel", "mode", "faultValues"], sent
+    assert "1 EL fault enabled" in el.get_by_test_id("fault-state").inner_text()
+    page.screenshot(path=f"{OUT}/run_fault_el.png")
+    el.get_by_test_id("fault-disable").click()
+    page.wait_for_selector("[data-testid=el-fault] [data-testid=fault-result]:has-text('Disabled')")
+    assert commands()[-1]["payload"]["enableFault"] is False
+    page.locator(".tree-row", has_text="I2C Injection").first.click()
+    ii = page.get_by_test_id("i2c-fault")
+    ii.wait_for()
+    assert ii.get_by_test_id("fault-enable").is_disabled(), "nothing ticked yet"
+    ii.get_by_role("button", name="Select all").click()
+    assert ii.locator(".fi-cards .fi-card").count() == 2
+    ii.get_by_test_id("fault-enable").click()
+    page.wait_for_selector("[data-testid=i2c-fault] [data-testid=fault-result]:has-text('Enabled')")
+    assert commands()[-1] == {"subject": "vision.faultInjection.setI2CFault",
+                              "payload": {"cameraModel": "Pass_Camera", "fault": I2C_FAULTS, "enableFault": True}}, commands()[-1]
+    assert "2 I2C faults enabled" in ii.get_by_test_id("fault-state").inner_text()
+    page.screenshot(path=f"{OUT}/run_fault_i2c.png")
+    set_mode("error")
+    ii.get_by_test_id("fault-disable").click()
+    page.wait_for_selector("[data-testid=i2c-fault] [data-testid=fault-result]:has-text('fault injection not available')")
+    assert "2 I2C faults enabled" in ii.get_by_test_id("fault-state").inner_text(), "a refused Disable keeps the state"
+    node("Pass_Camera")
     page.locator("[data-testid=camera-status] .btn", has_text="Connect All").click()
     page.wait_for_selector(".toast:has-text('camera not found')")
     assert page.locator("[data-testid=badge-connected]:not(.on)").count() == 1

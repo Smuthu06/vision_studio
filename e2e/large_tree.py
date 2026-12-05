@@ -43,7 +43,8 @@ with sync_playwright() as p:
     page.locator(".tree").press("End"); settle(page)
     rid = selected(page).get_attribute("data-id")
     assert rid and in_view(page, rid), "End shows the last row"
-    assert "Frame Analysis Worker" in selected(page).inner_text()
+    # the last camera model is PassthroughMode: its Fault Injection › I2C Injection (from the project) comes last
+    assert "I2C Injection" in selected(page).inner_text(), selected(page).inner_text()
     page.locator(".tree").press("PageUp"); settle(page)
     assert in_view(page, selected(page).get_attribute("data-id"))
     for _ in range(5): page.locator(".tree").press("ArrowUp")
@@ -54,7 +55,7 @@ with sync_playwright() as p:
     # the editor follows the selection deep in the tree
     page.locator(".tree").press("End"); settle(page)
     page.wait_for_timeout(200)
-    assert "Frame Verification" in page.locator(".editor-scroll").inner_text()
+    assert "I2C faults" in page.locator(".editor-scroll").inner_text()
 
     # Problems: jump to an issue on a node far down → selected and in view
     page.keyboard.press("F5")   # Validate: opens the Problems panel
@@ -81,7 +82,7 @@ with sync_playwright() as p:
     page.locator(".tree-row", has_text="CaptureMode").first.locator(".twisty").dispatch_event("mousedown")
     settle(page)
     after = int(page.locator(".tree").get_attribute("data-rows"))
-    assert after < total / 2 + 5, (total, after)
+    assert after < total * 0.6, (total, after)  # the PassthroughMode half also has the Fault Injection nodes
 
     # typing in a field still updates the tree label
     page.locator(".tree-row", has_text="PassthroughMode").first.click()

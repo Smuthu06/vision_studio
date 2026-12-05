@@ -64,6 +64,12 @@ export const NODE_DOCS: Record<NodeType, string> = {
     "A virtual channel of the project camera model carried on this bench channel, with its debayer setting. Every virtual channel has a frame analysis worker.",
   frameAnalysisWorker:
     "Analyses the frames of the virtual channel while the bench runs. Its settings will be added here.",
+  testerFault:
+    "The PassthroughMode faults of the camera model, taken from the project (Fault Injection › Passthrough Faults). Shown when the project camera model has embedded line or I2C faults; not saved in the tester file.",
+  testerElFault:
+    "The embedded line faults of the camera model, from the project; read-only here. In Run mode choose one fault and press Enable Fault: Vision Studio sends it on vision.faultInjection.setEmbeddedLineFault with enableFault true. Disable sends the enabled fault again with enableFault false.",
+  testerI2cFault:
+    "The I2C faults of the camera model, from the project; read-only here. In Run mode tick one or more faults and press Enable: Vision Studio sends them as one list on vision.faultInjection.setI2CFault with enableFault true. Disable sends the enabled faults again with enableFault false.",
   testerFusa:
     "The reaction analysis rules of the camera model, taken from the project (Fault Injection › Reaction Analysis, CaptureMode) and saved as reactionAnalysis. Read-only in the tester. In Run mode, choose a rule and a channel and press Check FuSa: the backend injects the trigger and measures the reaction time.",
 };
@@ -282,7 +288,7 @@ export const FIELD_DOCS: Record<NodeType, Record<string, InputDoc>> = {
   },
   frameAnalysisWorker: {
     frameVerification: { doc: "Checks every frame of the virtual channel against its frame information (written as \"Frame Verification\").", example: "Enabled" },
-  },  testerFusa: {},
+  },  testerFusa: {}, testerFault: {}, testerElFault: {}, testerI2cFault: {},
 };
 
 // --------------------------------------------------------------------------
@@ -506,6 +512,9 @@ export function jsonPathOf(node: CNode, idx: TreeIndex): string {
     case "testerVc": return `${jsonPathOf(parent!, idx)}${passthroughBelow(node, idx) ? ".input" : ""}.vcConfiguration[${indexIn(parent!)}]`;
     case "frameAnalysisWorker": return `${jsonPathOf(parent!, idx)}.frameAnalysisWorker`;
     case "testerFusa": return `${jsonPathOf(parent!, idx)}.reactionAnalysis.reaction_analysis`;
+    case "testerFault": return "project › Fault Injection › Passthrough Faults (not saved in the tester file)";
+    case "testerElFault": return "project › faultInjection.embeddedLine";
+    case "testerI2cFault": return "project › faultInjection.i2c";
   }
 }
 

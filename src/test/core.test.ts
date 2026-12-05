@@ -324,7 +324,7 @@ describe("input documentation", () => {
     const cam = DEFS.camera.fields!.find((f) => f.key === "imagerAddress")!;
     expect(constraintRows(cam)).toEqual(expect.arrayContaining([["Range", "0 (0x0) – 255 (0xFF)"], ["Required", "Yes"]]));
     const crc = DEFS.passthroughFaults.tables![0].columns.find((c) => c.key === "crcAlgorithm")!;
-    expect(constraintRows(crc).find(([k]) => k === "Allowed")?.[1]).toBe("0 = None, 1 = CRC-8, 2 = CRC-16, 3 = CRC-32");
+    expect(constraintRows(crc).find(([k]) => k === "Allowed")?.[1]).toBe("0 = None, 1 = CRC-8, 2 = CRC-16, 3 = CRC32C_X3N");
   });
   it("computes JSON locations and resolves nested tables", () => {
     const doc = documentFromJson(SAMPLE);

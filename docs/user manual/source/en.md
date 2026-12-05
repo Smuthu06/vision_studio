@@ -468,6 +468,27 @@ a **Channel**, shows the rule (name, description, trigger and expectation) and c
 (FuSa Time ms)**, **Status** (with the data as bytes, e.g. `0xDE, 0xBA`) and the **Pass_Fail** light (green passed, red failed). Each check is
 listed in the Backend tab.
 
+## Camera model: Fault Injection (PassthroughMode)
+
+When the project's camera model has PassthroughMode faults (**Fault Injection › Passthrough
+Faults**), a PassthroughMode tester camera model gets a **Fault Injection** node with **Embedded Line
+Injection** and **I2C Injection**. The faults are read-only in the tester (edit them in the project)
+and are not saved in the tester file. Numbers are shown as the bench shows them: addresses, data
+identifier, position and CRC position in hex; virtual channel `0xFF` means all virtual channels.
+
+In Run mode:
+
+- **Embedded Line Injection**: choose one fault and press **Enable Fault**:
+  `vision.faultInjection.setEmbeddedLineFault`
+  `{"cameraModel":"SVS","fault":{<fault>},"enableFault":true}`. The reply `{}` marks it enabled.
+- **I2C Injection**: tick one or more faults (**Select all** ticks every one); the ticked faults are
+  shown below, and **Enable** sends them as one list: `vision.faultInjection.setI2CFault`
+  `{"cameraModel":"SVS","fault":[<fault>, …],"enableFault":true}`.
+- **Disable** sends the enabled fault(s) again with `"enableFault":false`.
+
+Each request and its reply are listed in the Backend tab; a refused request leaves the state as it
+was and shows the backend's message.
+
 ## Camera model: Frame Analysis Worker
 
 The **Frame Analysis Worker** tab lists the frame errors the backend's frame analysis worker

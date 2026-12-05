@@ -10,7 +10,7 @@ import {
   EL_OPERATIONS, ERROR, FEATURES, FEATURE_DATALOGGER, FEATURE_FAULTINJECTION, FRAME_OUTPUT_NAMES,
   GPIO_DIRECTIONS, GPIO_PINS, HW_KEY_CAPTURE, HW_KEY_PASSTHROUGH, I2C_ACK_NACK, I2C_COMMAND_TYPES,
   FI_KEYS_PASSTHROUGH, FI_KEY_REACTION, I2C_REG_MODES, RA_OPERATORS, RA_WORKER_LABELS, RA_WORKERS, LINK_OPTIONS, MODE_CAPTURE, MODE_PASSTHROUGH, MONITOR_MODES, PACKET_FORMATS, PROJECT_MODES,
-  RE_AUTHOR, RE_DATE, RE_EMAIL, RE_PROJECT_NAME, RE_SEMVER, RE_VERSION, SERIAL_CHANNEL_MAX, VC_MAX,
+  RE_AUTHOR, RE_DATE, RE_EMAIL, RE_PROJECT_NAME, RE_SEMVER, RE_VERSION, SERIAL_CHANNEL_MAX, VC_ALL, VC_MAX,
   VC_NAME_SUGGESTIONS, WARNING, checkRecord, getPath, isInt, isNum, isRealDate, ordered, todayDDMMYYYY,
   checkValue, FEATURE_EMC, I2C_WORKER_OPTIONS, isEmpty, isRequired, POC_MODES, SI_CHANNELS, SO_CHANNELS, SO_CSI_LANES,
   STREAMING_MODES, TESTER_CHANNELS, type FieldSpec, type Json, type Severity, type TableSpec,
@@ -24,7 +24,8 @@ import {
 export type NodeType =
   | "project" | "modes" | "mode" | "cameras" | "camera" | "hardware" | "hwCapture" | "hwPassthrough"
   | "frames" | "vc" | "fault" | "reactionAnalysis" | "reactionRule" | "passthroughFaults" | "monitoring"
-  | "tester" | "testerMode" | "testerCamera" | "testerChannel" | "i2cWorker" | "testerVc" | "frameAnalysisWorker" | "testerFusa";
+  | "tester" | "testerMode" | "testerCamera" | "testerChannel" | "i2cWorker" | "testerVc" | "frameAnalysisWorker" | "testerFusa"
+  | "testerFault" | "testerElFault" | "testerI2cFault";
 
 /** Which configuration a document is: decided by its root node. */
 export type DocKind = "project" | "tester";
@@ -199,7 +200,7 @@ export const EL_FAULT_TABLE: TableSpec = {
   columns: [
     { key: "faultName", label: "Fault Name", default: "", width: 180 },
     { key: "description", label: "Description", required: false, default: "", width: 160 },
-    { key: "virtualChannel", label: "VC", kind: "int", min: 0, max: VC_MAX, default: 0, help: "Target virtual channel (0–15)", width: 60 },
+    { key: "virtualChannel", label: "VC", kind: "int", min: 0, max: VC_ALL, default: 0, help: "Target virtual channel (0–15), or 255 (0xFF) for all virtual channels", width: 60 },
     { key: "dataIdentifier", label: "Data ID", kind: "int", min: 0, max: 0x3f, default: 0x12, help: "Embedded line data identifier (decimal or 0x-hex)", width: 80 },
     { key: "lineNumber", label: "Line #", kind: "int", min: 0, default: 0, width: 70 },
     { key: "position", label: "Position", kind: "int", min: 0, default: 0, help: "Byte start index within the line", width: 80 },
@@ -770,7 +771,7 @@ export const DEFS: Record<NodeType, NodeDef> = {
       { key: "dataloggerCommands", label: "Datalogger Configuration", required: false, help: "Datalogger configuration (.json) from the datalogger_configuration folder; saved with its full path", source: "dataloggers", strict: true },
       { key: "fpgaBoardName", label: "FPGA Board Defaults", help: "FPGA board (Settings › FPGA board defaults); its values are saved as fpgaDefaults", source: "boardDefaults", strict: true, embedded: "fpgaDefaults" },
     ],
-    childTypes: ["testerChannel", "testerFusa"],
+    childTypes: ["testerChannel", "testerFusa", "testerFault"],
     childOptions: (n, idx) => {
       const passthrough = /^passthrough/i.test(String(idx.ancestor(n, "testerMode")?.params.mode ?? ""));
       const pool = passthrough ? SI_CHANNELS : TESTER_CHANNELS;
@@ -936,6 +937,29 @@ export const DEFS: Record<NodeType, NodeDef> = {
     summary: () => "Reaction analysis (FuSa)",
   },
 
+  testerFault: {
+    type: "testerFault", title: "Fault Injection", icon: "fault", deletable: false,
+    description: "The PassthroughMode faults of the camera model, from the project's Fault Injection › Passthrough Faults. Not saved in the tester file; read-only here. In Run mode the faults are enabled on the bench.",
+    childTypes: ["testerElFault", "testerI2cFault"],
+    defaultParams: () => ({}),
+    label: () => "Fault Injection",
+    summary: () => "Embedded line and I2C injection",
+  },
+  testerElFault: {
+    type: "testerElFault", title: "Embedded Line Injection", icon: "inject", deletable: false,
+    description: "The embedded line faults of the camera model, from the project. In Run mode one fault is chosen and enabled (vision.faultInjection.setEmbeddedLineFault).",
+    defaultParams: () => ({}),
+    label: () => "Embedded Line Injection",
+    summary: () => "Embedded line faults (from the project)",
+  },
+  testerI2cFault: {
+    type: "testerI2cFault", title: "I2C Injection", icon: "ic", deletable: false,
+    description: "The I2C faults of the camera model, from the project. In Run mode one or more faults are chosen and enabled together (vision.faultInjection.setI2CFault).",
+    defaultParams: () => ({}),
+    label: () => "I2C Injection",
+    summary: () => "I2C faults (from the project)",
+  },
+
   monitoring: {
     type: "monitoring", title: "I2C Monitoring", icon: "gauge",
     description: "Continuous health verification of SerDes link integrity over I2C.",
@@ -1032,7 +1056,7 @@ function faultChecks(n: CNode, idx: TreeIndex): Issue[] {
   const frames = cam ? findChild(cam, "frames") : undefined;
   const vcs = new Set((frames?.children ?? []).map((c) => c.params.virtualChannelNumber));
   el.forEach((row, r) => {
-    if (row && isInt(row.virtualChannel) && !vcs.has(row.virtualChannel))
+    if (row && isInt(row.virtualChannel) && row.virtualChannel !== VC_ALL && !vcs.has(row.virtualChannel))
       out.push(issue(WARNING, `EL fault ${r + 1}: virtual channel ${row.virtualChannel} is not defined in Frame Information`, n, { table: "embeddedLine", row: r, column: "virtualChannel" }));
   });
   const names = new Set<string>();

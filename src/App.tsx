@@ -4,7 +4,7 @@ import {
   canDelete, childOptions, defOf, docKind, documentFromJson, documentFromText, documentToJson, documentToText, LoadError,
   newDocument, newTesterDocument, nextFreeChannel, nodeLabel, nodeToJson, TreeIndex, validateTree, walk, type ChildOption, type CNode, type Issue,
 } from "./core/model";
-import { RANK, type Severity } from "./core/schema";
+import { RANK, type Json, type Severity } from "./core/schema";
 import {
   browseFile, downloadJson, guardClose, isDesktop, isProjectHandle, listFolder, loadUiConfig, platformName, ProjectFileError,
   readProject, saveProject, saveUiConfig, setWindowTitle, storage, type FolderKind, type ProjectEntry, type ProjectListing,
@@ -46,7 +46,9 @@ import { newFrameErrors, type FrameErrorState } from "./ui/LogPanels";
 import { popoutStaysOpen, type PopoutInfo, type PopoutMessage } from "./core/popout";
 import { HEALTH_AFTER_START_MS, HEALTH_EVERY_MS, HEALTH_TEXT, noHealth, parseHealth, type Health } from "./core/flash";
 import { configFileName } from "./core/filename";
-import { exportNodeJson, multipleDisplayOn, syncTesterFusa, testerFusaRules } from "./core/ctpTester";
+import { exportNodeJson, multipleDisplayOn, syncTesterFusa, testerFusaRules, testerPassFaults } from "./core/ctpTester";
+import { elFaultPayload, i2cFaultPayload, parseFaultReply } from "./core/faultInjection";
+import { newFaultRun, type FaultRunState } from "./ui/FaultPanels";
 import { fusaPayload, parseFusaReply } from "./core/fusa";
 import { newFusa, type FusaState } from "./ui/FusaPanels";
 
@@ -535,9 +537,10 @@ function Studio() {
   const runMode = run === "running";
   lockedRef.current = runMode;
   lockedNotice.current = () => toast("The configuration is locked while running – Stop to edit it", "info");
-  const [runPages, setRunPages] = useState<Record<PagedType, RunPage>>({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image", frameAnalysisWorker: "frameErrors", testerFusa: "fusa" });
+  const [runPages, setRunPages] = useState<Record<PagedType, RunPage>>({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image", frameAnalysisWorker: "frameErrors", testerFusa: "fusa", testerElFault: "elFault", testerI2cFault: "i2cFault" });
   const [frameErrs, setFrameErrs] = useState<Record<string, FrameErrorState>>({});
   const [fusas, setFusas] = useState<Record<string, FusaState>>({});
+  const [faultRuns, setFaultRuns] = useState<Record<string, FaultRunState>>({});
   const [logs, setLogs] = useState<Record<string, LogTabState>>({});
   const [vcRuns, setVcRuns] = useState<Record<string, VcRun>>({});
   const [cameraRuns, setCameraRuns] = useState<Record<string, CameraRun>>({});
@@ -547,9 +550,9 @@ function Studio() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (run === "running") {
-      setCameraRuns({}); setChannelRuns({}); setLive({}); setBusy(new Set()); setLogs({}); setFrameErrs({}); setFusas({});
+      setCameraRuns({}); setChannelRuns({}); setLive({}); setBusy(new Set()); setLogs({}); setFrameErrs({}); setFusas({}); setFaultRuns({});
       setVcRuns((m) => { Object.values(m).forEach((v) => v.imageUrl?.startsWith("blob:") && URL.revokeObjectURL(v.imageUrl)); return {}; });
-      setRunPages({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image", frameAnalysisWorker: "frameErrors", testerFusa: "fusa" });
+      setRunPages({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image", frameAnalysisWorker: "frameErrors", testerFusa: "fusa", testerElFault: "elFault", testerI2cFault: "i2cFault" });
     }
   }, [run]);
   const cameraRun = (id: string) => cameraRuns[id] ?? newCameraRun();
@@ -698,6 +701,46 @@ function Studio() {
       title: `${title}: ${res.status || res.message}${res.time !== null ? ` in ${res.time} ms` : ""}`, subject: TOPIC.fusaCheck,
       server: r.reply.server, elapsedMs: r.reply.elapsedMs, body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
     onFusa(node.id, { busy: false, result: res });
+  };
+
+  // ---- Fault Injection (PassthroughMode): setEmbeddedLineFault (one fault), setI2CFault (a list) ------
+  const onFault = (id: string, patch: Partial<FaultRunState>) => setFaultRuns((m) => ({ ...m, [id]: { ...(m[id] ?? newFaultRun()), ...patch } }));
+  const faultRef = useRef(faultRuns);
+  faultRef.current = faultRuns;
+  const faultsOf = (node: CNode) => {
+    const cam = idx.ancestor(node, "testerCamera");
+    const all = cam ? testerPassFaults(cam, catalog) : { embeddedLine: [], i2c: [] };
+    const el = node.type === "testerElFault";
+    return { cam, el, faults: el ? all.embeddedLine : all.i2c, subject: wireSubject(el ? TOPIC.setElFault : TOPIC.setI2cFault, nats?.topic) };
+  };
+  const setFault = async (node: CNode, enable: boolean) => {
+    const st = faultRef.current[node.id] ?? newFaultRun();
+    if (st.busy) return;
+    const { cam, el, faults } = faultsOf(node);
+    if (!cam) return;
+    const byName = (n: string) => faults.find((f) => String(f.faultName ?? "") === n);
+    // Enable: the chosen fault(s). Disable: the fault(s) enabled before.
+    const picked = enable
+      ? (el ? [faults[st.chosen[0] ?? 0]] : st.chosen.filter((k) => k < faults.length).map((k) => faults[k])).filter(Boolean)
+      : st.active.map(byName).filter((f): f is Json => !!f);
+    if (!picked.length) return;
+    const camName = String(cam.params.name || cam.params.cameraModel || "");
+    const subject = el ? TOPIC.setElFault : TOPIC.setI2cFault;
+    const payload = el ? elFaultPayload(camName, picked[0], enable) : i2cFaultPayload(camName, picked, enable);
+    const names = picked.map((f) => String(f.faultName ?? ""));
+    const title = `${enable ? "Enable" : "Disable"} ${el ? "embedded line" : "I2C"} fault${names.length > 1 ? "s" : ""} – ${camName}: ${names.join(", ")}`;
+    onFault(node.id, { busy: true, result: null });
+    const r = await natsRequest(subject, JSON.stringify(payload));
+    if (!r.ok) {
+      log({ level: "error", title: `${title}: ${r.failure.message}`, subject, server: r.failure.server, body: `Request\n${JSON.stringify(payload, null, 2)}` });
+      onFault(node.id, { busy: false, result: { ok: false, enable, message: r.failure.message, at: Date.now() } });
+      return;
+    }
+    const res = parseFaultReply(r.reply.payload);
+    log({ level: res.ok ? "ok" : "error", title: `${title}${res.ok ? "" : `: ${res.message}`}`, subject, server: r.reply.server, elapsedMs: r.reply.elapsedMs,
+      body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply\n${r.reply.payload.slice(0, 4000)}` });
+    onFault(node.id, { busy: false, result: { ok: res.ok, enable, message: res.message, at: Date.now() },
+      ...(res.ok ? { active: enable ? names : [] } : {}) });
   };
 
   // ---- Frame Analysis Worker: vision.errorInfo.frameErrorMonitoring, per channel ---------------------
@@ -1477,6 +1520,7 @@ function Studio() {
               vc: vcRun, onVc, fetchFrames, saveElCsv: (n) => void saveElCsv(n), vcSizes,
               frameErrors: (id) => frameErrs[id] ?? newFrameErrors(), onFrameErrors, fetchFrameErrors,
               fusa: (id) => fusas[id] ?? newFusa(), onFusa, checkFusa: (n) => void checkFusa(n), fusaOf,
+              fault: (id) => faultRuns[id] ?? newFaultRun(), onFault, setFault: (n, on) => void setFault(n, on), faultsOf,
               camera: cameraRun, channel: channelRun, live: (id) => live[id] ?? noLive(), now, onChannel, onPulse,
               onCommand: (n, c) => void runCommand(n, c), busy: (n, c) => busy.has(busyKey(n, c)),
               i2cFiles: testerCtx?.i2cFiles ?? null, i2cDir: testerCtx?.dirs.i2c } : undefined} />

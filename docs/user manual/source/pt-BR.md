@@ -487,6 +487,27 @@ No modo Run, a página **Reaction FuSa** do nó permite escolher uma regra (**Re
 (FuSa Time ms)**, **Status** (com os dados como bytes, por exemplo `0xDE, 0xBA`) e a luz **Pass_Fail** (verde aprovado, vermelho reprovado). Cada
 verificação aparece na aba Backend.
 
+## Modelo de câmera: Fault Injection (PassthroughMode)
+
+Quando o modelo de câmera do projeto tem falhas de PassthroughMode (**Fault Injection › Passthrough
+Faults**), um modelo de câmera do tester em PassthroughMode ganha um nó **Fault Injection** com
+**Embedded Line Injection** e **I2C Injection**. As falhas são somente leitura no tester (edite-as
+no projeto) e não são salvas no arquivo do tester. Os números aparecem como na bancada: endereços,
+data identifier, posição e posição do CRC em hexadecimal; canal virtual `0xFF` significa todos.
+
+No modo Run:
+
+- **Embedded Line Injection**: escolha uma falha e pressione **Enable Fault**:
+  `vision.faultInjection.setEmbeddedLineFault`
+  `{"cameraModel":"SVS","fault":{<falha>},"enableFault":true}`. A resposta `{}` a marca como ativa.
+- **I2C Injection**: marque uma ou mais falhas (**Select all** marca todas); as falhas marcadas são
+  mostradas abaixo e **Enable** as envia como uma lista: `vision.faultInjection.setI2CFault`
+  `{"cameraModel":"SVS","fault":[<falha>, …],"enableFault":true}`.
+- **Disable** envia novamente as falhas ativas com `"enableFault":false`.
+
+Cada requisição e resposta aparece na aba Backend; uma requisição recusada mantém o estado e mostra
+a mensagem do backend.
+
 ## Modelo de câmera: Frame Analysis Worker
 
 A aba **Frame Analysis Worker** lista os erros de frame encontrados pelo worker de análise de

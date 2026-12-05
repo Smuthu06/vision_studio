@@ -27,7 +27,8 @@ COMMANDS = {"vision.channel.connect", "vision.logging.startStop", "vision.loggin
             "vision.channel.sendI2CFile", "vision.channel.sendI2C", "vision.channel.powerEnable", "vision.channel.powerDisable",
             "vision.measurements.query_measurements", "vision.channel.frameGrab", "vision.image.refresh", "vision.show.imageDisplay",
             "vision.image.getELInfo", "vision.image.saveEL", "vision.healthCheck", "vision.stop", "vision.close",
-            "vision.channel.flashFW", "vision.errorInfo.frameErrorMonitoring", "vision.channel.fusaCheck"}
+            "vision.channel.flashFW", "vision.errorInfo.frameErrorMonitoring", "vision.channel.fusaCheck",
+            "vision.faultInjection.setEmbeddedLineFault", "vision.faultInjection.setI2CFault"}
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=14222)
 ap.add_argument("--record", required=True)
@@ -258,6 +259,8 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
         failed = "fail" in str(rule.get("faultName", "")).lower()
         body = json.dumps({"code": 500, "message": "worker not running"} if bad else
                           {"fusa_time": 37 if failed else 22, "status": "failed" if failed else "passed", "data": "DEBA", "code": 200})
+    elif subject in ("vision.faultInjection.setEmbeddedLineFault", "vision.faultInjection.setI2CFault"):
+        body = json.dumps({"error": "fault injection not available"} if bad else {})
     elif subject == "vision.errorInfo.frameErrorMonitoring":
         ch = p.get("channel", "")
         n = 3 if ch == "Front" else 1

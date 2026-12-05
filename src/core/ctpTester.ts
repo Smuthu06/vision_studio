@@ -532,6 +532,21 @@ export function testerFusaRules(cam: CNode, catalog: Catalog): Json[] {
   return pc ? projectFusaRules(pc) : x.project ? [] : savedFusaRules(cam);
 }
 
+// ---------------------------------------------------------------------------- passthrough fault injection
+export interface PassFaults { embeddedLine: Json[]; i2c: Json[] }
+/** The project camera model's PassthroughMode faults (Fault Injection › Passthrough Faults), as JSON. */
+export function projectPassFaults(pc: CNode): PassFaults {
+  const pf = findChild(findChild(pc, "fault") ?? pc, "passthroughFaults");
+  const j = (pf ? nodeToJson(pf) : {}) as Json;
+  return { embeddedLine: Array.isArray(j.embeddedLine) ? j.embeddedLine : [], i2c: Array.isArray(j.i2c) ? j.i2c : [] };
+}
+/** The faults a tester camera model can inject (from the project; none without the project file). */
+export function testerPassFaults(cam: CNode, catalog: Catalog): PassFaults {
+  const x = makeCtx(catalog);
+  const pc = x.project ? x.projectCamera(cam.params.cameraModel) : undefined;
+  return pc ? projectPassFaults(pc) : { embeddedLine: [], i2c: [] };
+}
+
 /**
  * Keeps the Reaction FuSa nodes in step with the project: a CaptureMode camera model whose project
  * camera model has reaction analysis rules gets one; one without rules loses it. Without the project
@@ -549,11 +564,20 @@ export function syncTesterFusa(root: CNode, catalog: Catalog, apply = true): boo
       const pc = x.projectCamera(cam.params.cameraModel);
       const want = !pass && !!pc && projectFusaRules(pc).length > 0;
       const i = cam.children.findIndex((k) => k.type === "testerFusa");
-      if (want === (i >= 0)) continue;
+      if (want !== (i >= 0)) {
+        changed = true;
+        if (apply) { if (want) cam.children.push(mk("testerFusa", {})); else cam.children.splice(i, 1); }
+      }
+      // Fault Injection (PassthroughMode): when the project camera model has embedded line or I2C faults
+      const f = pc ? projectPassFaults(pc) : { embeddedLine: [], i2c: [] };
+      const wantF = pass && !!pc && (f.embeddedLine.length > 0 || f.i2c.length > 0);
+      const j = cam.children.findIndex((k) => k.type === "testerFault");
+      const shaped = j >= 0 && cam.children[j].children.map((k) => k.type).join() === "testerElFault,testerI2cFault";
+      if (wantF === (j >= 0) && (!wantF || shaped)) continue;
       changed = true;
       if (!apply) continue;
-      if (want) cam.children.push(mk("testerFusa", {}));
-      else cam.children.splice(i, 1);
+      if (j >= 0) cam.children.splice(j, 1);
+      if (wantF) cam.children.push(mk("testerFault", {}, [mk("testerElFault", {}), mk("testerI2cFault", {})]));
     }
   }
   return changed;
