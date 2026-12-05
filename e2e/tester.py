@@ -21,6 +21,8 @@ def field(page, label):
     return page.locator(".form-row", has=page.locator(".form-label", has_text=lab(label))).first.locator("input, select").first
 
 def chosen(sel):
+    # the list of a select can fill in a moment after the page shows (files are listed asynchronously)
+    sel.page.wait_for_function("e => e.selectedIndex >= 0 && !!e.options[e.selectedIndex]", arg=sel.element_handle(), timeout=10000)
     return sel.evaluate("e => e.options[e.selectedIndex].text")
 
 def has_field(page, label):
