@@ -333,7 +333,7 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 当项目的相机型号包含反应分析规则（**Fault Injection › Reaction Analysis**，CaptureMode）时，测试台的相机型号会出现 **Reaction FuSa** 节点，规则以 `reactionAnalysis` 保存在测试台文件中。规则在测试台中为只读：请在项目中编辑。没有项目文件时，使用测试台中保存的规则。
 
-在 Run 模式下，该节点的 **Reaction FuSa** 页面可选择规则（**Reaction Rules (FuSa)**）和 **Channel**，显示规则（名称、描述、触发和期望），并通过 **Check FuSa** 进行检查：`vision.channel.fusaCheck` `{"reaction_analyzer_config":<规则>,"channelName":"CH0","cameraModel":"Renault"}`。回复 `{"fusa_time":22,"status":"passed","data":"DEBA","code":200}` 会填入 **Time taken for Reaction (FuSa Time ms)**、**Status** 以及 **Pass_Fail** 指示灯（绿色通过，红色失败）。每次检查都会列在 Backend 选项卡中。
+在 Run 模式下，该节点的 **Reaction FuSa** 页面可选择规则（**Reaction Rules (FuSa)**）和 **Channel**，显示规则（名称、描述、触发和期望），并通过 **Check FuSa** 进行检查：`vision.channel.fusaCheck` `{"reaction_analyzer_config":<规则>,"channelName":"CH0","cameraModel":"Renault"}`。回复 `{"fusa_time":22,"status":"passed","data":"DEBA","code":200}` 会填入 **Time taken for Reaction (FuSa Time ms)**、**Status**（数据以字节显示，例如 `0xDE, 0xBA`）以及 **Pass_Fail** 指示灯（绿色通过，红色失败）。每次检查都会列在 Backend 选项卡中。
 
 ## 相机型号：Frame Analysis Worker
 

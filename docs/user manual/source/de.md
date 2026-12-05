@@ -490,7 +490,7 @@ Im Run-Modus wählen Sie auf der Seite **Reaction FuSa** des Knotens eine Regel 
 Erwartung) und prüft sie mit **Check FuSa**: `vision.channel.fusaCheck`
 `{"reaction_analyzer_config":<Regel>,"channelName":"CH0","cameraModel":"Renault"}`. Die Antwort
 `{"fusa_time":22,"status":"passed","data":"DEBA","code":200}` füllt **Time taken for Reaction
-(FuSa Time ms)**, **Status** und die Leuchte **Pass_Fail** (grün bestanden, rot nicht bestanden).
+(FuSa Time ms)**, **Status** (mit den Daten als Bytes, z. B. `0xDE, 0xBA`) und die Leuchte **Pass_Fail** (grün bestanden, rot nicht bestanden).
 Jede Prüfung erscheint im Backend-Tab.
 
 ## Kameramodell: Frame Analysis Worker

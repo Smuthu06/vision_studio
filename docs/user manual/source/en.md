@@ -463,7 +463,7 @@ a **Channel**, shows the rule (name, description, trigger and expectation) and c
 **Check FuSa**: `vision.channel.fusaCheck`
 `{"reaction_analyzer_config":<rule>,"channelName":"CH0","cameraModel":"Renault"}`. The reply
 `{"fusa_time":22,"status":"passed","data":"DEBA","code":200}` fills **Time taken for Reaction
-(FuSa Time ms)**, **Status** and the **Pass_Fail** light (green passed, red failed). Each check is
+(FuSa Time ms)**, **Status** (with the data as bytes, e.g. `0xDE, 0xBA`) and the **Pass_Fail** light (green passed, red failed). Each check is
 listed in the Backend tab.
 
 ## Camera model: Frame Analysis Worker

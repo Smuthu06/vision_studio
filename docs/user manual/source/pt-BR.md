@@ -481,7 +481,7 @@ No modo Run, a página **Reaction FuSa** do nó permite escolher uma regra (**Re
 **Check FuSa**: `vision.channel.fusaCheck`
 `{"reaction_analyzer_config":<regra>,"channelName":"CH0","cameraModel":"Renault"}`. A resposta
 `{"fusa_time":22,"status":"passed","data":"DEBA","code":200}` preenche **Time taken for Reaction
-(FuSa Time ms)**, **Status** e a luz **Pass_Fail** (verde aprovado, vermelho reprovado). Cada
+(FuSa Time ms)**, **Status** (com os dados como bytes, por exemplo `0xDE, 0xBA`) e a luz **Pass_Fail** (verde aprovado, vermelho reprovado). Cada
 verificação aparece na aba Backend.
 
 ## Modelo de câmera: Frame Analysis Worker

@@ -383,7 +383,7 @@ with sync_playwright() as p:
     fu.get_by_test_id("fusa-check").click()
     page.wait_for_function("() => /passed/.test(document.querySelector('[data-testid=fusa-status]').value)", timeout=10000)
     assert commands()[-1] == {"subject": "vision.channel.fusaCheck", "payload": {"reaction_analyzer_config": FUSA_RULES[0], "channelName": "Front", "cameraModel": "Capture_Camera"}}, commands()[-1]
-    assert fu.get_by_test_id("fusa-time").input_value() == "22" and "data DEBA" in fu.get_by_test_id("fusa-status").input_value()
+    assert fu.get_by_test_id("fusa-time").input_value() == "22" and "data 0xDE, 0xBA" in fu.get_by_test_id("fusa-status").input_value()
     assert fu.get_by_test_id("fusa-verdict").get_attribute("aria-label") == "Passed"
     page.wait_for_selector(".backend-log :text('Check FuSa – Decoder Test on Capture_Camera › Front: passed in 22 ms')")
     page.screenshot(path=f"{OUT}/run_fusa.png")

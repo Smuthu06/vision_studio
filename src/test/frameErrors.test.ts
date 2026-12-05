@@ -22,3 +22,21 @@ describe("frame errors (Frame Analysis Worker)", () => {
     expect(mergeFrameErrors([a, b]).map((r) => `${r.channel}:${r.error}`)).toEqual(["ch1:B: 2", "ch0:A: 1", "ch1:C: 3"]);
   });
 });
+
+import { fusaData, parseFusaReply } from "../core/fusa";
+describe("Reaction FuSa reply", () => {
+  it("reads fusa_time, status and the data bytes", () => {
+    const r = parseFusaReply('{"fusa_time":22,"status":"passed","data":"DEBA","code":200}');
+    expect([r.time, r.status, r.data, r.pass]).toEqual([22, "passed", "0xDE, 0xBA", true]);
+    expect(parseFusaReply('{"fusa_time":40,"status":"failed","data":"","code":200}').pass).toBe(false);
+    expect(parseFusaReply('{"code":500,"message":"worker not running"}')).toMatchObject({ pass: false, message: "worker not running" });
+  });
+  it("shows the data as hex bytes", () => {
+    expect(fusaData("DEBA")).toBe("0xDE, 0xBA");
+    expect(fusaData("0xDE,0xBA")).toBe("0xDE, 0xBA");
+    expect(fusaData("de ba 1")).toBe("0xDE, 0xBA, 0x01");
+    expect(fusaData([222, 186])).toBe("0xDE, 0xBA");
+    expect(fusaData("ABC")).toBe("ABC");
+    expect(fusaData(null)).toBe("");
+  });
+});
