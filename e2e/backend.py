@@ -87,6 +87,10 @@ def start_and_run(page):
 with sync_playwright() as p:
     b = p.chromium.launch()
     page = b.new_page(viewport={"width": 1440, "height": 900})
+    PENDING = {}
+    page.on("request", lambda r: PENDING.__setitem__(id(r), (r.url, r.post_data, time.time())) if "/api/" in r.url else None)
+    page.on("requestfinished", lambda r: PENDING.pop(id(r), None))
+    page.on("requestfailed", lambda r: PENDING.pop(id(r), None))
     page.on("console", lambda m: m.type == "error" and "502" not in m.text and errors.append(m.text))
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(URL)
@@ -505,7 +509,16 @@ with sync_playwright() as p:
                                                                           "line_position": 3, "number_of _frame": 2}}, commands()[-1]
     # Frame Analysis: FPS, Frame Counter, Width, Height from the measurement log
     page.locator(".run-page", has_text="Frame Analysis").click()
-    page.wait_for_function("() => /points of Front VC0/.test(document.querySelector('[data-testid=frames-meta]').innerText)", timeout=25000)
+    try:
+        page.wait_for_function("() => /points of Front VC0/.test(document.querySelector('[data-testid=frames-meta]').innerText)", timeout=25000)
+    except Exception:
+        print("DEBUG meta", page.locator("[data-testid=frames-meta]").all_inner_texts(), page.locator(".run-page.on").all_inner_texts())
+        print("DEBUG last cmds", commands()[-6:])
+        now = time.time()
+        print("DEBUG pending", [(u.split("/api/")[-1], (d or "")[:120], round(now - t, 1)) for u, d, t in PENDING.values()])
+        print("DEBUG fake log", open(os.environ.get("FAKE_NATS_LOG", "/dev/null"), encoding="utf-8", errors="replace").read()[-3000:])
+        page.screenshot(path="/tmp/dbg_frames.png")
+        raise
     # one query per signal: device = Channel Name, units = FrameRate / FPGACounter / Width / Height, LIMIT 500
     qs = sorted(c["payload"]["query"] for c in commands() if c["subject"] == "vision.measurements.query_measurements" and "Frame_Measurement" in c["payload"]["query"])
     for units in ("FrameRate", "FPGACounter", "Width", "Height"):
