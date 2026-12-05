@@ -714,5 +714,6 @@ entry in `SECTION_REGISTRY` (`src/ui/Editor.tsx`).
   (`Lenght`, `lenghtHash`, `slaveAdress`, `registerAdress`, `"Little Indian"`) and the
   lower-case `passthroughMode` hardware key.
 * Unknown keys are preserved.
-* The corporate email domain is `CORPORATE_EMAIL_DOMAIN` in `src/core/schema.ts`. A
-  mismatch is a warning, not an error.
+* Email Address: any domain, in the form `abc.yu@xyz.com` (`RE_EMAIL` in `src/core/schema.ts`).
+  Author: a short name (`smuthusa`) or a full name with single spaces (`Muthu Samy`), up to 64
+  characters (`RE_AUTHOR`).

@@ -6,7 +6,7 @@
  * minus keys represented by child nodes.  Unknown keys are preserved.
  */
 import {
-  BIT_MODES, BYTE_ORDERS, CORPORATE_EMAIL_DOMAIN, CRC_ALGORITHMS, DEFAULT_SCHEMA_VERSION, EL_FAULT_MODES,
+  BIT_MODES, BYTE_ORDERS, CRC_ALGORITHMS, DEFAULT_SCHEMA_VERSION, EL_FAULT_MODES,
   EL_OPERATIONS, ERROR, FEATURES, FEATURE_DATALOGGER, FEATURE_FAULTINJECTION, FRAME_OUTPUT_NAMES,
   GPIO_DIRECTIONS, GPIO_PINS, HW_KEY_CAPTURE, HW_KEY_PASSTHROUGH, I2C_ACK_NACK, I2C_COMMAND_TYPES,
   FI_KEYS_PASSTHROUGH, FI_KEY_REACTION, I2C_REG_MODES, RA_OPERATORS, RA_WORKER_LABELS, RA_WORKERS, LINK_OPTIONS, MODE_CAPTURE, MODE_PASSTHROUGH, MONITOR_MODES, PACKET_FORMATS, PROJECT_MODES,
@@ -423,8 +423,8 @@ export const DEFS: Record<NodeType, NodeDef> = {
     fields: [
       { key: "project", label: "Project Name", pattern: RE_PROJECT_NAME, hint: "may only contain letters, digits and underscores", help: "e.g. ADAS_Vision_Project_Sample" },
       { key: "version", label: "Version", pattern: RE_VERSION, hint: "must have the form V.<major>.<minor>.<patch>, e.g. V.1.0.0", help: "Format V.x.y.z, e.g. V.1.0.0" },
-      { key: "author", label: "Author", pattern: RE_AUTHOR, hint: "must be a short user name (letters, digits, _ . -)", help: "User identifier, e.g. engineer_user", placeholder: "engineer_user" },
-      { key: "emailAddress", label: "Email Address", pattern: RE_EMAIL, hint: "is not a valid email address", help: `Corporate email, e.g. engineer@${CORPORATE_EMAIL_DOMAIN || "company.com"}`, placeholder: `name@${CORPORATE_EMAIL_DOMAIN || "company.com"}` },
+      { key: "author", label: "Author", pattern: RE_AUTHOR, hint: "must be a short name (e.g. smuthusa) or a full name with single spaces (e.g. Muthu Samy)", help: "Short name or full name, e.g. smuthusa or Muthu Samy", placeholder: "Short name or full name" },
+      { key: "emailAddress", label: "Email Address", pattern: RE_EMAIL, hint: "must have the form name@domain.com (e.g. abc.yu@xyz.com)", help: "Email address, e.g. abc.yu@xyz.com", placeholder: "abc.yu@xyz.com" },
       { key: "date", label: "Date", pattern: RE_DATE, hint: "must be DD/MM/YYYY or DD-MM-YYYY", help: "Creation / revision date (DD-MM-YYYY or DD/MM/YYYY)" },
       { key: "schemaVersion", label: "Schema Version", pattern: RE_SEMVER, hint: "must be a semantic version, e.g. 1.0.0", help: "Schema specification version (default 1.0.0)" },
     ],
@@ -435,9 +435,6 @@ export const DEFS: Record<NodeType, NodeDef> = {
       const out: Issue[] = [];
       const d = n.params.date;
       if (typeof d === "string" && RE_DATE.test(d) && !isRealDate(d)) out.push(issue(ERROR, `Date '${d}' is not a valid calendar date`, n, { field: "date" }));
-      const e = n.params.emailAddress;
-      if (CORPORATE_EMAIL_DOMAIN && typeof e === "string" && RE_EMAIL.test(e) && !e.toLowerCase().endsWith("@" + CORPORATE_EMAIL_DOMAIN))
-        out.push(issue(WARNING, `Email Address should be a corporate address (*@${CORPORATE_EMAIL_DOMAIN})`, n, { field: "emailAddress" }));
       // Missing sections are not validation issues – the build guide tracks what is left to add.
       return out;
     },
@@ -703,8 +700,8 @@ export const DEFS: Record<NodeType, NodeDef> = {
     fields: [
       { key: "applicationName", label: "Application Name", pattern: RE_PROJECT_NAME, hint: "may only contain letters, digits and underscores", help: "Name of the tester application, e.g. Nissan_ADAS_8MP_TESTER" },
       { key: "version", label: "Version", pattern: RE_VERSION, hint: "must have the form V.<major>.<minor>.<patch>, e.g. V.1.0.0", help: "Format V.x.y.z, e.g. V.1.0.0" },
-      { key: "author", label: "Author", pattern: RE_AUTHOR, hint: "must be a short user name (letters, digits, _ . -)", help: "User identifier, e.g. smuthusa", placeholder: "engineer_user" },
-      { key: "emailAddress", label: "Email Address", pattern: RE_EMAIL, hint: "is not a valid email address", help: `Corporate email, e.g. engineer@${CORPORATE_EMAIL_DOMAIN || "company.com"}`, placeholder: `name@${CORPORATE_EMAIL_DOMAIN || "company.com"}` },
+      { key: "author", label: "Author", pattern: RE_AUTHOR, hint: "must be a short name (e.g. smuthusa) or a full name with single spaces (e.g. Muthu Samy)", help: "Short name or full name, e.g. smuthusa or Muthu Samy", placeholder: "Short name or full name" },
+      { key: "emailAddress", label: "Email Address", pattern: RE_EMAIL, hint: "must have the form name@domain.com (e.g. abc.yu@xyz.com)", help: "Email address, e.g. abc.yu@xyz.com", placeholder: "abc.yu@xyz.com" },
       { key: "date", label: "Date", pattern: RE_DATE, hint: "must be DD/MM/YYYY or DD-MM-YYYY", help: "Creation / revision date (DD/MM/YYYY or DD-MM-YYYY)" },
       { key: "project", label: "Project Configuration", help: "The project JSON (in the project configuration folder) whose modes and camera models this tester uses; saved as project { name, version }", source: "projectFiles", strict: true, embedded: "project" },
     ],
@@ -726,9 +723,6 @@ export const DEFS: Record<NodeType, NodeDef> = {
     },
     checks: (n) => {
       const out: Issue[] = [];
-      const e = n.params.emailAddress;
-      if (CORPORATE_EMAIL_DOMAIN && typeof e === "string" && RE_EMAIL.test(e) && !e.toLowerCase().endsWith("@" + CORPORATE_EMAIL_DOMAIN))
-        out.push(issue(WARNING, `Email Address should be a corporate address (*@${CORPORATE_EMAIL_DOMAIN})`, n, { field: "emailAddress" }));
       const d = n.params.date;
       if (typeof d === "string" && RE_DATE.test(d) && !isRealDate(d)) out.push(issue(ERROR, `Date '${d}' is not a valid calendar date`, n, { field: "date" }));
       return out;

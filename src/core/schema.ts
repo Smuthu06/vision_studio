@@ -15,7 +15,6 @@ export type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-an
 // --------------------------------------------------------------------------
 // Enumerations from the specification
 // --------------------------------------------------------------------------
-export const CORPORATE_EMAIL_DOMAIN = "company.com"; // "" disables the domain warning
 export const DEFAULT_SCHEMA_VERSION = "1.0.0";
 
 export const MODE_CAPTURE = "CaptureMode";
@@ -72,8 +71,10 @@ export const BIT_MODES = ["8-Bit", "16-Bit"];
 export const RE_PROJECT_NAME = /^[A-Za-z0-9_]+$/;
 export const RE_VERSION = /^V\.\d+\.\d+\.\d+$/;
 export const RE_SEMVER = /^\d+\.\d+\.\d+$/;
-export const RE_AUTHOR = /^[A-Za-z0-9_.-]{1,32}$/;
-export const RE_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+/** A short name ("smuthusa") or a full name with single spaces ("Muthu Samy"); letters of any language. */
+export const RE_AUTHOR = /^(?=.{1,64}$)[\p{L}\p{N}_.'-]+(?: [\p{L}\p{N}_.'-]+)*$/u;
+/** name@domain.tld, e.g. abc.yu@xyz.com: dot-separated parts, no domain restriction. */
+export const RE_EMAIL = /^[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
 export const RE_IDENT = /^[A-Za-z0-9_.-]+$/;
 export const RE_DATE = /^(\d{2})[/-](\d{2})[/-](\d{4})$/;
 const HEX_TOKEN = "(?:0[xX])?[0-9A-Fa-f]+";

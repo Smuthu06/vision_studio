@@ -7,7 +7,7 @@ import {
   type CNode, type ConfigDocument,
 } from "../core/model";
 import { computeSteps } from "../core/guide";
-import { coerceValue, parseIntList, parseIntStrict } from "../core/schema";
+import { coerceValue, parseIntList, parseIntStrict, RE_AUTHOR, RE_EMAIL } from "../core/schema";
 
 const SAMPLE = JSON.parse(fs.readFileSync(path.join(__dirname, "../../samples/ADAS_Vision_Project_Sample.json"), "utf8"));
 // canonical reference JSON = sample without the extras (header output + monitoring)
@@ -50,7 +50,7 @@ describe("validation", () => {
   });
   it.each([
     ["version", "1.0.0", "V.<major>"], ["project", "bad name!", "letters, digits"], ["date", "2026-01-01", "DD/MM/YYYY"],
-    ["date", "31-02-2026", "not a valid calendar date"], ["emailAddress", "x", "not a valid email"], ["author", "", "required"],
+    ["date", "31-02-2026", "not a valid calendar date"], ["emailAddress", "x", "name@domain.com"], ["author", "", "required"],
   ])("project %s=%s", (field, value, frag) => {
     const doc = documentFromJson(CANONICAL);
     doc.root.params[field] = value;
@@ -58,11 +58,17 @@ describe("validation", () => {
     expect(e.length).toBeGreaterThan(0);
     expect(e[0].message).toContain(frag);
   });
-  it("non-corporate email is a warning", () => {
+  it("email: any domain in the form name@domain.com", () => {
+    for (const ok of ["abc.yu@xyz.com", "a@gmail.com", "first.last-2@sub.example.co.in", "x_y+tag@a-b.org"]) expect(RE_EMAIL.test(ok), ok).toBe(true);
+    for (const bad of ["abc", "abc@", "@xyz.com", "abc.yu@xyz", "abc..yu@xyz.com", ".abc@xyz.com", "abc.@xyz.com", "abc yu@xyz.com", "abc@xyz..com", "abc@-xyz.com", "abc@xyz.c"])
+      expect(RE_EMAIL.test(bad), bad).toBe(false);
     const doc = documentFromJson(CANONICAL);
-    doc.root.params.emailAddress = "a@gmail.com";
-    expect(issues(doc, "warning").some((i) => i.field === "emailAddress")).toBe(true);
-    expect(issues(doc, "error")).toEqual([]);
+    doc.root.params.emailAddress = "abc.yu@xyz.com";
+    expect(issues(doc).filter((i) => i.field === "emailAddress")).toEqual([]);
+  });
+  it("author: short name or full name with spaces", () => {
+    for (const ok of ["smuthusa", "engineer_user", "Muthu Samy", "Muthu K. Samy", "José Müller", "O'Neil", "a.b-c"]) expect(RE_AUTHOR.test(ok), ok).toBe(true);
+    for (const bad of [" Muthu", "Muthu ", "Muthu  Samy", "a@b", "x".repeat(65), "name!"]) expect(RE_AUTHOR.test(bad), bad).toBe(false);
   });
   it("camera ranges and enums", () => {
     const doc = documentFromJson(CANONICAL);

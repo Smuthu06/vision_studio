@@ -98,12 +98,12 @@ export const FIELD_DOCS: Record<NodeType, Record<string, InputDoc>> = {
       tip: "Suggested convention: raise major for changes that need different bench hardware, minor for added cameras or channels, patch for corrected values.",
     },
     author: {
-      doc: "User identifier of the engineer who created or last revised the configuration.",
-      example: "engineer_user",
+      doc: "The engineer who created or last revised the configuration: a short name or a full name with spaces.",
+      example: "Muthu Samy",
     },
     emailAddress: {
-      doc: "Corporate email address of the author, used as the contact for questions about this configuration.",
-      example: "engineer@company.com",
+      doc: "Email address of the author, used as the contact for questions about this configuration. Any domain, in the form name@domain.com.",
+      example: "abc.yu@xyz.com",
       tip: "Addresses outside the corporate domain are accepted but produce a warning.",
     },
     date: {
@@ -234,8 +234,8 @@ export const FIELD_DOCS: Record<NodeType, Record<string, InputDoc>> = {
   tester: {
     applicationName: { doc: "Name of the tester application (applicationName). Together with the version it forms the file name <Application Name>_v<version>.json in the tester configuration folder. It is also written as serviceName, which the schema requires.", example: "Nissan_ADAS_8MP_TESTER", tip: "Letters, digits and underscores only." },
     version: { doc: "Version of this tester configuration. Changing it and saving writes a new file and keeps the old one.", example: "V.1.0.0" },
-    author: { doc: "User identifier of the engineer who created or last revised the tester configuration.", example: "smuthusa" },
-    emailAddress: { doc: "Contact email of the author.", example: "user@valeo.com" },
+    author: { doc: "The engineer who created or last revised the tester configuration: a short name or a full name with spaces.", example: "Muthu Samy" },
+    emailAddress: { doc: "Contact email of the author, in the form name@domain.com.", example: "abc.yu@xyz.com" },
     date: { doc: "Creation or revision date of the tester configuration.", example: "16/09/2026" },
     project: { doc: "The project configuration (JSON in the project configuration folder) this tester is for. Its modes, camera models, hardware, frame information and I2C monitoring fill the tester; the file stores it as project { name, version }.", example: "sample_v1.0.0.json", tip: "Choosing another project re-checks every mode and camera model against it." },
   },
