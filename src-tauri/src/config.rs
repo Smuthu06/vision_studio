@@ -107,7 +107,7 @@ fn parse_mode(v: &str) -> Option<Mode> {
 }
 
 /// Strip an inline comment (`; …` or `# …` preceded by whitespace) and surrounding quotes.
-fn clean_value(raw: &str) -> String {
+pub(crate) fn clean_value(raw: &str) -> String {
     let mut end = raw.len();
     let bytes = raw.as_bytes();
     for i in 0..bytes.len() {

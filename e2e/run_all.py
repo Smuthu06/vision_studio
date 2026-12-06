@@ -224,8 +224,17 @@ def backend() -> None:
         ENV.pop("FAKE_NATS_LOG", None)
 
 
+def branding() -> None:
+    step("branding.ini: application name, subtitle and icon")
+    b = bench("branding")
+    (b / "branding").mkdir()
+    shutil.copy2(ROOT / "src-tauri" / "icons" / "128x128.png", b / "branding" / "logo.png")
+    (b / "branding.ini").write_text("[branding]\nname = ACME Camera Lab\nsubtitle = Bench Setup\nicon = branding/logo.png\n", encoding="utf-8")
+    py("e2e/branding.py", serve(b), SHOTS)
+
+
 SUITES = {"flow": static_web, "project_folder": project_folder, "bench_settings": bench_settings,
-          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic}
+          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic, "branding": branding}
 
 
 def main() -> None:

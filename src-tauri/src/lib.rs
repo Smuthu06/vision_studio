@@ -5,6 +5,7 @@
 //!   mode = web      → the embedded UI is served over HTTP and opened in the browser;
 //!                     a tray icon offers "Open in browser" and "Quit".
 
+mod branding;
 mod config;
 mod manual;
 mod nats;
@@ -14,6 +15,7 @@ mod shm;
 mod ui_config;
 mod web;
 
+use branding::Branding;
 use config::{Config, Mode, MIN_HEIGHT, MIN_WIDTH};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -123,6 +125,16 @@ async fn shm_read(app: tauri::AppHandle, sizes: Vec<(u32, u32)>) -> tauri::ipc::
 
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
+/// The application's name, subtitle and icon (branding.ini). Also gives the calling window the
+/// branding icon (the pop-out window is created by the page, so it asks for it here).
+#[tauri::command]
+fn branding_info(window: tauri::WebviewWindow, b: State<'_, Arc<Branding>>) -> serde_json::Value {
+    if let Some(icon) = b.native_icon() {
+        let _ = window.set_icon(icon);
+    }
+    b.to_json()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     snap_env::fix(); // Linux: started from a snap terminal (VS Code snap) → restart without its GTK paths
@@ -138,12 +150,18 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, shm_read])
+        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, shm_read, branding_info])
         .setup(move |app| {
             let mut extra = Vec::new();
             if let Ok(d) = app.path().app_config_dir() { extra.push(d); }
             if let Ok(d) = app.path().resource_dir() { extra.push(d); }
             let cfg = config::load(&args, &extra);
+            let brand = Arc::new(branding::load(&args, &extra));
+            match &brand.source {
+                Some(p) => eprintln!("{}: branding from {}", brand.name, p.display()),
+                None => eprintln!("{}: no branding.ini found, using the built-in name and icon", brand.name),
+            }
+            app.manage(brand.clone());
             match &cfg.source {
                 Some(p) => eprintln!("Vision Studio: using {}", p.display()),
                 None => eprintln!("Vision Studio: no INI file found, using defaults"),
@@ -163,14 +181,22 @@ pub fn run() {
             eprintln!("Vision Studio: live image from shared memory {}", cfg.shared_memory);
             app.manage(manuals);
             match cfg.mode {
-                Mode::Desktop => open_desktop_window(app, &cfg)?,
-                Mode::Web => start_web_mode(app, &cfg)?,
+                Mode::Desktop => open_desktop_window(app, &cfg, &brand)?,
+                Mode::Web => start_web_mode(app, &cfg, &brand)?,
+            }
+            if !brand.warnings.is_empty() {
+                let file = brand.source.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "the command line".into());
+                app.dialog()
+                    .message(format!("Some branding settings in {file} were ignored:\n\n• {}", brand.warnings.join("\n• ")))
+                    .title(format!("{} branding", brand.name))
+                    .kind(MessageDialogKind::Warning)
+                    .show(|_| {});
             }
             if !cfg.warnings.is_empty() {
                 let file = cfg.source.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "the command line".into());
                 app.dialog()
                     .message(format!("Some settings in {file} were ignored:\n\n• {}", cfg.warnings.join("\n• ")))
-                    .title("Vision Studio configuration")
+                    .title(format!("{} configuration", brand.name))
                     .kind(MessageDialogKind::Warning)
                     .show(|_| {});
             }
@@ -207,50 +233,54 @@ fn close_backend(handle: &tauri::AppHandle) {
     }
 }
 
-fn open_desktop_window(app: &mut App, cfg: &Config) -> tauri::Result<()> {
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("Vision Studio")
+fn open_desktop_window(app: &mut App, cfg: &Config, brand: &Branding) -> tauri::Result<()> {
+    let mut w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title(&brand.name)
         .inner_size(cfg.width, cfg.height)
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
         .center()
         .maximized(cfg.maximized)
-        .disable_drag_drop_handler() // let the page handle dropped JSON files
-        .build()?;
+        .disable_drag_drop_handler(); // let the page handle dropped JSON files
+    if let Some(icon) = brand.native_icon() {
+        w = w.icon(icon)?;
+    }
+    w.build()?;
     Ok(())
 }
 
-fn start_web_mode(app: &mut App, cfg: &Config) -> tauri::Result<()> {
+fn start_web_mode(app: &mut App, cfg: &Config, brand: &Branding) -> tauri::Result<()> {
+    let name = brand.name.clone();
     let url = cfg.url();
     let store = app.state::<Arc<Store>>().inner().clone();
     let folders = app.state::<Arc<Folders>>().inner().clone();
     let nats = app.state::<Arc<nats::Nats>>().inner().clone();
     let manuals = app.state::<Arc<manual::Manuals>>().inner().clone();
-    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone()) {
+    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone()) {
         let handle = app.handle().clone();
         app.dialog()
-            .message(format!("{msg}\n\nChange [web] port in the INI file (or close the program using it) and start Vision Studio again."))
-            .title("Vision Studio – web mode")
+            .message(format!("{msg}\n\nChange [web] port in the INI file (or close the program using it) and start {name} again."))
+            .title(format!("{name} – web mode"))
             .kind(MessageDialogKind::Error)
             .show(move |_| handle.exit(1));
         return Ok(());
     }
-    eprintln!("Vision Studio: web mode on {url}");
+    eprintln!("{name}: web mode on {url}");
 
-    let open_item = MenuItem::with_id(app, "open", "Open Vision Studio in browser", true, None::<&str>)?;
+    let open_item = MenuItem::with_id(app, "open", format!("Open {name} in browser"), true, None::<&str>)?;
     let addr_item = MenuItem::with_id(app, "addr", format!("Serving {url}"), false, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", "Quit Vision Studio", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", format!("Quit {name}"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&addr_item, &open_item, &PredefinedMenuItem::separator(app)?, &quit_item])?;
     let tray_url = url.clone();
     let mut tray = TrayIconBuilder::with_id("vision-studio")
-        .tooltip(format!("Vision Studio – web mode – {url}"))
+        .tooltip(format!("{name} – web mode – {url}"))
         .menu(&menu)
         .on_menu_event(move |app, event| match event.id.as_ref() {
             "open" => { let _ = open::that_detached(&tray_url); }
             "quit" => app.exit(0),
             _ => {}
         });
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
+    if let Some(icon) = brand.native_icon().or_else(|| app.default_window_icon().cloned()) {
+        tray = tray.icon(icon);
     }
     if let Err(e) = tray.build(app) {
         // e.g. a Linux desktop without a status tray: the server keeps running

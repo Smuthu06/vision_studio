@@ -30,6 +30,7 @@
     ],
     "resources": {
       "../config/vision-studio.ini": "vision-studio.ini",
+      "../config/branding.ini": "branding.ini",
       "../config/ui_config.json": "ui_config.json",
       "../docs/user manual/Vision_Studio_User_Manual_EN.pdf": "manual/Vision_Studio_User_Manual_EN.pdf",
       "../docs/user manual/Vision_Studio_User_Manual_ZH-CN.pdf": "manual/Vision_Studio_User_Manual_ZH-CN.pdf",

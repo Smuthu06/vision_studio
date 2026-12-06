@@ -1119,3 +1119,4 @@ textarea.fusa-ro { font-family: var(--mono, monospace); font-size: 12px; resize:
 .fi-result.ok { color: var(--ok); }
 .fi-result.err { color: var(--err); font-weight: 600; }
 .fi-buttons { display: flex; gap: 10px; }
+.app-logo { object-fit: contain; border-radius: 6px; flex: none; }

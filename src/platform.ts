@@ -6,6 +6,7 @@
  */
 import { decodeLiveFrame, type LiveFrame } from "./core/vision";
 import { popoutUrl, type PopoutInfo, type PopoutMessage } from "./core/popout";
+import { appName } from "./branding";
 
 export const isDesktop: boolean = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 export const platformName = isDesktop ? "Desktop" : "Web";
@@ -415,11 +416,11 @@ export async function natsRequest(subject: string, payload: string): Promise<Nat
       });
       const body = await r.json().catch(() => null);
       if (r.ok && body && typeof body.payload === "string") return { ok: true, reply: body };
-      if (r.status === 404 || !body) return { ok: false, failure: { kind: "unavailable", message: "No Vision Studio backend: start the program (desktop or web mode) to use Start" } };
+      if (r.status === 404 || !body) return { ok: false, failure: { kind: "unavailable", message: `No ${appName()} backend: start the program (desktop or web mode) to use Start` } };
       return failure(body, `HTTP ${r.status}`);
     } catch (e) {
       if (ctl.signal.aborted) return "lost";
-      return { ok: false, failure: { kind: "unavailable", message: `No Vision Studio backend: ${(e as Error).message}` } };
+      return { ok: false, failure: { kind: "unavailable", message: `No ${appName()} backend: ${(e as Error).message}` } };
     } finally {
       window.clearTimeout(timer);
     }
@@ -427,7 +428,7 @@ export async function natsRequest(subject: string, payload: string): Promise<Nat
   let r = await attempt();
   if (r === "lost" && READ_ONLY_SUBJECTS.has(subject)) r = await attempt();
   return r === "lost"
-    ? { ok: false, failure: { kind: "timeout", message: `Vision Studio's web server did not answer within ${Math.round(webDeadlineMs() / 1000)} s – try again` } }
+    ? { ok: false, failure: { kind: "timeout", message: `${appName()}'s web server did not answer within ${Math.round(webDeadlineMs() / 1000)} s – try again` } }
     : r;
 }
 
@@ -456,7 +457,7 @@ export async function openManual(code: string): Promise<void> {
     return;
   }
   const tab = window.open(`api/manual/${encodeURIComponent(code)}`, "_blank");
-  if (!tab) throw new Error("The browser blocked the new tab. Allow pop-ups for Vision Studio and try again.");
+  if (!tab) throw new Error(`The browser blocked the new tab. Allow pop-ups for ${appName()} and try again.`);
   tab.opener = null;
 }
 
@@ -505,8 +506,8 @@ export function natsSubscribe(subject: string, on: (e: NatsSubEvent) => void): (
     try { on(JSON.parse(m.data) as NatsSubEvent); } catch { /* not ours */ }
   };
   es.onerror = () => on({ type: "error", message: es.readyState === EventSource.CLOSED
-    ? "no live data: this page has no Vision Studio program behind it"
-    : "the live connection to Vision Studio was interrupted – reconnecting…" });
+    ? `no live data: this page has no ${appName()} program behind it`
+    : `the live connection to ${appName()} was interrupted – reconnecting…` });
   return () => es.close();
 }
 
@@ -532,7 +533,7 @@ export async function loadImageFile(path: string): Promise<string> {
   }
   const r = await fetch(`api/image?path=${encodeURIComponent(path)}`, { cache: "no-store" });
   if (!r.ok) throw new Error(r.status === 404 && !(r.headers.get("content-type") ?? "").includes("text/plain")
-    ? "This page has no Vision Studio program behind it to read the image" : (await r.text()) || `HTTP ${r.status}`);
+    ? `This page has no ${appName()} program behind it to read the image` : (await r.text()) || `HTTP ${r.status}`);
   return URL.createObjectURL(await r.blob());
 }
 
@@ -555,7 +556,7 @@ export async function readLiveFrame(sizes: Array<[number, number]>): Promise<Liv
   }
   const r = await fetch(`api/shm?sizes=${encodeURIComponent(sizes.map(([w, h]) => `${w}x${h}`).join(","))}`, { cache: "no-store" });
   if (!r.ok) throw new Error(r.status === 404 && !(r.headers.get("content-type") ?? "").includes("text/plain")
-    ? "This page has no Vision Studio program behind it to read the live image" : (await r.text()) || `HTTP ${r.status}`);
+    ? `This page has no ${appName()} program behind it to read the live image` : (await r.text()) || `HTTP ${r.status}`);
   if ((r.headers.get("content-type") ?? "").includes("application/json")) {   // no frame (yet): {"error": "…"}
     const body = await r.json().catch(() => ({}));
     throw new Error(String(body?.error ?? "no live image"));

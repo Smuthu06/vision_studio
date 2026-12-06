@@ -31,6 +31,7 @@ import {
 } from "./core/vision";
 import { Editor, type FocusRequest } from "./ui/Editor";
 import { AppLogo, Icon } from "./ui/icons";
+import { appName, useBranding } from "./branding";
 import { Menu, OverlayProvider, useOverlay, type MenuItem, type MenuState } from "./ui/overlays";
 import { BottomPanel, BuildGuide, type BottomTab } from "./ui/Panels";
 import { Tree } from "./ui/Tree";
@@ -56,7 +57,6 @@ import { newFusa, type FusaState } from "./ui/FusaPanels";
 const SAMPLE_NAME = configFileName(documentFromJson(sample).root);
 const KIND_LABEL: Record<"project" | "tester", string> = { project: "project", tester: "tester" };
 
-const APP = "Vision Studio";
 const DRAFT_KEY = "vision-studio.draft";
 /** Document changes refused in Run mode (opening / closing another configuration ends the run instead). */
 const LOCKED_ACTIONS = new Set<Action["type"]>(["mutate", "mutateDoc", "add", "delete", "duplicate", "undo", "redo"]);
@@ -77,6 +77,7 @@ export default function App() {
 }
 
 function Studio() {
+  const brand = useBranding();
   const { confirm, toast } = useOverlay();
   const { state, dispatch: storeDispatch, mutate: storeMutate } = useAppStore(() => initialState()); // nothing open until the user chooses
   // Run mode (after Start): the configuration is locked – document changes are refused with a notice
@@ -295,8 +296,8 @@ function Studio() {
   useEffect(() => { setActiveInput(null); }, [state.selectedId]);
 
   useEffect(() => {
-    setWindowTitle(state.open ? `${state.dirty ? "● " : ""}${state.fileName ?? "Untitled"} — ${APP}` : APP);
-  }, [state.dirty, state.fileName, state.open]);
+    setWindowTitle(state.open ? `${state.dirty ? "● " : ""}${state.fileName ?? "Untitled"} — ${brand.name}` : brand.name);
+  }, [state.dirty, state.fileName, state.open, brand.name]);
 
   useEffect(() => { // autosave a recovery draft (never blocks the UI)
     if (!state.dirty || !state.open) return;
@@ -501,7 +502,7 @@ function Studio() {
     setBottomTab("backend");
     const reply = await command("Stop", TOPIC.stop, {});
     setRun("idle");
-    log({ level: "info", title: reply?.ok ? "Stopped" : "Stopped in Vision Studio – the backend did not confirm" });
+    log({ level: "info", title: reply?.ok ? "Stopped" : `Stopped in ${appName()} – the backend did not confirm` });
     if (reply?.ok) toast(`Stopped – backend: ${reply.message}`, "success");
   };
 
@@ -1278,10 +1279,10 @@ function Studio() {
         const r = await confirm({
           title: "Can't save to the configurations folder", confirmLabel: "Download a copy instead",
           message: folder
-            ? <>This page was opened as <code>{location.host}</code>, which Vision Studio does not treat as this PC, so it
-                may not write to <code>{folder.dir}</code>. Open <code>{local}</code> (the address shown on the Vision
-                Studio tray icon) on the PC running Vision Studio and save again.</>
-            : <>This page is not served by Vision Studio{isDesktop ? "" : <> (it was opened from <code>{location.origin === "null" ? "a file" : location.origin}</code>)</>},
+            ? <>This page was opened as <code>{location.host}</code>, which {brand.name} does not treat as this PC, so it
+                may not write to <code>{folder.dir}</code>. Open <code>{local}</code> (the address shown on the {brand.name}
+                tray icon) on the PC running {brand.name} and save again.</>
+            : <>This page is not served by {brand.name}{isDesktop ? "" : <> (it was opened from <code>{location.origin === "null" ? "a file" : location.origin}</code>)</>},
                 so it cannot reach the {docK} configuration folder. Start <b>VisionStudio.exe</b> (mode = web in
                 VisionStudio.ini) and use the page it opens – usually <code>http://127.0.0.1:8080/</code> – then save
                 again. Saves there go to <code>configurations/{docK}_configuration</code>.</>,
@@ -1387,7 +1388,7 @@ function Studio() {
   // Help › User manual › <language>. Synchronous up to window.open (web), so the new tab isn't blocked.
   const openUserManual = (code: string) => {
     if (!isDesktop && folders.project === null) {
-      toast("The user manual opens from the Vision Studio program (desktop or web mode); this page has no Vision Studio behind it.", "error");
+      toast(`The user manual opens from the ${appName()} program (desktop or web mode); this page has no ${appName()} behind it.`, "error");
       return;
     }
     openManual(code).catch((e) => toast((e as Error).message, "error"));
@@ -1399,7 +1400,7 @@ function Studio() {
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDragOver(false); }} onDrop={onDrop}>
       {/* ------------------------------------------------ toolbar */}
       <header className="toolbar">
-        <div className="brand"><AppLogo size={26} /><div><b>{APP}</b><span>Camera Configuration Editor</span></div></div>
+        <div className="brand" data-testid="brand"><AppLogo size={26} /><div><b>{brand.name}</b>{brand.subtitle && <span>{brand.subtitle}</span>}</div></div>
         <div className="tb-group">
           <button className="tb" id="file-menu-btn" aria-haspopup="menu" onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();

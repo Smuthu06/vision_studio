@@ -82,6 +82,25 @@ Vision Studio 启动时不打开任何文件。启动画面提供：
 5. 底部面板，包含 **Problems**、**JSON Preview** 选项卡，测试台配置还有 **Backend** 选项卡。
 6. 底部的 **状态栏**：保存文件夹、错误和警告的数量以及运行状态。
 
+## 品牌：名称和图标
+
+程序旁的 `branding.ini`（或 `--branding <路径>`）设置应用程序名称、标题栏第二行和徽标。修改后请重启程序。
+
+```ini
+[branding]
+name     = ACME Camera Lab
+subtitle = Bench Setup
+icon     = branding/logo.png
+```
+
+| 键 | 含义 |
+| --- | --- |
+| `name` | 窗口标题、标题栏、开始页、浏览器标签、托盘图标和消息（默认 *Vision Studio*） |
+| `subtitle` | 标题栏第二行；留空则不显示（默认 *Camera Configuration Editor*） |
+| `icon` | 徽标文件：`.png`、`.ico`、`.svg`、`.jpg`、`.gif` 或 `.webp`，最大 2 MB，相对于 `branding.ini`。窗口、任务栏和托盘图标需要 `.png` 或 `.ico`；其他格式只在应用内显示。留空：使用内置图标 |
+
+`VisionStudio.exe` 本身的图标（资源管理器中显示）属于程序本身，不会改变。
+
 ## 使用配置树
 
 只能通过节点菜单添加、复制和删除节点。在节点上 **右键单击** 可打开菜单；当配置树获得键盘焦点时，也可以按 **Shift+F10**、菜单键或 **Insert**。菜单只提供在该位置允许的操作。

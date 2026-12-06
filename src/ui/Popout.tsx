@@ -1,3 +1,4 @@
+import { appName } from "../branding";
 /**
  * The pop-out image window: the live image (shared memory) of one virtual channel, in a window of
  * its own. Refresh Image (Single streaming mode only) is sent by the main window, so it is logged there.
@@ -17,7 +18,7 @@ export function PopoutApp({ info }: { info: PopoutInfo }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = storage.get("vision-studio.theme") === "light" ? "light" : "dark";
-    document.title = `Image – ${info.title}`;
+    document.title = `Image – ${info.title} – ${appName()}`;
     const off = popoutListen((m) => {
       if (m.type === "refreshed" && m.vcId === info.vcId) {
         setBusy(false);

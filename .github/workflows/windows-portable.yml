@@ -108,5 +108,6 @@ jobs:
             release/VisionStudio/VisionStudio.exe
             release/VisionStudio/VisionStudio.ini
             release/VisionStudio/ui_config.json
+            release/VisionStudio/branding.ini
             release/VisionStudio/README.txt
             release/VisionStudio/manual/*.pdf

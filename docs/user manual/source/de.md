@@ -112,6 +112,26 @@ Das Fenster hat sechs Bereiche:
 6. **Statusleiste** unten: Speicherordner, Anzahl der Fehler und Warnungen sowie der
    Laufzustand.
 
+## Branding: Name und Symbol
+
+`branding.ini` neben dem Programm (oder `--branding <Pfad>`) legt den Namen der Anwendung, die
+zweite Zeile der Kopfleiste und das Logo fest. Nach einer Änderung das Programm neu starten.
+
+```ini
+[branding]
+name     = ACME Camera Lab
+subtitle = Bench Setup
+icon     = branding/logo.png
+```
+
+| Schlüssel | Bedeutung |
+| --- | --- |
+| `name` | Fenstertitel, Kopfleiste, Startseite, Browser-Tab, Tray-Symbol und Meldungen (Vorgabe *Vision Studio*) |
+| `subtitle` | Zweite Zeile der Kopfleiste; leer für keine (Vorgabe *Camera Configuration Editor*) |
+| `icon` | Logodatei: `.png`, `.ico`, `.svg`, `.jpg`, `.gif` oder `.webp`, höchstens 2 MB, relativ zu `branding.ini`. Fenster-, Taskleisten- und Tray-Symbol brauchen `.png` oder `.ico`; die anderen Formate erscheinen nur in der Anwendung. Leer: das eingebaute Symbol |
+
+Das Symbol von `VisionStudio.exe` selbst (im Explorer) gehört zum Programm und ändert sich nicht.
+
 ## Arbeiten mit dem Baum
 
 Knoten werden nur über das Knotenmenü hinzugefügt, dupliziert und gelöscht. Öffnen Sie es mit

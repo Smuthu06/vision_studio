@@ -1,5 +1,6 @@
 import type { ProjectListing } from "../platform";
 import { AppLogo, Icon, NodeIcon } from "./icons";
+import { useBranding } from "../branding";
 
 /**
  * Shown when no configuration is open (at start-up and after File › Close): nothing is created
@@ -18,12 +19,13 @@ const RECENT = 6;
 const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
 
 export function StartScreen({ project, tester, onNew, onOpen, onOpenFile, onSample }: Props) {
+  const brand = useBranding();
   return (
     <div className="start" data-testid="start-screen">
       <div className="start-head">
         <AppLogo size={44} />
         <div>
-          <h1>Vision Studio</h1>
+          <h1>{brand.name}</h1>
           <p className="muted">Create or open a configuration to start.</p>
         </div>
       </div>

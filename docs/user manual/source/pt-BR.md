@@ -111,6 +111,26 @@ A janela tem seis áreas:
 6. **Barra de status** na parte de baixo: a pasta de gravação, o número de erros e avisos e o
    estado da execução.
 
+## Identidade visual: nome e ícone
+
+`branding.ini` ao lado do programa (ou `--branding <caminho>`) define o nome do aplicativo, a
+segunda linha do cabeçalho e o logotipo. Reinicie o programa após alterá-lo.
+
+```ini
+[branding]
+name     = ACME Camera Lab
+subtitle = Bench Setup
+icon     = branding/logo.png
+```
+
+| Chave | Significado |
+| --- | --- |
+| `name` | Título da janela, cabeçalho, tela inicial, aba do navegador, ícone da bandeja e mensagens (padrão *Vision Studio*) |
+| `subtitle` | Segunda linha do cabeçalho; vazio para nenhuma (padrão *Camera Configuration Editor*) |
+| `icon` | Arquivo do logotipo: `.png`, `.ico`, `.svg`, `.jpg`, `.gif` ou `.webp`, até 2 MB, relativo a `branding.ini`. O ícone da janela, da barra de tarefas e da bandeja precisa de `.png` ou `.ico`; os outros formatos aparecem só no aplicativo. Vazio: o ícone embutido |
+
+O ícone do próprio `VisionStudio.exe` (no Explorer) faz parte do programa e não muda.
+
 ## Trabalhando com a árvore
 
 Os nós são adicionados, duplicados e excluídos somente pelo menu do nó. Abra-o com um

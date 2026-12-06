@@ -1,3 +1,4 @@
+import { useBranding } from "../branding";
 /**
  * Vector icons (inline SVG, no assets).
  * Node icons: flat, classic tree-view style drawn on a 16×16 grid (crisp at 16 px, scales cleanly).
@@ -302,6 +303,9 @@ export function Icon({ name, size = 16, className, strokeWidth = 2 }: { name: Ui
   );
 }
 
+/** The application's logo: branding.ini's icon, else the built-in camera. */
 export function AppLogo({ size = 26 }: { size?: number }) {
+  const b = useBranding();
+  if (b.icon) return <img className="app-logo" src={b.icon} width={size} height={size} alt="" data-testid="app-logo" />;
   return <NodeIcon name="camera" size={size} />;
 }

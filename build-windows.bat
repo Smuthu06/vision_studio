@@ -16,6 +16,7 @@ rem
 rem  Output:  release\VisionStudio\VisionStudio.exe
 rem           release\VisionStudio\VisionStudio.ini
 rem           release\VisionStudio\ui_config.json     (dropdown lists)
+rem           release\VisionStudio\branding.ini       (application name and icon)
 rem           release\VisionStudio\manual\*.pdf       (user manuals for Help, User manual)
 rem           release\VisionStudio\README.txt
 rem           release\VisionStudio-portable.zip
@@ -153,6 +154,12 @@ if exist "%OUT%\ui_config.json" (
 ) else (
     copy /y "config\ui_config.json" "%OUT%\ui_config.json" >nul || goto :fail
 )
+rem Keep an existing branding.ini (and the logo it names): it is the site's own name and icon.
+if exist "%OUT%\branding.ini" (
+    echo        Kept existing %OUT%\branding.ini
+) else (
+    copy /y "config\branding.ini" "%OUT%\branding.ini" >nul || goto :fail
+)
 copy /y "config\README-portable.txt" "%OUT%\README.txt" >nul
 rem User manuals for Help, User manual. INI: [app] manual_dir = manual
 if not exist "%OUT%\manual" mkdir "%OUT%\manual"
@@ -177,6 +184,7 @@ echo  Done.
 echo    Program : %CD%\%OUT%\VisionStudio.exe
 echo    Settings: %CD%\%OUT%\VisionStudio.ini   ^(mode = desktop ^| web^)
 echo    Lists   : %CD%\%OUT%\ui_config.json    ^(edited in File ^> Settings^)
+echo    Brand   : %CD%\%OUT%\branding.ini      ^(application name and icon^)
 echo    Saves to: project_dir in VisionStudio.ini   ^(default configurations\project_configuration next to the exe^)
 echo    Testers : tester_dir, bitfile_dir, datalogger_dir in VisionStudio.ini
 if exist "release\VisionStudio-portable.zip" echo    Portable: %CD%\release\VisionStudio-portable.zip

@@ -1,3 +1,4 @@
+import { appName } from "../branding";
 /** Settings window: edits the option lists (catalog) behind the editor's dropdowns. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -230,7 +231,7 @@ export function SettingsWindow({ catalog, usage, initialSection = "features", on
           <section className="settings-main">
             {readOnly && (
               <div className="banner banner-warning settings-banner"><Icon name="info" size={16} />
-                <div className="banner-body">These lists come from <code>{storage?.path}</code> on the PC running Vision Studio and are read-only here.
+                <div className="banner-body">These lists come from <code>{storage?.path}</code> on the PC running {appName()} and are read-only here.
                   Changes can only be saved on that PC.</div></div>
             )}
             {storage?.error && (
@@ -270,7 +271,7 @@ export function SettingsWindow({ catalog, usage, initialSection = "features", on
           {errors.size > 0 && <span className="sev-error small"><Icon name="error" size={13} /> Fix {errors.size} entr{errors.size > 1 ? "ies" : "y"} to apply</span>}
           <button className="btn" onClick={() => void close()}>Cancel</button>
           <button className="btn btn-primary" disabled={!dirty || errors.size > 0 || readOnly} onClick={apply}
-            title={readOnly ? "Read-only: change the lists on the PC running Vision Studio" : undefined}>Apply</button>
+            title={readOnly ? `Read-only: change the lists on the PC running ${appName()}` : undefined}>Apply</button>
         </footer>
       </div>
     </div>

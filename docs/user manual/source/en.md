@@ -108,6 +108,26 @@ The window has six areas:
 6. **Status bar** at the bottom: the save folder, the number of errors and warnings, and the
    run state.
 
+## Branding: name and icon
+
+`branding.ini` next to the program (or `--branding <path>`) sets the application's name, the
+second line of the header and the logo. Restart the program after changing it.
+
+```ini
+[branding]
+name     = ACME Camera Lab
+subtitle = Bench Setup
+icon     = branding/logo.png
+```
+
+| Key | Meaning |
+| --- | --- |
+| `name` | Window title, header, start screen, browser tab, tray icon and messages (default *Vision Studio*) |
+| `subtitle` | Second line of the header; empty for none (default *Camera Configuration Editor*) |
+| `icon` | Logo file: `.png`, `.ico`, `.svg`, `.jpg`, `.gif` or `.webp`, at most 2 MB, relative to `branding.ini`. The window, taskbar and tray icon need `.png` or `.ico`; the other formats show in the app only. Empty: the built-in icon |
+
+The icon of `VisionStudio.exe` itself (shown by Explorer) is part of the program and does not change.
+
 ## Working with the tree
 
 Nodes are added, duplicated and deleted only through the node menu. Open it with a

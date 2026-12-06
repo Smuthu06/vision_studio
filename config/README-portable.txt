@@ -6,6 +6,7 @@ Files
   VisionStudio.ini   settings - keep it in the same folder as the program
   ui_config.json     dropdown lists (imagers, hardware, formats ...) - edit them
                      in Vision Studio with File > Settings
+  branding.ini       application name, subtitle and icon (logo) - see below
   README.txt         this file
 
 Choosing desktop or web mode
@@ -31,6 +32,19 @@ Choosing desktop or web mode
     VisionStudio.exe --mode web --port 9000
     VisionStudio.exe --mode web --no-browser
     VisionStudio.exe --config D:\bench\vision-studio.ini
+
+Branding (name and icon)
+  Open branding.ini in Notepad and restart the program:
+
+    [branding]
+    name     = ACME Camera Lab        window title, header, browser tab, tray
+    subtitle = Bench configuration    second line of the header (empty = none)
+    icon     = branding\logo.png      .png/.ico/.svg/.jpg/.gif/.webp, max 2 MB,
+                                      relative to branding.ini's folder
+
+  The window, taskbar and tray icon need a .png or .ico; other formats show in
+  the app only. The icon of VisionStudio.exe itself (in Explorer) is built in.
+  Another file for one run: VisionStudio.exe --branding D:\bench\branding.ini
 
 Where configurations are saved
   File > Save does not ask for a name. It writes <Project Name>_v<version>.json
