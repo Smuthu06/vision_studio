@@ -115,6 +115,45 @@ La ventana tiene seis áreas:
 6. **Barra de estado** en la parte inferior: la carpeta de guardado, el número de errores y
    advertencias, y el estado de la ejecución.
 
+## Config Manager (repositorio compartido de configuraciones)
+
+**Archivo › Config Manager…** guarda configuraciones versionadas en un repositorio compartido en
+Google Drive, para que todos los sitios usen la misma configuración controlada. El repositorio es una
+carpeta en una unidad compartida:
+`<Project Code> / <Project Name> / <Host Name> / <Version> / <Description>` contiene los archivos de
+proyecto, tester, I2C y (opcional) bit file de la FPGA, un `Readme.txt` y un `manifest.json`.
+
+| Rol | Contraseña abajo | Puede |
+| --- | --- | --- |
+| User | ninguna | explorar, leer el Readme, importar |
+| Super user | contraseña de Super user | + subir |
+| Admin | contraseña de Admin | + eliminar, cambiar contraseñas |
+
+- **Import**: abra el árbol hasta una versión, lea su Readme y presione **Import**. Los archivos se
+  copian a las carpetas de proyecto, tester, I2C y bit file de la FPGA de esta PC; los archivos que ya
+  existen se listan y solo se reemplazan tras confirmar.
+- **Upload**: complete Project Code, Project Name, Host Name, Description y Version (`1.0.0`; **Next**
+  propone la siguiente libre), elija al menos un archivo de proyecto, tester e I2C (**Add file** para
+  más; el bit file es opcional), escriba el Readme y presione **Upload**. Una versión existente no se
+  puede sobrescribir. Si algo falla a la mitad, no se conserva nada.
+- **Delete** (Admin) mueve el elemento a la papelera de Drive (recuperable durante 30 días).
+- **Passwords**: la primera vez cualquiera define las contraseñas de Admin y Super user; después solo un
+  Admin puede cambiarlas. Se guardan como hashes con sal en la carpeta `Users`, iguales para todos los sitios.
+- Cada subida agrega una fila a la hoja de Google **Configuration Index** (para Looker Studio);
+  eliminar la quita.
+
+Configuración (una vez por PC de banco): una cuenta de servicio de Google Cloud con la Drive API
+habilitada, agregada a la unidad compartida como Content manager; su clave JSON junto al programa; en el INI:
+
+```ini
+[config_manager]
+credentials    = service-account.json
+root_folder_id = <ID del enlace de la carpeta …/folders/<ID>>
+```
+
+La contraseña protege los botones; quién llega al repositorio lo decide quién tiene el archivo de clave.
+El Config Manager funciona en la PC que ejecuta el programa (también en modo web).
+
 ## Marca: nombre e ícono
 
 `branding.ini` junto al programa (o `--branding <ruta>`) define el nombre de la aplicación, la

@@ -112,6 +112,45 @@ Das Fenster hat sechs Bereiche:
 6. **Statusleiste** unten: Speicherordner, Anzahl der Fehler und Warnungen sowie der
    Laufzustand.
 
+## Config Manager (gemeinsamer Konfigurationsspeicher)
+
+**Datei › Config Manager…** hält versionierte Konfigurationen in einem gemeinsamen Speicher auf
+Google Drive, damit alle Standorte denselben, kontrollierten Stand nutzen. Der Speicher ist ein Ordner
+in einer geteilten Ablage (Shared drive):
+`<Project Code> / <Project Name> / <Host Name> / <Version> / <Description>` enthält Projekt-, Tester-,
+I2C- und (optional) FPGA-Bitdateien, eine `Readme.txt` und eine `manifest.json`.
+
+| Rolle | Passwort unten | Darf |
+| --- | --- | --- |
+| User | keins | durchsuchen, Readme lesen, importieren |
+| Super user | Super-user-Passwort | + hochladen |
+| Admin | Admin-Passwort | + löschen, Passwörter ändern |
+
+- **Import**: den Baum bis zu einer Version öffnen, Readme lesen, **Import** drücken. Die Dateien
+  werden in die Projekt-, Tester-, I2C- und FPGA-Bitdatei-Ordner dieses PCs kopiert; vorhandene Dateien
+  werden aufgelistet und erst nach Bestätigung ersetzt.
+- **Upload**: Project Code, Project Name, Host Name, Description und Version (`1.0.0`; **Next**
+  schlägt die nächste freie vor) ausfüllen, mindestens je eine Projekt-, Tester- und I2C-Datei wählen
+  (**Add file** für weitere; die FPGA-Bitdatei ist optional), Readme schreiben, **Upload** drücken.
+  Eine vorhandene Version kann nicht überschrieben werden. Scheitert etwas mittendrin, bleibt nichts zurück.
+- **Delete** (Admin) verschiebt das Gewählte in den Drive-Papierkorb (30 Tage wiederherstellbar).
+- **Passwords**: beim ersten Mal setzt jeder die Admin- und Super-user-Passwörter; danach nur ein
+  Admin. Sie liegen als gesalzene Hashes im Ordner `Users` des Speichers, für alle Standorte gleich.
+- Jeder Upload fügt dem Google Sheet **Configuration Index** eine Zeile hinzu (für Looker Studio);
+  Löschen entfernt sie.
+
+Einrichtung (einmal je Prüfstands-PC): ein Google-Cloud-Dienstkonto mit aktivierter Drive API, in der
+geteilten Ablage als Content manager eingetragen; sein JSON-Schlüssel neben dem Programm; in der INI:
+
+```ini
+[config_manager]
+credentials    = service-account.json
+root_folder_id = <ID aus dem Link des Speicherordners …/folders/<ID>>
+```
+
+Die Passwortsperre schützt die Schaltflächen; wer den Speicher überhaupt erreicht, entscheidet der
+Besitz der Schlüsseldatei. Der Config Manager arbeitet auf dem PC, auf dem das Programm läuft (auch im Web-Modus).
+
 ## Branding: Name und Symbol
 
 `branding.ini` neben dem Programm (oder `--branding <Pfad>`) legt den Namen der Anwendung, die

@@ -18,7 +18,7 @@ Needs: node + npm packages, cargo, python with `playwright` (+ `playwright insta
 """
 from __future__ import annotations
 
-import argparse, os, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request
+import argparse, json, os, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -233,8 +233,35 @@ def branding() -> None:
     py("e2e/branding.py", serve(b), SHOTS)
 
 
+def config_manager() -> None:
+    step("Config Manager: shared store on (fake) Google Drive")
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+    pub = WORK / "drive-public.pem"
+    pub.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
+    port = free_port()
+    email = "vision-cm@ctp-test.iam.gserviceaccount.com"
+    edit = lambda ini: ini + (f"\n[config_manager]\ncredentials = keys/service-account.json\nroot_folder_id = ROOT\n"
+                              f"api_base = http://127.0.0.1:{port}\ntoken_url = http://127.0.0.1:{port}/token\n")
+    b = bench("cm", fixtures=True, ini_edit=edit)
+    (b / "keys").mkdir()
+    (b / "keys" / "service-account.json").write_text(json.dumps({"type": "service_account", "client_email": email, "private_key": pem,
+                                                                  "token_uri": "https://oauth2.googleapis.com/token"}), encoding="utf-8")
+    tdir = b / "configurations" / "tester_configuration"
+    tdir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "e2e" / "fixtures" / "backend" / "Backend_Bench_v1.0.0.json", tdir)
+    log = WORK / "fake-drive.log"
+    drive = start([sys.executable, str(ROOT / "e2e" / "fake_drive.py"), str(port), str(pub), email], ROOT, log)
+    wait_http(f"http://127.0.0.1:{port}/_state", drive, log)
+    py("e2e/config_manager.py", serve(b), b, f"http://127.0.0.1:{port}", SHOTS)
+    # not set up: a bench without [config_manager]
+    py("e2e/config_manager.py", serve(bench("cm-none")), "-", "-", SHOTS)
+
+
 SUITES = {"flow": static_web, "project_folder": project_folder, "bench_settings": bench_settings,
-          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic, "branding": branding}
+          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic, "branding": branding, "cm": config_manager}
 
 
 def main() -> None:

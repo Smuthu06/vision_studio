@@ -82,6 +82,35 @@ Vision Studio 启动时不打开任何文件。启动画面提供：
 5. 底部面板，包含 **Problems**、**JSON Preview** 选项卡，测试台配置还有 **Backend** 选项卡。
 6. 底部的 **状态栏**：保存文件夹、错误和警告的数量以及运行状态。
 
+## Config Manager（共享配置库）
+
+**文件 › Config Manager…** 将带版本的配置保存在 Google Drive 上的一个共享库中，使所有站点使用相同、受控的配置。
+该库是共享云端硬盘（Shared drive）中的一个文件夹：
+`<Project Code> / <Project Name> / <Host Name> / <Version> / <Description>` 中存放项目、测试仪、I2C 和（可选）FPGA 比特文件，
+以及 `Readme.txt` 和 `manifest.json`。
+
+| 角色 | 底部密码 | 权限 |
+| --- | --- | --- |
+| User | 无 | 浏览、阅读 Readme、导入 |
+| Super user | Super user 密码 | + 上传 |
+| Admin | Admin 密码 | + 删除、修改密码 |
+
+- **Import**：在树中展开到某个版本，阅读其 Readme，按 **Import**。文件复制到本机的项目、测试仪、I2C 和 FPGA 比特文件文件夹；已存在的文件会列出，确认后才替换。
+- **Upload**：填写 Project Code、Project Name、Host Name、Description 和 Version（`1.0.0`；**Next** 给出下一个可用版本），至少选择一个项目、测试仪和 I2C 文件（**Add file** 添加更多；FPGA 比特文件可选），填写 Readme 并按 **Upload**。已存在的版本不能覆盖。中途失败时不会保留任何内容。
+- **Delete**（Admin）将所选项移到 Drive 回收站（30 天内可恢复）。
+- **Passwords**：首次由任何人设置 Admin 和 Super user 密码；之后只有 Admin 可以修改。密码以加盐哈希保存在库的 `Users` 文件夹中，所有站点共用。
+- 每次上传都会在库中的 Google 表格 **Configuration Index** 中添加一行（供 Looker Studio 使用）；删除时移除该行。
+
+设置（每台测试台 PC 一次）：一个启用了 Drive API 的 Google Cloud 服务账号，以 Content manager 身份加入共享云端硬盘；其 JSON 密钥放在程序旁边；在 INI 中：
+
+```ini
+[config_manager]
+credentials    = service-account.json
+root_folder_id = <库文件夹链接中的 ID …/folders/<ID>>
+```
+
+密码锁保护按钮；谁能访问该库由谁持有密钥文件决定。Config Manager 在运行程序的 PC 上使用（Web 模式下也是）。
+
 ## 品牌：名称和图标
 
 程序旁的 `branding.ini`（或 `--branding <路径>`）设置应用程序名称、标题栏第二行和徽标。修改后请重启程序。

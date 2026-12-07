@@ -14,7 +14,7 @@ use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 /// Start the server on a background thread. Returns an error message if the
 /// address cannot be bound (e.g. the port is already in use).
 #[allow(clippy::too_many_arguments)]
-pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>, shm_name: String, brand: Arc<crate::branding::Branding>) -> Result<(), String> {
+pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>, shm_name: String, brand: Arc<crate::branding::Branding>, cm: Arc<crate::cm::ConfigManager>) -> Result<(), String> {
     let addr = if host.contains(':') && !host.starts_with('[') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
     let server = Server::http(&addr).map_err(|e| format!("Could not start the web server on {addr}: {e}"))?;
     thread::Builder::new()
@@ -22,7 +22,9 @@ pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<St
         .spawn(move || {
             for request in server.incoming_requests() {
                 let path = request.url().split('?').next().unwrap_or("").to_string();
-                if path == "/api/branding" {
+                if let Some(op) = path.strip_prefix("/api/cm/") {
+                    handle_cm(&cm, op, request);
+                } else if path == "/api/branding" {
                     // name, subtitle and icon (data URL): every PC that can open the editor
                     let _ = request.respond(json_response(200, &brand.to_json()));
                 } else if path == "/api/ui-config" {
@@ -233,6 +235,31 @@ fn handle_nats(nats: &Nats, path: &str, mut request: Request) {
             }
         }
         _ => fail(405, "request", "Method not allowed"),
+    };
+    let _ = request.respond(response);
+}
+
+/// POST /api/cm/<op> {args} → the Config Manager's answer ({"ok":true,"value":…} or {"ok":false,"error":…}).
+/// Only from the PC running Vision Studio: it reads and writes that PC's configuration folders.
+fn handle_cm(cm: &crate::cm::ConfigManager, op: &str, mut request: Request) {
+    let peer_loopback = request.remote_addr().map(|a| is_loopback_ip(a.ip())).unwrap_or(false);
+    let host = request.headers().iter().find(|h| h.field.equiv("Host")).map(|h| h.value.as_str().to_string());
+    let local = is_local(peer_loopback, host.as_deref());
+    let marked = request.headers().iter().any(|h| h.field.equiv("X-Vision-Studio"));
+    let response = if request.method() != &Method::Post {
+        json_response(405, &serde_json::json!({ "ok": false, "error": "Method not allowed" }))
+    } else if !local || !marked {
+        json_response(403, &serde_json::json!({ "ok": false, "error": "The Config Manager works only on the PC running the program" }))
+    } else {
+        let mut body = Vec::new();
+        let read = request.as_reader().take(1024 * 1024).read_to_end(&mut body);
+        match read.ok().and_then(|_| serde_json::from_slice::<serde_json::Value>(&body).ok()) {
+            None => json_response(400, &serde_json::json!({ "ok": false, "error": "Malformed request" })),
+            Some(args) => match cm.call(op, &args) {
+                Ok(v) => json_response(200, &serde_json::json!({ "ok": true, "value": v })),
+                Err(e) => json_response(200, &serde_json::json!({ "ok": false, "error": e })),
+            },
+        }
     };
     let _ = request.respond(response);
 }

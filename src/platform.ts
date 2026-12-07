@@ -672,3 +672,23 @@ export async function popoutPost(m: PopoutMessage): Promise<void> {
   bc.postMessage(m);
   bc.close();
 }
+
+// ---------------------------------------------------------------------------------- Config Manager
+/** One Config Manager operation (shared configuration store on Google Drive); throws the store's message. */
+export async function cmCall<T = unknown>(op: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (isDesktop) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    try { return await invoke<T>("cm_call", { op, args }); }
+    catch (e) { throw new Error(typeof e === "string" ? e : (e as Error)?.message ?? String(e)); }
+  }
+  let r: Response;
+  try {
+    r = await fetch(`api/cm/${op}`, { method: "POST", headers: { "Content-Type": "application/json", "X-Vision-Studio": "1" }, body: JSON.stringify(args) });
+  } catch (e) {
+    throw new Error(`${appName()}'s web server did not answer (${(e as Error).message})`);
+  }
+  const body = (await r.json().catch(() => null)) as { ok: boolean; value?: T; error?: string } | null;
+  if (!body) throw new Error(r.status === 404 ? `This page has no ${appName()} program behind it` : `Unexpected answer (HTTP ${r.status})`);
+  if (!body.ok) throw new Error(body.error ?? "Failed");
+  return body.value as T;
+}

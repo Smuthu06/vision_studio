@@ -42,6 +42,7 @@ import { SettingsWindow } from "./ui/Settings";
 import { OpenDialog } from "./ui/OpenDialog";
 import { PickProjectDialog } from "./ui/PickProjectDialog";
 import { FlashDialog, type FlashCamera } from "./ui/FlashDialog";
+import { ConfigManagerDialog } from "./ui/ConfigManager";
 import { frameErrorPayload, mergeFrameErrors, parseFrameErrors, type FrameErrorRow } from "./core/frameErrors";
 import { newFrameErrors, type FrameErrorState } from "./ui/LogPanels";
 import { popoutStaysOpen, type PopoutInfo, type PopoutMessage } from "./core/popout";
@@ -572,8 +573,9 @@ function Studio() {
   }, [root]);
   // Camera Flashing: the camera models of the open tester and their channels
   const [flashOpen, setFlashOpen] = useState(false);
+  const [cmOpen, setCmOpen] = useState(false);
   const flashOpenRef = useRef(false);
-  flashOpenRef.current = flashOpen;
+  flashOpenRef.current = flashOpen || cmOpen;
   const flashCameras = useMemo<FlashCamera[]>(() => testerCams.map((cam) => {
     const channels: string[] = [];
     const walk = (n: CNode) => { if (n.type === "testerChannel") channels.push(String(n.params.channelName ?? "")); else n.children.forEach(walk); };
@@ -1420,6 +1422,8 @@ function Studio() {
               { kind: "separator" },
               { label: "Validate", icon: "check", shortcut: "F5", disabled: !hasDoc, hint: "Check the whole configuration", onSelect: validate },
               { kind: "separator" },
+              { label: "Config Manager…", icon: "globe", hint: "Shared configuration store: import, upload, versions", onSelect: () => setCmOpen(true) },
+              { kind: "separator" },
               { label: "Settings…", icon: "gear", shortcut: `${MOD},`, onSelect: () => setSettingsAt("features") },
               { kind: "separator" },
               { label: "Keyboard shortcuts", icon: "keyboard", onSelect: () => void confirm({ title: "Keyboard shortcuts", confirmLabel: "Close", cancelLabel: "OK", message: <Shortcuts /> }) },
@@ -1566,6 +1570,8 @@ function Studio() {
       </footer>
 
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
+      {cmOpen && <ConfigManagerDialog onClose={() => setCmOpen(false)}
+        onImported={() => { for (const k of ["project", "tester", "bitfile", "datalogger", "i2c"] as const) void refreshFolder(k); }} />}
       {flashOpen && kind === "tester" && <FlashDialog cameras={flashCameras} command={command} topic={nats?.topic} onClose={() => setFlashOpen(false)} />}
       {pickProject && <PickProjectDialog dir={pickProject.dir} files={pickProject.files} error={pickProject.error}
         onPick={createTester} onCancel={() => setPickProject(null)} />}

@@ -1120,3 +1120,60 @@ textarea.fusa-ro { font-family: var(--mono, monospace); font-size: 12px; resize:
 .fi-result.err { color: var(--err); font-weight: 600; }
 .fi-buttons { display: flex; gap: 10px; }
 .app-logo { object-fit: contain; border-radius: 6px; flex: none; }
+
+/* Config Manager (File › Config Manager) */
+.cm-backdrop { z-index: 1040; }
+.cm-dialog { width: min(1040px, calc(100vw - 32px)); height: min(760px, calc(100vh - 32px)); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.cm-store { margin-left: 6px; }
+.cm-store a { color: inherit; }
+.cm-tabs { display: flex; gap: 2px; padding: 0 14px; border-bottom: 1px solid var(--border); }
+.cm-tab { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border: 0; background: none; color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.cm-tab.on { color: var(--accent); border-bottom-color: var(--accent); }
+.cm-tab:disabled { opacity: .45; cursor: default; }
+.cm-body { flex: 1; min-height: 0; overflow: auto; }
+.cm-import { display: grid; grid-template-columns: minmax(260px, 38%) 1fr; height: 100%; min-height: 0; }
+.cm-tree-pane { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
+.cm-pane-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--border); }
+.cm-pane-head .btn { gap: 5px; }
+.cm-tree { flex: 1; overflow: auto; padding: 6px 4px; font-size: 13px; }
+.cm-row { display: flex; align-items: center; gap: 5px; height: 26px; border-radius: 6px; cursor: pointer; padding-right: 8px; white-space: nowrap; }
+.cm-row:hover { background: var(--bg-elev); }
+.cm-row.sel { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
+.cm-row > .ui-icon { color: var(--text-2); flex: none; }
+.cm-twist { width: 18px; height: 18px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--text-2); padding: 0; cursor: pointer; }
+.cm-name { overflow: hidden; text-overflow: ellipsis; }
+.cm-badge { font-size: 10px; padding: 0 6px; border-radius: 99px; border: 1px solid var(--border); color: var(--text-2); }
+.cm-detail { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 14px 18px; gap: 8px; }
+.cm-crumbs { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.cm-crumbs > span { display: flex; flex-direction: column; font-weight: 600; font-size: 13px; }
+.cm-crumbs .muted { font-weight: 400; font-size: 11px; }
+.cm-h { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+.cm-readme { margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-input); white-space: pre-wrap; font-family: inherit; font-size: 13px; max-height: 220px; overflow: auto; }
+.cm-files { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.cm-files li { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px; align-items: center; padding: 4px 2px; border-bottom: 1px solid var(--border); }
+.cm-actions { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 10px; }
+.cm-actions .btn { gap: 6px; }
+.cm-empty { padding: 28px 18px; color: var(--text-2); display: flex; gap: 8px; align-items: center; }
+.cm-error { color: var(--err); white-space: pre-wrap; }
+.cm-setup { padding: 18px 22px; max-width: 760px; }
+.cm-ini { background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 12px; }
+.cm-upload, .cm-passwords { padding: 12px 18px; display: flex; flex-direction: column; gap: 10px; }
+.cm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; }
+.cm-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cm-pathpreview { margin-top: 6px; overflow-wrap: anywhere; }
+.cm-slot { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 6px; border-bottom: 1px dashed var(--border); }
+.cm-slot:last-of-type { border-bottom: 0; }
+.cm-add { align-self: flex-start; gap: 4px; }
+.cm-readme-in { resize: vertical; font-family: inherit; min-height: 90px; }
+.cm-problems { margin: 0; padding: 8px 12px 8px 28px; border-radius: 8px; color: var(--err); background: color-mix(in srgb, var(--err) 8%, transparent); font-size: 13px; }
+.cm-note { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 12%, transparent); font-size: 13px; }
+.cm-message { padding: 8px 18px; font-size: 13px; border-top: 1px solid var(--border); white-space: pre-wrap; max-height: 120px; overflow: auto; }
+.cm-message.ok { color: var(--ok); }
+.cm-message.error { color: var(--err); }
+.cm-foot { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--border); background: var(--bg-elev); }
+.cm-foot .btn { gap: 6px; }
+.cm-pass { width: 200px; }
+.cm-role { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--border); }
+.cm-role.role-superuser { color: var(--accent); border-color: var(--accent); }
+.cm-role.role-admin { color: var(--err); border-color: var(--err); }
+.cm-confirm ul { margin: 6px 0 0; padding-left: 18px; max-height: 220px; overflow: auto; }

@@ -111,6 +111,45 @@ A janela tem seis áreas:
 6. **Barra de status** na parte de baixo: a pasta de gravação, o número de erros e avisos e o
    estado da execução.
 
+## Config Manager (repositório compartilhado de configurações)
+
+**Arquivo › Config Manager…** mantém configurações versionadas em um repositório compartilhado no
+Google Drive, para que todos os sites usem a mesma configuração controlada. O repositório é uma pasta
+em um drive compartilhado:
+`<Project Code> / <Project Name> / <Host Name> / <Version> / <Description>` contém os arquivos de
+projeto, tester, I2C e (opcional) bit file da FPGA, um `Readme.txt` e um `manifest.json`.
+
+| Papel | Senha no rodapé | Pode |
+| --- | --- | --- |
+| User | nenhuma | navegar, ler o Readme, importar |
+| Super user | senha de Super user | + enviar |
+| Admin | senha de Admin | + excluir, alterar senhas |
+
+- **Import**: abra a árvore até uma versão, leia o Readme e pressione **Import**. Os arquivos são
+  copiados para as pastas de projeto, tester, I2C e bit file da FPGA deste PC; arquivos existentes são
+  listados e só substituídos após confirmação.
+- **Upload**: preencha Project Code, Project Name, Host Name, Description e Version (`1.0.0`; **Next**
+  sugere a próxima livre), escolha ao menos um arquivo de projeto, tester e I2C (**Add file** para mais;
+  o bit file é opcional), escreva o Readme e pressione **Upload**. Uma versão existente não pode ser
+  sobrescrita. Se algo falhar no meio, nada é mantido.
+- **Delete** (Admin) move o item para a lixeira do Drive (recuperável por 30 dias).
+- **Passwords**: na primeira vez qualquer pessoa define as senhas de Admin e Super user; depois só um
+  Admin pode alterá-las. Ficam como hashes com salt na pasta `Users` do repositório, iguais para todos os sites.
+- Cada envio adiciona uma linha à planilha Google **Configuration Index** (para o Looker Studio);
+  excluir a remove.
+
+Configuração (uma vez por PC de bancada): uma conta de serviço do Google Cloud com a Drive API ativada,
+adicionada ao drive compartilhado como Content manager; sua chave JSON ao lado do programa; no INI:
+
+```ini
+[config_manager]
+credentials    = service-account.json
+root_folder_id = <ID do link da pasta …/folders/<ID>>
+```
+
+A senha protege os botões; quem acessa o repositório é decidido por quem tem o arquivo de chave.
+O Config Manager funciona no PC que executa o programa (também no modo web).
+
 ## Identidade visual: nome e ícone
 
 `branding.ini` ao lado do programa (ou `--branding <caminho>`) define o nome do aplicativo, a

@@ -6,6 +6,8 @@
 //!                     a tray icon offers "Open in browser" and "Quit".
 
 mod branding;
+mod cm;
+mod drive;
 mod config;
 mod manual;
 mod nats;
@@ -125,6 +127,13 @@ async fn shm_read(app: tauri::AppHandle, sizes: Vec<(u32, u32)>) -> tauri::ipc::
 
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
+/// Config Manager (shared configuration store on Google Drive): one entry point, see cm.rs.
+#[tauri::command]
+async fn cm_call(cm: State<'_, Arc<cm::ConfigManager>>, op: String, args: serde_json::Value) -> Result<serde_json::Value, String> {
+    let cm = cm.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || cm.call(&op, &args)).await.map_err(|e| e.to_string())?
+}
+
 /// The application's name, subtitle and icon (branding.ini). Also gives the calling window the
 /// branding icon (the pop-out window is created by the page, so it asks for it here).
 #[tauri::command]
@@ -150,7 +159,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, shm_read, branding_info])
+        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, shm_read, branding_info, cm_call])
         .setup(move |app| {
             let mut extra = Vec::new();
             if let Ok(d) = app.path().app_config_dir() { extra.push(d); }
@@ -172,6 +181,19 @@ pub fn run() {
             let folders = Arc::new(cfg.folders());
             eprintln!("Vision Studio: project configurations in {}", folders.project.dir().display());
             eprintln!("Vision Studio: tester configurations in {}", folders.tester.dir().display());
+            let cm = Arc::new(cm::ConfigManager::new(cm::Settings {
+                credentials: cfg.cm_credentials_path(),
+                root_folder: cfg.cm_root_folder.clone(),
+                api_base: cfg.cm_api_base.clone(),
+                token_url: cfg.cm_token_url.clone(),
+                index: cfg.cm_index,
+                app_name: format!("{} {}", brand.name, env!("CARGO_PKG_VERSION")),
+            }, folders.clone()));
+            match cfg.cm_credentials_path() {
+                Some(p) => eprintln!("{}: Config Manager store {} (key {})", brand.name, cfg.cm_root_folder, p.display()),
+                None => eprintln!("{}: Config Manager not set up ([config_manager] in the INI)", brand.name),
+            }
+            app.manage(cm);
             app.manage(folders);
             eprintln!("Vision Studio: NATS server {} (timeout {} ms), topics {}.*", cfg.nats_url, cfg.nats_timeout_ms, cfg.topic_prefix);
             app.manage(Arc::new(nats::Nats::new(&cfg.nats_url, cfg.nats_timeout_ms, &cfg.topic_prefix)));
@@ -255,7 +277,7 @@ fn start_web_mode(app: &mut App, cfg: &Config, brand: &Branding) -> tauri::Resul
     let folders = app.state::<Arc<Folders>>().inner().clone();
     let nats = app.state::<Arc<nats::Nats>>().inner().clone();
     let manuals = app.state::<Arc<manual::Manuals>>().inner().clone();
-    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone()) {
+    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone(), app.state::<Arc<cm::ConfigManager>>().inner().clone()) {
         let handle = app.handle().clone();
         app.dialog()
             .message(format!("{msg}\n\nChange [web] port in the INI file (or close the program using it) and start {name} again."))

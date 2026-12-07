@@ -45,6 +45,12 @@ pub struct Config {
     pub nats_url: String,
     /// How long Start waits for the backend's reply ([nats] timeout_ms).
     pub nats_timeout_ms: u64,
+    /// `[config_manager]`: the shared configuration store on Google Drive (Drive API, service account).
+    pub cm_credentials: String,
+    pub cm_root_folder: String,
+    pub cm_api_base: String,
+    pub cm_token_url: String,
+    pub cm_index: bool,
     /// The INI file that was used (None = built-in defaults).
     pub source: Option<PathBuf>,
     /// Problems found while reading the file / arguments (shown to the user).
@@ -60,6 +66,7 @@ pub const DEFAULT_MANUAL_DIR: &str = "manual";
 pub const DEFAULT_SHARED_MEMORY: &str = "Local\\SharedImageMemory";
 pub const DEFAULT_NATS_URL: &str = "nats://127.0.0.1:4222";
 pub const DEFAULT_NATS_TIMEOUT_MS: u64 = 5000;
+pub const DEFAULT_CM_API_BASE: &str = "https://www.googleapis.com";
 pub const MIN_WIDTH: f64 = 980.0;
 pub const MIN_HEIGHT: f64 = 620.0;
 
@@ -84,6 +91,11 @@ impl Default for Config {
             topic_prefix: crate::nats::LOGICAL_PREFIX.into(),
             nats_url: DEFAULT_NATS_URL.into(),
             nats_timeout_ms: DEFAULT_NATS_TIMEOUT_MS,
+            cm_credentials: String::new(),
+            cm_root_folder: String::new(),
+            cm_api_base: DEFAULT_CM_API_BASE.into(),
+            cm_token_url: String::new(),
+            cm_index: true,
             source: None,
             warnings: Vec::new(),
         }
@@ -184,6 +196,23 @@ impl Config {
                 Ok(t) if (100..=600_000).contains(&t) => self.nats_timeout_ms = t,
                 _ => self.warnings.push(format!("{} – use 100 to 600000 ms", bad("NATS timeout"))),
             },
+            ("config_manager", "credentials") => self.cm_credentials = value.to_string(),
+            ("config_manager", "root_folder_id") => {
+                if value.is_empty() || value.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') { self.cm_root_folder = value.to_string(); }
+                else { self.warnings.push(format!("{} – the ID from the folder's Drive link (…/folders/<ID>)", bad("Drive folder ID"))); }
+            }
+            ("config_manager", "api_base") => {
+                if value.starts_with("https://") || value.starts_with("http://") { self.cm_api_base = value.trim_end_matches('/').to_string(); }
+                else { self.warnings.push(bad("Drive API address")); }
+            }
+            ("config_manager", "token_url") => {
+                if value.is_empty() || value.starts_with("https://") || value.starts_with("http://") { self.cm_token_url = value.to_string(); }
+                else { self.warnings.push(bad("token address")); }
+            }
+            ("config_manager", "index") => match parse_bool(value) {
+                Some(b) => self.cm_index = b,
+                None => self.warnings.push(bad("true/false value")),
+            },
             ("desktop", "width") => match value.parse::<f64>() {
                 Ok(w) if w.is_finite() && w > 0.0 => self.width = w.max(MIN_WIDTH),
                 _ => self.warnings.push(bad("width")),
@@ -271,6 +300,11 @@ impl Config {
     }
 
     /// Absolute path of the user manual folder.
+    /// The service account key file (`[config_manager] credentials`), relative to the INI's folder.
+    pub fn cm_credentials_path(&self) -> Option<PathBuf> {
+        (!self.cm_credentials.is_empty()).then(|| crate::ui_config::resolve(&self.cm_credentials, &self.base_dir()))
+    }
+
     pub fn manual_dir_path(&self) -> PathBuf {
         crate::ui_config::resolve(&self.manual_dir, &self.base_dir())
     }

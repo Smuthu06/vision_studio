@@ -108,6 +108,44 @@ The window has six areas:
 6. **Status bar** at the bottom: the save folder, the number of errors and warnings, and the
    run state.
 
+## Config Manager (shared configuration store)
+
+**File › Config Manager…** keeps versioned configurations in one shared store on Google Drive, so
+every site uses the same, controlled setup. The store is a folder in a Shared drive:
+`<Project Code> / <Project Name> / <Host Name> / <Version> / <Description>` holds the project,
+tester, I2C and (optional) FPGA bit files, a `Readme.txt` and a `manifest.json`.
+
+| Role | Password at the bottom | Can |
+| --- | --- | --- |
+| User | none | browse, read the Readme, import |
+| Super user | Super user password | + upload |
+| Admin | Admin password | + delete, change the passwords |
+
+- **Import**: open the tree down to a version, read its Readme, press **Import**. The files are
+  copied into this PC's project, tester, I2C and FPGA bit file folders; files that already exist are
+  listed and replaced only after you confirm.
+- **Upload**: fill in Project Code, Project Name, Host Name, Description and Version (`1.0.0`;
+  **Next** proposes the next free one), choose at least one project, tester and I2C file (**Add file**
+  for more; the FPGA bit file is optional), write the Readme and press **Upload**. An existing version
+  cannot be overwritten. If something fails half way, nothing is kept.
+- **Delete** (Admin) moves the selected item to the Drive trash (restorable for 30 days).
+- **Passwords**: the first time, anyone sets the Admin and Super user passwords; later only an Admin
+  can change them. They are stored as salted hashes in the store's `Users` folder, so all sites share them.
+- Each upload adds a row to the **Configuration Index** Google Sheet in the store (for Looker Studio);
+  deleting removes it.
+
+Setup (once per bench PC): a Google Cloud service account with the Drive API enabled, added to the
+Shared drive as Content manager; its JSON key next to the program; in the INI:
+
+```ini
+[config_manager]
+credentials    = service-account.json
+root_folder_id = <ID from the store folder's link …/folders/<ID>>
+```
+
+The password lock guards the buttons; who can reach the store at all is decided by who has the key file.
+The Config Manager works on the PC running the program (also in web mode).
+
 ## Branding: name and icon
 
 `branding.ini` next to the program (or `--branding <path>`) sets the application's name, the
