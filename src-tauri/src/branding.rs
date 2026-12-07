@@ -217,9 +217,18 @@ mod tests {
     fn rand_suffix() -> u128 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos() }
 
     #[test]
-    fn shipped_file_gives_the_defaults() {
+    fn shipped_file_is_valid() {
+        // config/branding.ini may carry a site's own name and icon: it only has to be valid
         let mut b = Branding::default();
-        b.apply_ini(SAMPLE, FILE_NAME, Path::new("."));
+        b.apply_ini(SAMPLE, FILE_NAME, Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../config")));
+        assert!(b.warnings.is_empty(), "{:?}", b.warnings);
+        assert!(!b.name.is_empty());
+    }
+
+    #[test]
+    fn empty_values_give_the_defaults() {
+        let mut b = Branding::default();
+        b.apply_ini("[branding]\nicon =\n", FILE_NAME, Path::new("."));
         assert!(b.warnings.is_empty(), "{:?}", b.warnings);
         assert_eq!((b.name.as_str(), b.subtitle.as_str()), (DEFAULT_NAME, DEFAULT_SUBTITLE));
         assert!(b.icon.is_none());

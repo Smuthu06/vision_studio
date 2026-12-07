@@ -6,8 +6,16 @@ import { join } from "node:path";
 import { checkExeName, parseIni, resolveBuildBranding } from "../../scripts/build-branding.mjs";
 
 describe("build branding (config/branding.ini > [build])", () => {
-  it("the shipped file builds VisionStudio.exe with the built-in icon", () => {
+  it("config/branding.ini is valid (whatever name and icon it is set to)", () => {
     const r = resolveBuildBranding(readFileSync("config/branding.ini", "utf8"), "config");
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+    expect(r.name).toBeTruthy();
+    expect(checkExeName(r.exeName).ok).toBe(true);
+  });
+
+  it("without values: VisionStudio.exe, Vision Studio, the built-in icon", () => {
+    const r = resolveBuildBranding("[branding]\nname =\nicon =\n[build]\nexe_name =\nexe_icon =\n", tmpdir());
     expect(r).toMatchObject({ name: "Vision Studio", exeName: "VisionStudio", icon: null, errors: [], warnings: [] });
   });
 
