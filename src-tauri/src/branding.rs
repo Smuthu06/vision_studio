@@ -104,6 +104,7 @@ impl Branding {
                         }
                     }
                 }
+                ("build", _) => {} // read by scripts/build-branding.mjs when building, not here
                 ("branding", _) => self.warnings.push(format!("{at}: unknown key '{key}' (use name, subtitle, icon)")),
                 _ => self.warnings.push(format!("{at}: '{key}' outside [branding]")),
             }

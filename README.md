@@ -121,6 +121,24 @@ release\VisionStudio-portable.zip
 release\installers\...                     (with "installer")
 ```
 
+**Program name and icon (set before building).** `config\branding.ini` holds them:
+
+```ini
+[branding]
+name     = ACME Camera Lab      ; product name: exe properties, installer, window title, header
+icon     = branding/logo.png    ; logo inside the app (keep logo files in config\branding\)
+[build]
+exe_name = ACMEStudio           ; -> release\ACMEStudio\ACMEStudio.exe + ACMEStudio.ini
+exe_icon = branding/logo.png    ; icon built into the exe (square PNG 512x512+, SVG or ICO);
+                                ; empty = the [branding] icon when it is a PNG / SVG / ICO
+```
+
+`build-windows.bat` (and `build-linux.sh`) runs `scripts/build-branding.mjs`, which generates the
+icon set with `tauri icon` and passes the name and icons to `tauri build --config`. The output
+folder, zip and INI follow `exe_name`. `config\branding.ini` and `config\branding\` are copied
+next to the program (a different older `branding.ini` there is kept as `branding.ini.bak`), so the
+name and logo inside the app match the exe. A bad name or icon stops the build with a message.
+
 Rebuilding keeps an existing `VisionStudio.ini` and `ui_config.json`, so your settings survive. The
 `windows-portable` GitHub workflow runs this same script on a Windows runner, smoke-tests
 web mode, and offers the portable folder as a download.

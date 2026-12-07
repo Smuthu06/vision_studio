@@ -8,6 +8,9 @@
 # Run it:  ./release/VisionStudio/vision-studio            (mode from vision-studio.ini)
 #          ./release/VisionStudio/vision-studio --mode web  (browser UI on http://127.0.0.1:8080/)
 #
+# Name and icon: config/branding.ini ([branding] name, [build] exe_name / exe_icon), set before
+# building. The binary is named after exe_name (vision-studio while exe_name is the default).
+#
 # Folders are resolved against release/VisionStudio/ (the INI's folder): the defaults
 # configurations/project_configuration etc. are release/VisionStudio/configurations/… ,
 # so the release folder is self-contained and can be moved anywhere.
@@ -20,7 +23,7 @@ for a in "$@"; do
   case "$a" in
     --deps) DEPS=1 ;;
     --skip-tests) TESTS=0 ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "Unknown option: $a" >&2; exit 2 ;;
   esac
 done
@@ -52,15 +55,23 @@ else
 fi
 
 step 4/5 "Building (this takes a few minutes the first time)"
-npx tauri build --no-bundle
+node scripts/build-branding.mjs config/branding.ini || fail "config/branding.ini: see the message above"
+# shellcheck disable=SC1091
+set -a; . src-tauri/target/branding/branding.env; set +a
+BIN="vision-studio"; [ "$EXE_NAME" = "VisionStudio" ] || BIN="$EXE_NAME"
+npx tauri build --no-bundle --config "$BRAND_CONF"
 
 step 5/5 "Assembling $OUT"
 mkdir -p "$OUT"
-install -m 755 src-tauri/target/release/vision-studio "$OUT/vision-studio"
+install -m 755 src-tauri/target/release/vision-studio "$OUT/$BIN"
 # keep the user's settings on rebuilds
 [ -f "$OUT/vision-studio.ini" ] || cp config/vision-studio.ini "$OUT/vision-studio.ini"
 [ -f "$OUT/ui_config.json" ] || cp config/ui_config.json "$OUT/ui_config.json"
 cp config/README-portable.txt "$OUT/README.txt"
+# branding: config/branding.ini is the source; a different old copy is kept as branding.ini.bak
+if [ -f "$OUT/branding.ini" ] && ! cmp -s config/branding.ini "$OUT/branding.ini"; then cp "$OUT/branding.ini" "$OUT/branding.ini.bak"; fi
+cp config/branding.ini "$OUT/branding.ini"
+[ -d config/branding ] && cp -r config/branding "$OUT/"
 # user manuals (Help > User manual); [app] manual_dir = manual
 mkdir -p "$OUT/manual"
 cp "docs/user manual/"*.pdf "$OUT/manual/"
@@ -68,10 +79,10 @@ cp "docs/user manual/"*.pdf "$OUT/manual/"
 cat <<EOF
 
 Done.
-   Program : $PWD/$OUT/vision-studio
+   Program : $PWD/$OUT/$BIN   ($PRODUCT_NAME)
    Settings: $PWD/$OUT/vision-studio.ini   (mode = desktop | web)
    Lists   : $PWD/$OUT/ui_config.json     (edited in File > Settings)
    Saves to: project_dir / tester_dir in vision-studio.ini (default $(cd "$OUT/../.." && pwd)/configurations/…)
 
-Start:  ./$OUT/vision-studio            or   ./$OUT/vision-studio --mode web
+Start:  "./$OUT/$BIN"            or   "./$OUT/$BIN" --mode web
 EOF

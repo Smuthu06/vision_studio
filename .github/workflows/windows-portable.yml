@@ -111,3 +111,33 @@ jobs:
             release/VisionStudio/branding.ini
             release/VisionStudio/README.txt
             release/VisionStudio/manual/*.pdf
+      - name: Branded build (config\branding.ini [build] exe_name / exe_icon)
+        shell: pwsh
+        run: |
+          # a red 512x512 logo and a custom name; build-windows.bat must produce ACMEStudio.exe with it
+          Add-Type -AssemblyName System.Drawing
+          New-Item -ItemType Directory -Force config\branding | Out-Null
+          $bmp = New-Object System.Drawing.Bitmap 512, 512
+          $g = [System.Drawing.Graphics]::FromImage($bmp); $g.Clear([System.Drawing.Color]::FromArgb(255, 220, 60, 30)); $g.Dispose()
+          $bmp.Save("config\branding\ci-logo.png", [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+          $ini = (Get-Content config\branding.ini -Raw) -replace "(?m)^name = .*$", "name = ACME Camera Lab" -replace "(?m)^icon =.*$", "icon = branding/ci-logo.png" -replace "(?m)^exe_name = .*$", "exe_name = ACMEStudio"
+          Set-Content config\branding.ini $ini -NoNewline
+          cmd /c "build-windows.bat skiptests nopause"
+          if ($LASTEXITCODE -ne 0) { throw "branded build failed" }
+          $exe = "release\ACMEStudio\ACMEStudio.exe"
+          foreach ($f in @($exe, "release\ACMEStudio\ACMEStudio.ini", "release\ACMEStudio\branding.ini", "release\ACMEStudio\branding\ci-logo.png", "release\ACMEStudio-portable.zip")) {
+            if (-not (Test-Path $f)) { throw "missing $f" }
+          }
+          $v = (Get-Item $exe).VersionInfo
+          if ($v.ProductName -ne "ACME Camera Lab") { throw "ProductName is '$($v.ProductName)'" }
+          $icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $exe).Path).ToBitmap()
+          $px = $icon.GetPixel(16, 16)
+          if ($px.R -lt 200 -or $px.G -gt 90 -or $px.B -gt 60) { throw "exe icon is not the configured logo (pixel $px)" }
+          Write-Host "branded build ok: $exe, ProductName '$($v.ProductName)', icon pixel $px"
+          # web mode answers with the branded name
+          $p = Start-Process $exe -ArgumentList "--mode","web","--port","18081","--no-browser" -PassThru
+          $b = $null
+          foreach ($i in 1..30) { Start-Sleep 1; try { $b = Invoke-RestMethod "http://127.0.0.1:18081/api/branding"; break } catch {} }
+          Stop-Process -Id $p.Id -Force
+          if ($b.name -ne "ACME Camera Lab" -or -not $b.icon) { throw "api/branding: $($b | ConvertTo-Json -Compress)" }
+          Write-Host "api/branding ok"

@@ -43,7 +43,8 @@ Branding (name and icon)
                                       relative to branding.ini's folder
 
   The window, taskbar and tray icon need a .png or .ico; other formats show in
-  the app only. The icon of VisionStudio.exe itself (in Explorer) is built in.
+  the app only. The exe's own file name and icon (Explorer, shortcuts) are set
+  when building: [build] exe_name / exe_icon in config\branding.ini.
   Another file for one run: VisionStudio.exe --branding D:\bench\branding.ini
 
 Where configurations are saved
