@@ -112,6 +112,25 @@ Das Fenster hat sechs Bereiche:
 6. **Statusleiste** unten: Speicherordner, Anzahl der Fehler und Warnungen sowie der
    Laufzustand.
 
+## Tabelle in Projekt umwandeln
+
+**Datei › Convert Sheet to Project…** macht aus dem **Camera Config Sheet** der Architekten ein neues Projekt.
+
+- **Excel file (.xlsx)**: Datei ablegen oder wählen (Google Sheets: Datei › Herunterladen › Microsoft Excel).
+- **Google Sheets link**: Link einfügen und **Convert** drücken. Die Tabelle wird mit dem Dienstkonto des
+  Config Managers gelesen (Tabelle mit dessen E-Mail als Betrachter teilen); eine als „Jeder mit dem Link
+  kann ansehen" geteilte Tabelle geht auch ohne. Dafür ist das Programm nötig (Desktop oder Web-Modus auf dessen PC).
+
+Der Bericht nennt die gelesenen Kameramodelle und Zeilen, **Fehler** (mit Tab und Zelle, z. B. ein
+Kameramodell, das im Tab Camera fehlt, ein ungültiger Hex-Wert, eine Embedded-Lines-Zeile ohne passenden
+Ausgang in Frame Outputs) und **Warnungen** (z. B. ein Wert außerhalb einer weichen Auswahlliste). Ohne
+Fehler öffnet **Open as new project** es ungespeichert im Editor als `<Projekt>_v<Version>.json`; es wird
+wie jedes Projekt geprüft.
+
+Abweichungen von der Spezifikation (Schema 1.0.0), damit das Projekt hier unverändert öffnet:
+Reaction-Analysis-Regeln landen unter Fault Injection › Reaction Analysis der Kamera, der Frame Analysis
+Worker wird als `FM Worker` gespeichert, eine PassthroughMode-Karte unter `passthroughMode`.
+
 ## Config Manager (gemeinsamer Konfigurationsspeicher)
 
 **Datei › Config Manager…** hält versionierte Konfigurationen in einem gemeinsamen Speicher auf

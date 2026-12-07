@@ -43,6 +43,7 @@ import { OpenDialog } from "./ui/OpenDialog";
 import { PickProjectDialog } from "./ui/PickProjectDialog";
 import { FlashDialog, type FlashCamera } from "./ui/FlashDialog";
 import { ConfigManagerDialog } from "./ui/ConfigManager";
+import { SheetImportDialog } from "./ui/SheetImportDialog";
 import { frameErrorPayload, mergeFrameErrors, parseFrameErrors, type FrameErrorRow } from "./core/frameErrors";
 import { newFrameErrors, type FrameErrorState } from "./ui/LogPanels";
 import { popoutStaysOpen, type PopoutInfo, type PopoutMessage } from "./core/popout";
@@ -574,8 +575,9 @@ function Studio() {
   // Camera Flashing: the camera models of the open tester and their channels
   const [flashOpen, setFlashOpen] = useState(false);
   const [cmOpen, setCmOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const flashOpenRef = useRef(false);
-  flashOpenRef.current = flashOpen || cmOpen;
+  flashOpenRef.current = flashOpen || cmOpen || sheetOpen;
   const flashCameras = useMemo<FlashCamera[]>(() => testerCams.map((cam) => {
     const channels: string[] = [];
     const walk = (n: CNode) => { if (n.type === "testerChannel") channels.push(String(n.params.channelName ?? "")); else n.children.forEach(walk); };
@@ -1251,6 +1253,18 @@ function Studio() {
       load(await readProject(l, name), name, { project: name, kind: l.kind });
     } catch (e) { toast(`Open failed: ${(e as Error).message}`, "error"); }
   };
+  /** A project converted from the Camera Config Sheet: opened unsaved. Returns a problem, or null. */
+  const openConverted = async (json: Json, name: string): Promise<string | null> => {
+    let doc;
+    try { doc = documentFromJson(json); }
+    catch (e) { return `The converted project could not be opened: ${(e as Error).message}`; }
+    if (!(await askDiscard())) return "Kept the open configuration – nothing was replaced";
+    dispatch({ type: "load", doc, fileName: name, handle: null, dirty: true });
+    setCollapsed(new Set());
+    resetValidationView(true);
+    toast(`Converted from the sheet – review it and Save (${name})`, "success");
+    return null;
+  };
   const openSample = async () => {
     if (!(await askDiscard())) return;
     dispatch({ type: "load", doc: documentFromJson(sample), fileName: null, handle: null });
@@ -1422,6 +1436,7 @@ function Studio() {
               { kind: "separator" },
               { label: "Validate", icon: "check", shortcut: "F5", disabled: !hasDoc, hint: "Check the whole configuration", onSelect: validate },
               { kind: "separator" },
+              { label: "Convert Sheet to Project…", icon: "list", hint: "Camera Config Sheet (.xlsx or Google Sheets link) → new project", onSelect: () => setSheetOpen(true) },
               { label: "Config Manager…", icon: "globe", hint: "Shared configuration store: import, upload, versions", onSelect: () => setCmOpen(true) },
               { kind: "separator" },
               { label: "Settings…", icon: "gear", shortcut: `${MOD},`, onSelect: () => setSettingsAt("features") },
@@ -1570,6 +1585,7 @@ function Studio() {
       </footer>
 
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
+      {sheetOpen && <SheetImportDialog onClose={() => setSheetOpen(false)} onOpen={openConverted} />}
       {cmOpen && <ConfigManagerDialog onClose={() => setCmOpen(false)}
         onImported={() => { for (const k of ["project", "tester", "bitfile", "datalogger", "i2c"] as const) void refreshFolder(k); }} />}
       {flashOpen && kind === "tester" && <FlashDialog cameras={flashCameras} command={command} topic={nats?.topic} onClose={() => setFlashOpen(false)} />}

@@ -82,6 +82,17 @@ Vision Studio 启动时不打开任何文件。启动画面提供：
 5. 底部面板，包含 **Problems**、**JSON Preview** 选项卡，测试台配置还有 **Backend** 选项卡。
 6. 底部的 **状态栏**：保存文件夹、错误和警告的数量以及运行状态。
 
+## 表格转换为项目
+
+**文件 › Convert Sheet to Project…** 将架构师的 **Camera Config Sheet** 转换为新项目。
+
+- **Excel file (.xlsx)**：拖入或选择文件（Google Sheets：文件 › 下载 › Microsoft Excel）。
+- **Google Sheets link**：粘贴链接并按 **Convert**。使用 Config Manager 的服务账号读取表格（将表格以查看者身份共享给其邮箱）；以“知道链接的任何人均可查看”方式共享的表格无需此设置。需要程序本身（桌面版，或在其 PC 上的 Web 模式）。
+
+报告列出读取到的相机型号和行数、**错误**（按标签页和单元格，例如 Camera 标签页中不存在的相机型号、无效的十六进制值、在 Frame Outputs 中找不到输出的 Embedded Lines 行）和**警告**。没有错误时，**Open as new project** 会在编辑器中以未保存状态打开，文件名为 `<项目>_v<版本>.json`，并像其他项目一样进行校验。
+
+与规范（schema 1.0.0）的差异，以便在此处直接打开：Reaction Analysis 规则放在相机的 Fault Injection › Reaction Analysis 下，Frame Analysis Worker 保存为 `FM Worker`，PassthroughMode 板卡保存在 `passthroughMode` 下。
+
 ## Config Manager（共享配置库）
 
 **文件 › Config Manager…** 将带版本的配置保存在 Google Drive 上的一个共享库中，使所有站点使用相同、受控的配置。

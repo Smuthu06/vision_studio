@@ -108,6 +108,26 @@ The window has six areas:
 6. **Status bar** at the bottom: the save folder, the number of errors and warnings, and the
    run state.
 
+## Convert Sheet to Project
+
+**File › Convert Sheet to Project…** turns the architects' **Camera Config Sheet** into a new project.
+
+- **Excel file (.xlsx)**: drop the file or choose it (Google Sheets: File › Download › Microsoft Excel).
+- **Google Sheets link**: paste the link and press **Convert**. The sheet is read with the Config
+  Manager's service account (share the sheet with its e-mail as Viewer); a sheet shared as "Anyone with
+  the link can view" works without it. This needs the program (desktop, or web mode on its PC).
+
+The report lists the camera models and rows read, **errors** (by tab and cell, e.g. a camera model
+used in a tab but missing in the Camera tab, a bad hex value, an Embedded Lines row whose output is not
+in Frame Outputs) and **warnings** (e.g. a value outside a soft drop-down). With no errors, **Open as
+new project** opens it in the editor, unsaved, named `<project>_v<version>.json`; it is validated like
+any project, so values the editor does not know are flagged there.
+
+The sheet follows the Google Sheet to JSON specification (schema 1.0.0), with three differences so
+the project opens unchanged here: Reaction Analysis rules go to the camera's Fault Injection ›
+Reaction Analysis, the Frame Analysis Worker is saved as `FM Worker`, and a PassthroughMode board is
+saved under `passthroughMode`.
+
 ## Config Manager (shared configuration store)
 
 **File › Config Manager…** keeps versioned configurations in one shared store on Google Drive, so

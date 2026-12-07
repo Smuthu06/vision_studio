@@ -21,6 +21,7 @@
     "@tauri-apps/plugin-dialog": "^2.0.0",
     "@tauri-apps/plugin-fs": "^2.0.0",
     "ajv": "^8.20.0",
+    "fflate": "^0.8.4",
     "immer": "^10.1.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

@@ -257,9 +257,14 @@ def config_manager() -> None:
     shutil.move(str(b / "configurations" / "i2c_configuration"), str(b / "site_data" / "i2c"))
     shutil.move(str(b / "configurations" / "fpga_bitfile"), str(b / "site_data" / "fpga"))
     log = WORK / "fake-drive.log"
-    drive = start([sys.executable, str(ROOT / "e2e" / "fake_drive.py"), str(port), str(pub), email], ROOT, log)
+    sheet = ROOT / "e2e" / "fixtures" / "sheet" / "Camera_Config_Sheet.xlsx"
+    drive = start([sys.executable, str(ROOT / "e2e" / "fake_drive.py"), str(port), str(pub), email, str(sheet)], ROOT, log)
     wait_http(f"http://127.0.0.1:{port}/_state", drive, log)
-    py("e2e/config_manager.py", serve(b), b, f"http://127.0.0.1:{port}", SHOTS)
+    ENV["VISION_STUDIO_SHEETS_BASE"] = f"http://127.0.0.1:{port}"   # public sheet export → the fake
+    url = serve(b)
+    py("e2e/config_manager.py", url, b, f"http://127.0.0.1:{port}", SHOTS)
+    step("Convert Sheet to Project: .xlsx file, Google Sheets link (Drive API and public link)")
+    py("e2e/sheet_import.py", url, str(ROOT / "e2e" / "fixtures" / "sheet"), SHOTS)
     # not set up: a bench without [config_manager]
     py("e2e/config_manager.py", serve(bench("cm-none")), "-", "-", SHOTS)
 

@@ -88,6 +88,26 @@ fn pem_body(pem: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("the private key in the key file is not valid ({e})"))
 }
 
+pub const XLSX_MIME: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/// A Google Sheet shared as "Anyone with the link", as .xlsx, without signing in.
+pub fn public_sheet_xlsx(sheet_id: &str, base: &str) -> Result<Vec<u8>, String> {
+    let url = format!("{}/spreadsheets/d/{}/export?format=xlsx", base.trim_end_matches('/'), sheet_id);
+    let direct = bypass_proxy(&host_of(&url), &std::env::var("NO_PROXY").or_else(|_| std::env::var("no_proxy")).unwrap_or_default());
+    let agent = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(15)).timeout_read(Duration::from_secs(120)).try_proxy_from_env(!direct).build();
+    let r = agent.get(&url).call().map_err(|e| match e {
+        ureq::Error::Status(code, _) if code == 401 || code == 403 || code == 404 =>
+            format!("Google did not give out the sheet (HTTP {code}): share it as \"Anyone with the link can view\", or share it with the Config Manager's service account"),
+        e => http_error("Downloading the Google Sheet", e),
+    })?;
+    let mut out = Vec::new();
+    r.into_reader().take(MAX_FILE + 1).read_to_end(&mut out).map_err(|e| format!("Downloading the Google Sheet: {e}"))?;
+    if !out.starts_with(b"PK") {
+        return Err("Google answered with a sign-in page instead of the sheet: it is not shared publicly. Share it as \"Anyone with the link can view\", or share it with the Config Manager's service account.".into());
+    }
+    Ok(out)
+}
+
 /// The host of an http(s) URL.
 pub fn host_of(url: &str) -> String {
     let rest = url.split_once("://").map(|(_, r)| r).unwrap_or(url);
@@ -280,6 +300,16 @@ impl Drive {
         if out.len() as u64 > MAX_FILE {
             return Err(format!("Downloading '{name}': larger than 512 MB"));
         }
+        Ok(out)
+    }
+
+    /// Export a Google Docs Editors file (e.g. a Google Sheet as .xlsx).
+    pub fn export_bytes(&self, id: &str, mime: &str, what: &str) -> Result<Vec<u8>, String> {
+        let url = format!("{}/drive/v3/files/{}/export", self.api, id);
+        let r = self.agent.get(&url).set("Authorization", &self.auth()?).query("mimeType", mime)
+            .call().map_err(|e| http_error(what, e))?;
+        let mut out = Vec::new();
+        r.into_reader().take(MAX_FILE + 1).read_to_end(&mut out).map_err(|e| format!("{what}: {e}"))?;
         Ok(out)
     }
 

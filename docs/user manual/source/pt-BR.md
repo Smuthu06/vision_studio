@@ -111,6 +111,24 @@ A janela tem seis áreas:
 6. **Barra de status** na parte de baixo: a pasta de gravação, o número de erros e avisos e o
    estado da execução.
 
+## Converter planilha em projeto
+
+**Arquivo › Convert Sheet to Project…** transforma a **Camera Config Sheet** dos arquitetos em um novo projeto.
+
+- **Excel file (.xlsx)**: solte o arquivo ou escolha-o (Google Sheets: Arquivo › Fazer download › Microsoft Excel).
+- **Google Sheets link**: cole o link e pressione **Convert**. A planilha é lida com a conta de serviço do
+  Config Manager (compartilhe-a com o e-mail dela como Leitor); uma planilha compartilhada como "Qualquer
+  pessoa com o link pode ver" funciona sem isso. Requer o programa (desktop ou modo web no PC dele).
+
+O relatório lista os modelos de câmera e linhas lidos, **erros** (por aba e célula, p. ex. um modelo de
+câmera ausente na aba Camera, um valor hex inválido, uma linha de Embedded Lines sem saída em Frame
+Outputs) e **avisos**. Sem erros, **Open as new project** o abre no editor, sem salvar, como
+`<projeto>_v<versão>.json`; ele é validado como qualquer projeto.
+
+Diferenças em relação à especificação (schema 1.0.0), para abrir sem alterações aqui: as regras de
+Reaction Analysis vão para Fault Injection › Reaction Analysis da câmera, o Frame Analysis Worker é salvo
+como `FM Worker` e uma placa PassthroughMode em `passthroughMode`.
+
 ## Config Manager (repositório compartilhado de configurações)
 
 **Arquivo › Config Manager…** mantém configurações versionadas em um repositório compartilhado no

@@ -115,6 +115,24 @@ La ventana tiene seis áreas:
 6. **Barra de estado** en la parte inferior: la carpeta de guardado, el número de errores y
    advertencias, y el estado de la ejecución.
 
+## Convertir hoja en proyecto
+
+**Archivo › Convert Sheet to Project…** convierte la **Camera Config Sheet** de los arquitectos en un proyecto nuevo.
+
+- **Excel file (.xlsx)**: suelte el archivo o elíjalo (Google Sheets: Archivo › Descargar › Microsoft Excel).
+- **Google Sheets link**: pegue el enlace y presione **Convert**. La hoja se lee con la cuenta de servicio
+  del Config Manager (compártala con su correo como Lector); una hoja compartida como "Cualquier persona con
+  el enlace puede ver" funciona sin eso. Requiere el programa (escritorio o modo web en su PC).
+
+El informe muestra los modelos de cámara y filas leídos, **errores** (por pestaña y celda, p. ej. un
+modelo de cámara que falta en la pestaña Camera, un valor hex inválido, una fila de Embedded Lines sin
+salida en Frame Outputs) y **advertencias**. Sin errores, **Open as new project** lo abre en el editor,
+sin guardar, como `<proyecto>_v<versión>.json`; se valida como cualquier proyecto.
+
+Diferencias con la especificación (schema 1.0.0), para que abra sin cambios aquí: las reglas de Reaction
+Analysis van a Fault Injection › Reaction Analysis de la cámara, el Frame Analysis Worker se guarda como
+`FM Worker` y una tarjeta PassthroughMode bajo `passthroughMode`.
+
 ## Config Manager (repositorio compartido de configuraciones)
 
 **Archivo › Config Manager…** guarda configuraciones versionadas en un repositorio compartido en

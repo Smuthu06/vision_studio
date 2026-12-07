@@ -188,6 +188,7 @@ pub fn run() {
                 token_url: cfg.cm_token_url.clone(),
                 index: cfg.cm_index,
                 app_name: format!("{} {}", brand.name, env!("CARGO_PKG_VERSION")),
+                sheets_base: std::env::var("VISION_STUDIO_SHEETS_BASE").unwrap_or_else(|_| "https://docs.google.com".into()),
             }, folders.clone()));
             match cfg.cm_credentials_path() {
                 Some(p) => eprintln!("{}: Config Manager store {} (key {})", brand.name, cfg.cm_root_folder, p.display()),

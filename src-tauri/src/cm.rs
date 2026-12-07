@@ -51,6 +51,8 @@ pub struct Settings {
     pub token_url: String,
     pub index: bool,
     pub app_name: String,
+    /// https://docs.google.com (public sheet export; changed only by tests)
+    pub sheets_base: String,
 }
 
 pub struct ConfigManager {
@@ -371,6 +373,8 @@ impl ConfigManager {
             }
             "delete" => self.delete(&s("password"), &s("id")),
             "setPasswords" => self.set_passwords(&s("password"), &s("admin"), &s("superuser")),
+            // File › Convert Sheet to Project: a Google Sheet (or an .xlsx kept on Drive) as .xlsx bytes
+            "sheetXlsx" => self.sheet_xlsx(&s("id")),
             _ => Err(format!("Unknown Config Manager operation '{op}'")),
         }
     }
@@ -625,6 +629,32 @@ impl ConfigManager {
             }
         }
         Ok(json!({ "deleted": f.name, "warnings": warnings }))
+    }
+
+    fn sheet_xlsx(&self, id: &str) -> Result<Value, String> {
+        if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+            return Err("That is not a Google Sheets link".into());
+        }
+        let via_drive = (|| -> Result<(Vec<u8>, String), String> {
+            let d = self.drive()?;
+            let f = d.get(id)?;
+            let bytes = if f.mime_type == SHEET_MIME {
+                d.export_bytes(id, crate::drive::XLSX_MIME, "Exporting the Google Sheet")?
+            } else if f.name.to_ascii_lowercase().ends_with(".xlsx") || f.mime_type == crate::drive::XLSX_MIME {
+                d.download(id, &f.name)?
+            } else {
+                return Err(format!("'{}' is not a Google Sheet or .xlsx file", f.name));
+            };
+            Ok((bytes, f.name))
+        })();
+        let (bytes, name, how) = match via_drive {
+            Ok((b, n)) => (b, n, "drive"),
+            Err(drive_err) => match crate::drive::public_sheet_xlsx(id, &self.settings.sheets_base) {
+                Ok(b) => (b, String::new(), "public"),
+                Err(pub_err) => return Err(format!("{pub_err}\n(Through the Config Manager's Drive access: {drive_err})")),
+            },
+        };
+        Ok(json!({ "name": name, "via": how, "data": b64(&bytes) }))
     }
 
     fn set_passwords(&self, current: &str, admin: &str, superuser: &str) -> Result<Value, String> {

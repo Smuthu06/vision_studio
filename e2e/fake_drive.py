@@ -5,7 +5,10 @@ parents and trashed = false, paged 3 at a time so paging is exercised), folder c
 upload (create and update), alt=media download, export (text/csv) and trash. The JWT's RS256
 signature is checked against the service account's public key.
 
-Usage: python e2e/fake_drive.py <port> <public key PEM> [<client_email>]
+Usage: python e2e/fake_drive.py <port> <public key PEM> [<client_email> [<camera config sheet .xlsx>]]
+With the .xlsx: Google Sheet SHARED_SHEET (shared with the service account, export as .xlsx) and
+/spreadsheets/d/PUBLIC_SHEET/export?format=xlsx (an "Anyone with the link" sheet); any other public
+id answers with a sign-in page, as Google does.
 GET /_state returns every item (for the test's checks).
 """
 import base64
@@ -32,6 +35,12 @@ lock = threading.Lock()
 ids = itertools.count(1)
 items = {"ROOT": {"id": "ROOT", "name": "Configuration", "mimeType": FOLDER, "parents": ["SHARED"], "trashed": False, "content": b""}}
 sessions = {}
+XLSX = open(sys.argv[4], "rb").read() if len(sys.argv) > 4 else b""
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+SHARED_SHEET = "1SharedSheetForTheConfigManager0001"
+PUBLIC_SHEET = "1PublicSheetAnyoneWithTheLink000002"
+if XLSX:
+    items[SHARED_SHEET] = {"id": SHARED_SHEET, "name": "Camera_Config_Sheet", "mimeType": SHEET, "parents": ["OTHER"], "trashed": False, "content": XLSX}
 
 
 def now():
@@ -110,6 +119,11 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001
                 return self.send(400, {"error": "invalid_grant", "error_description": f"Invalid JWT: {e}"})
             return self.send(200, {"access_token": TOKEN, "expires_in": 3599, "token_type": "Bearer"})
+        m = re.fullmatch(r"/spreadsheets/d/([\w-]+)/export", p)
+        if m and method == "GET":
+            if m.group(1) == PUBLIC_SHEET and q.get("format") == "xlsx" and XLSX:
+                return self.send(200, XLSX, XLSX_MIME)
+            return self.send(200, b"<html><body>Sign in - Google Accounts</body></html>", "text/html")
         if not self.authed():
             return
         if "supportsAllDrives" not in q and not p.startswith("/upload/session/") and not p.endswith("/export"):
@@ -170,8 +184,12 @@ class H(BaseHTTPRequestHandler):
                 if not it or (method != "PATCH" and trashed(it)):
                     return self.err(404, f"File not found: {m.group(1)}.")
                 if m.group(2):
-                    if it["mimeType"] != SHEET or q.get("mimeType") != "text/csv":
+                    if it["mimeType"] != SHEET:
                         return self.err(400, "Export only supports Docs Editors files.")
+                    if q.get("mimeType") == XLSX_MIME and it["content"][:2] == b"PK":
+                        return self.send(200, it["content"], XLSX_MIME)
+                    if q.get("mimeType") != "text/csv":
+                        return self.err(400, "unsupported export type")
                     return self.send(200, it["content"], "text/csv")
                 if method == "GET" and q.get("alt") == "media":
                     if it["mimeType"] in (FOLDER, SHEET):
