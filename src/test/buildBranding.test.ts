@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-// @ts-expect-error – plain .mjs build script, no type declarations
+// @ts-expect-error - plain .mjs build script, no type declarations
 import { checkExeName, parseIni, resolveBuildBranding } from "../../scripts/build-branding.mjs";
 
-describe("build branding (config/branding.ini › [build])", () => {
+describe("build branding (config/branding.ini > [build])", () => {
   it("the shipped file builds VisionStudio.exe with the built-in icon", () => {
     const r = resolveBuildBranding(readFileSync("config/branding.ini", "utf8"), "config");
     expect(r).toMatchObject({ name: "Vision Studio", exeName: "VisionStudio", icon: null, errors: [], warnings: [] });

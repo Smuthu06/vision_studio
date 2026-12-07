@@ -1,18 +1,17 @@
-#!/usr/bin/env node
 /**
  * Build-time branding: the program's file name and its embedded icon, from config/branding.ini.
  *
  *   [branding]
- *   name     = ACME Camera Lab      → product name (exe properties, installer, window title default)
- *   icon     = logo.png             → also the exe icon when [build] exe_icon is empty (PNG / ICO)
+ *   name     = ACME Camera Lab      -> product name (exe properties, installer, window title default)
+ *   icon     = logo.png             -> also the exe icon when [build] exe_icon is empty (PNG / ICO)
  *   [build]
- *   exe_name = ACMEStudio           → release\ACMEStudio\ACMEStudio.exe (+ ACMEStudio.ini)
- *   exe_icon = logo.png             → icon embedded in the exe (taskbar, Explorer, desktop shortcut)
+ *   exe_name = ACMEStudio           -> release\ACMEStudio\ACMEStudio.exe (+ ACMEStudio.ini)
+ *   exe_icon = logo.png             -> icon embedded in the exe (taskbar, Explorer, desktop shortcut)
  *
  * Writes into src-tauri/target/branding/:
  *   tauri.branding.json   config merged into the build:  npx tauri build --config <this file>
  *   icons/                the generated icon set (when an icon is configured)
- *   branding.cmd          set "EXE_NAME=…" / "PRODUCT_NAME=…" / "BRAND_CONF=…"  (build-windows.bat)
+ *   branding.cmd          set "EXE_NAME=..." / "PRODUCT_NAME=..." / "BRAND_CONF=..."  (build-windows.bat)
  *   branding.env          the same as KEY='value' lines (sh: . branding.env)
  *
  * Usage: node scripts/build-branding.mjs [path/to/branding.ini]
@@ -92,7 +91,7 @@ export function resolveBuildBranding(text, dir) {
     const p = abs(b.icon);
     const ext = extname(p).toLowerCase();
     if ([".png", ".svg", ".ico"].includes(ext) && existsSync(p)) r.icon = p;
-    else r.warnings.push(`[branding] icon '${b.icon}' cannot be the exe icon (PNG, SVG or ICO next to branding.ini needed); the exe keeps the built-in icon – set [build] exe_icon`);
+    else r.warnings.push(`[branding] icon '${b.icon}' cannot be the exe icon (PNG, SVG or ICO next to branding.ini needed); the exe keeps the built-in icon - set [build] exe_icon`);
   }
   return r;
 }
@@ -139,7 +138,7 @@ export function writeBuildBranding(r, outDir) {
 function main() {
   const iniPath = resolve(process.argv[2] ?? join(ROOT, "config", "branding.ini"));
   const text = existsSync(iniPath) ? readFileSync(iniPath, "utf8") : "";
-  if (!text) console.warn(`branding: ${iniPath} not found – building with the built-in name and icon`);
+  if (!text) console.warn(`branding: ${iniPath} not found - building with the built-in name and icon`);
   const r = resolveBuildBranding(text, dirname(iniPath));
   for (const w of r.warnings) console.warn(`branding: warning: ${w}`);
   if (r.errors.length) {
@@ -156,7 +155,7 @@ function main() {
     console.error(`branding: error: ${e.message}`);
     process.exit(1);
   }
-  console.log(`branding: ${r.exeName}.exe · product name "${r.name}" · icon ${r.icon ?? "built-in"}`);
+  console.log(`branding: ${r.exeName}.exe | product name "${r.name}" | icon ${r.icon ?? "built-in"}`);
   console.log(`branding: wrote ${relative(ROOT, out)} (icons: ${conf.bundle.icon.length})`);
 }
 
