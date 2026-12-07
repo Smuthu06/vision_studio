@@ -127,7 +127,7 @@ I2C- und (optional) FPGA-Bitdateien, eine `Readme.txt` und eine `manifest.json`.
 | Admin | Admin-Passwort | + löschen, Passwörter ändern |
 
 - **Import**: den Baum bis zu einer Version öffnen, Readme lesen, **Import** drücken. Die Dateien
-  werden in die Projekt-, Tester-, I2C- und FPGA-Bitdatei-Ordner dieses PCs kopiert; vorhandene Dateien
+  werden in die in der INI eingestellten Ordner kopiert (`[app] project_dir`, `tester_dir`, `i2c_dir`, `bitfile_dir`) – die Dateitabelle zeigt vorher Typ und Zielordner jeder Datei; vorhandene Dateien
   werden aufgelistet und erst nach Bestätigung ersetzt.
 - **Upload**: Project Code, Project Name, Host Name, Description und Version (`1.0.0`; **Next**
   schlägt die nächste freie vor) ausfüllen, mindestens je eine Projekt-, Tester- und I2C-Datei wählen

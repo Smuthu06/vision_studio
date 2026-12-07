@@ -243,7 +243,9 @@ def config_manager() -> None:
     pub.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
     port = free_port()
     email = "vision-cm@ctp-test.iam.gserviceaccount.com"
-    edit = lambda ini: ini + (f"\n[config_manager]\ncredentials = keys/service-account.json\nroot_folder_id = ROOT\n"
+    # non-default I2C and FPGA bit file folders: Import must use the folders set in the INI
+    edit = lambda ini: ini.replace("i2c_dir = configurations/i2c_configuration", "i2c_dir = site_data/i2c").replace(
+        "bitfile_dir = configurations/fpga_bitfile", "bitfile_dir = site_data/fpga") + (f"\n[config_manager]\ncredentials = keys/service-account.json\nroot_folder_id = ROOT\n"
                               f"api_base = http://127.0.0.1:{port}\ntoken_url = http://127.0.0.1:{port}/token\n")
     b = bench("cm", fixtures=True, ini_edit=edit)
     (b / "keys").mkdir()
@@ -252,6 +254,8 @@ def config_manager() -> None:
     tdir = b / "configurations" / "tester_configuration"
     tdir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "e2e" / "fixtures" / "backend" / "Backend_Bench_v1.0.0.json", tdir)
+    shutil.move(str(b / "configurations" / "i2c_configuration"), str(b / "site_data" / "i2c"))
+    shutil.move(str(b / "configurations" / "fpga_bitfile"), str(b / "site_data" / "fpga"))
     log = WORK / "fake-drive.log"
     drive = start([sys.executable, str(ROOT / "e2e" / "fake_drive.py"), str(port), str(pub), email], ROOT, log)
     wait_http(f"http://127.0.0.1:{port}/_state", drive, log)

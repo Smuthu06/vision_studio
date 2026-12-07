@@ -362,7 +362,9 @@ impl ConfigManager {
                 Ok(json!({ "role": self.role_of(&d, &s("password"))? }))
             }
             "localFiles" => Ok(self.local_files()),
-            "import" => self.import(&s("id"), args.get("overwrite").and_then(Value::as_bool).unwrap_or(false)),
+            "import" => self.import(&s("id"), args.get("overwrite").and_then(Value::as_bool).unwrap_or(false), false),
+            // what Import would do: each file's type and target folder (from the INI), nothing written
+            "importPlan" => self.import(&s("id"), false, true),
             "upload" => {
                 let r: UploadReq = serde_json::from_value(args.clone()).map_err(|e| format!("Malformed upload request ({e})"))?;
                 self.upload(&r)
@@ -460,7 +462,9 @@ impl ConfigManager {
         Value::Object(out)
     }
 
-    fn import(&self, id: &str, overwrite: bool) -> Result<Value, String> {
+    /// Copy the files under `id` into this PC's folders set in the INI ([app] project_dir, tester_dir,
+    /// i2c_dir, bitfile_dir). `dry_run`: only report the plan.
+    fn import(&self, id: &str, overwrite: bool, dry_run: bool) -> Result<Value, String> {
         let d = self.drive()?;
         let mut files = Vec::new();
         self.files_under(&d, id, "", &mut files, 0)?;
@@ -497,8 +501,14 @@ impl ConfigManager {
                 _ => skipped.push(json!({ "name": format!("{path}{}", f.name), "why": "not a project, tester, I2C or FPGA bit file" })),
             }
         }
-        if plan.is_empty() {
+        if plan.is_empty() && !dry_run {
             return Err("Nothing to import: no project, tester, I2C or FPGA bit files under the selected folder".into());
+        }
+        if dry_run {
+            let folders: serde_json::Map<String, Value> = ["project", "tester", "i2c", "bitfile"].iter()
+                .filter_map(|k| self.dest_dir(k).map(|d| (k.to_string(), json!(d.display().to_string())))).collect();
+            let files: Vec<Value> = plan.iter().map(|(f, k, t)| json!({ "name": f.name, "type": k, "path": t.display().to_string(), "folder": t.parent().map(|p| p.display().to_string()), "exists": t.exists(), "size": f.size })).collect();
+            return Ok(json!({ "plan": files, "skipped": skipped, "folders": folders }));
         }
         let conflicts: Vec<Value> = plan.iter().filter(|(_, _, t)| t.exists()).map(|(f, k, t)| json!({ "name": f.name, "type": k, "path": t.display().to_string() })).collect();
         if !conflicts.is_empty() && !overwrite {

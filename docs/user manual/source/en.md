@@ -122,7 +122,7 @@ tester, I2C and (optional) FPGA bit files, a `Readme.txt` and a `manifest.json`.
 | Admin | Admin password | + delete, change the passwords |
 
 - **Import**: open the tree down to a version, read its Readme, press **Import**. The files are
-  copied into this PC's project, tester, I2C and FPGA bit file folders; files that already exist are
+  copied into the folders set in the INI (`[app] project_dir`, `tester_dir`, `i2c_dir`, `bitfile_dir`) – the Files table shows each file's type and target folder before you import; files that already exist are
   listed and replaced only after you confirm.
 - **Upload**: fill in Project Code, Project Name, Host Name, Description and Version (`1.0.0`;
   **Next** proposes the next free one), choose at least one project, tester and I2C file (**Add file**

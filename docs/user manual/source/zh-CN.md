@@ -95,7 +95,7 @@ Vision Studio 启动时不打开任何文件。启动画面提供：
 | Super user | Super user 密码 | + 上传 |
 | Admin | Admin 密码 | + 删除、修改密码 |
 
-- **Import**：在树中展开到某个版本，阅读其 Readme，按 **Import**。文件复制到本机的项目、测试仪、I2C 和 FPGA 比特文件文件夹；已存在的文件会列出，确认后才替换。
+- **Import**：在树中展开到某个版本，阅读其 Readme，按 **Import**。文件复制到 INI 中设置的文件夹（`[app] project_dir`、`tester_dir`、`i2c_dir`、`bitfile_dir`）——导入前文件表会显示每个文件的类型和目标文件夹；已存在的文件会列出，确认后才替换。
 - **Upload**：填写 Project Code、Project Name、Host Name、Description 和 Version（`1.0.0`；**Next** 给出下一个可用版本），至少选择一个项目、测试仪和 I2C 文件（**Add file** 添加更多；FPGA 比特文件可选），填写 Readme 并按 **Upload**。已存在的版本不能覆盖。中途失败时不会保留任何内容。
 - **Delete**（Admin）将所选项移到 Drive 回收站（30 天内可恢复）。
 - **Passwords**：首次由任何人设置 Admin 和 Super user 密码；之后只有 Admin 可以修改。密码以加盐哈希保存在库的 `Users` 文件夹中，所有站点共用。

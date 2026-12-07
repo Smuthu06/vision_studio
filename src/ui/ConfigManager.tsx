@@ -20,6 +20,8 @@ type Role = "user" | "superuser" | "admin";
 type Tab = "import" | "upload" | "passwords";
 type Slot = "project" | "tester" | "i2c" | "bitfile";
 interface LocalFiles { project: string[]; tester: string[]; i2c: string[]; bitfile: string[]; projectDir?: string; testerDir?: string; i2cDir?: string; bitfileDir?: string }
+interface PlanFile { name: string; type: string; path: string; folder?: string; exists: boolean; size?: number | null }
+interface ImportPlan { plan: PlanFile[]; skipped: { name: string; why: string }[]; folders: Record<string, string> }
 interface ImportResult { conflicts?: { name: string; type: string; path: string }[]; imported?: { name: string; type: string; path: string }[]; skipped?: { name: string; why: string }[] }
 
 export const LEVELS = ["Store", "Project Code", "Project Name", "Host Name", "Version", "Configuration"];
@@ -72,6 +74,7 @@ export function ConfigManagerDialog({ onClose, onImported }: { onClose: () => vo
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [sel, setSel] = useState<string | null>(null);
   const [readmes, setReadmes] = useState<Record<string, { text: string | null; name?: string } | "loading" | { error: string }>>({});
+  const [plans, setPlans] = useState<Record<string, ImportPlan | "loading" | { error: string }>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<Role>("user");
@@ -86,6 +89,7 @@ export function ConfigManagerDialog({ onClose, onImported }: { onClose: () => vo
       setTree(t);
       setOpen((o) => (o.size ? o : new Set([t.id])));
       setReadmes({});
+      setPlans({});
       return t;
     } catch (e) { setTreeError((e as Error).message); return null; }
     finally { setTreeBusy(false); }
@@ -120,6 +124,17 @@ export function ConfigManagerDialog({ onClose, onImported }: { onClose: () => vo
       .catch((e) => setReadmes((r) => ({ ...r, [id]: { error: (e as Error).message } })));
   }, [cur, importable, readmes]);
 
+  // where each file of the selected version goes (the folders set in the INI)
+  const loadPlan = useCallback((id: string) => {
+    setPlans((r) => ({ ...r, [id]: "loading" }));
+    cmCall<ImportPlan>("importPlan", { id })
+      .then((v) => setPlans((r) => ({ ...r, [id]: v })))
+      .catch((e) => setPlans((r) => ({ ...r, [id]: { error: (e as Error).message } })));
+  }, []);
+  useEffect(() => {
+    if (cur && importable && !plans[cur.node.id]) loadPlan(cur.node.id);
+  }, [cur, importable, plans, loadPlan]);
+
   // ---- password lock
   const unlock = async () => {
     if (!password) { setRole("user"); return; }
@@ -151,6 +166,7 @@ export function ConfigManagerDialog({ onClose, onImported }: { onClose: () => vo
         r = await cmCall<ImportResult>("import", { id, overwrite: true });
       }
       const done = r.imported ?? [];
+      loadPlan(id);
       const kinds = [...new Set(done.map((f) => f.type))];
       onImported(kinds);
       setMessage({ kind: "ok", text: `Imported ${done.length} file${done.length === 1 ? "" : "s"}: ${done.map((f) => `${f.name} → ${f.path}`).join("; ")}`
@@ -233,12 +249,8 @@ export function ConfigManagerDialog({ onClose, onImported }: { onClose: () => vo
                     {importable ? <>
                       <h4 className="cm-h">Readme</h4>
                       <ReadmeBox r={readmes[cur.node.id]} />
-                      <h4 className="cm-h">Files</h4>
-                      <ul className="cm-files">
-                        {filesUnder(cur.node).filter((f) => !/^(readme.*\.txt|manifest\.json)$/i.test(f.node.name)).map((f) => (
-                          <li key={f.node.id}><Icon name="file" size={14} /><span>{f.path}{f.node.name}</span><span className="muted small">{fmtSize(f.node.size)}</span></li>
-                        ))}
-                      </ul>
+                      <h4 className="cm-h">Files and where Import puts them</h4>
+                      <PlanBox p={plans[cur.node.id]} />
                     </> : cur.node.folder
                       ? <p className="muted">{LEVELS[cur.depth]} · {(cur.node.children ?? []).length} item(s). Open it down to a <b>Version</b> to import.</p>
                       : <p className="muted">File · {fmtSize(cur.node.size)} · {fmtTime(cur.node.modified)}</p>}
@@ -267,7 +279,7 @@ export function ConfigManagerDialog({ onClose, onImported }: { onClose: () => vo
                   const t = await loadTree();
                   const ids = idsAlong(t, path.split("/").slice(0, 4));
                   if (ids.length) { setOpen((o) => new Set([...o, ...ids])); setSel(ids[ids.length - 1]); }
-                  setTab("import");
+                  setTab((t) => (t === "upload" ? "import" : t));   // not if the user went elsewhere meanwhile
                 }} />
           </div>}
         </div>
@@ -316,6 +328,31 @@ function TreeRow({ n, depth, open, sel, onToggle, onSelect }: {
         {depth === 4 && <span className="cm-badge">version</span>}
       </div>
       {n.folder && isOpen && kids.map((k) => <TreeRow key={k.id} n={k} depth={depth + 1} open={open} sel={sel} onToggle={onToggle} onSelect={onSelect} />)}
+    </div>
+  );
+}
+
+/** The import plan: each file, its type and its target folder from the INI. */
+function PlanBox({ p }: { p: ImportPlan | "loading" | { error: string } | undefined }) {
+  if (!p || p === "loading") return <div className="cm-readme muted"><Icon name="spinner" size={13} className="spin" /> Reading the files…</div>;
+  if ("error" in p) return <div className="cm-readme cm-error">{p.error}</div>;
+  return (
+    <div className="cm-plan" data-testid="cm-plan">
+      {p.plan.length === 0 ? <div className="muted">No project, tester, I2C or FPGA bit files in this version.</div> : (
+        <table className="cm-plan-table">
+          <thead><tr><th>File</th><th>Type</th><th>Copied to (folder from the INI)</th></tr></thead>
+          <tbody>
+            {p.plan.map((f) => (
+              <tr key={f.path}>
+                <td><Icon name="file" size={13} /> {f.name} <span className="muted small">{fmtSize(f.size)}</span></td>
+                <td>{TYPE_LABEL[f.type] ?? f.type}</td>
+                <td><code title={f.path}>{f.folder}</code>{f.exists && <span className="cm-replace" title="A file with this name is already there; Import asks before replacing it">replaces existing</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {p.skipped.length > 0 && <div className="muted small">Not imported: {p.skipped.map((s) => `${s.name} (${s.why})`).join("; ")}</div>}
     </div>
   );
 }
@@ -392,9 +429,9 @@ function UploadTab({ tree, role, password, busy, setBusy, setMessage, onUploaded
         password, ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()])), readme,
         files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, v.map((p) => p.trim()).filter(Boolean)])),
       });
-      setMessage({ kind: r.warnings.length ? "info" : "ok", text: [`Uploaded ${r.path} (${r.files.length} files)`, ...r.warnings].join(". ") });
       setF((x) => ({ ...x, version: "" }));
-      await onUploaded(r.path);
+      await onUploaded(r.path);   // show it in the tree first, then say it is done
+      setMessage({ kind: r.warnings.length ? "info" : "ok", text: [`Uploaded ${r.path} (${r.files.length} files)`, ...r.warnings].join(". ") });
     } catch (e) { setMessage({ kind: "error", text: (e as Error).message }); }
     finally { setBusy(null); }
   };

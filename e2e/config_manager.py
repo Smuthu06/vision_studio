@@ -14,6 +14,9 @@ from playwright.sync_api import sync_playwright
 
 URL, BENCH, DRIVE, OUT = sys.argv[1:5]
 CFG = None if BENCH == "-" else Path(BENCH) / "configurations"
+# the bench INI sets i2c_dir = site_data/i2c and bitfile_dir = site_data/fpga (not the defaults)
+I2C_DIR = None if BENCH == "-" else Path(BENCH) / "site_data" / "i2c"
+FPGA_DIR = None if BENCH == "-" else Path(BENCH) / "site_data" / "fpga"
 errors = []
 
 
@@ -92,8 +95,8 @@ with sync_playwright() as p:
     assert up.locator("#cm-version").input_value() == "1.0.0"
     files = {"Project Configuration 1": CFG / "project_configuration" / "sample_v1.0.0.json",
              "Tester Configuration 1": CFG / "tester_configuration" / "Backend_Bench_v1.0.0.json",
-             "I2C Configuration 1": CFG / "i2c_configuration" / "front_init.txt",
-             "FPGA Bit file (Optional) 1": CFG / "fpga_bitfile" / "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx"}
+             "I2C Configuration 1": I2C_DIR / "front_init.txt",
+             "FPGA Bit file (Optional) 1": FPGA_DIR / "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx"}
     for label, f in files.items():
         up.get_by_label(label, exact=True).fill(str(f))
     up.locator("textarea").fill("this is a basic configuration for MSIL SVC 1.3MP file\nDV build, 8 channels")
@@ -132,10 +135,21 @@ with sync_playwright() as p:
     assert "basic configuration for MSIL SVC 1.3MP" in readme.inner_text()
     assert cm.get_by_test_id("cm-delete").is_disabled(), "Super user may not delete"
     page.screenshot(path=f"{OUT}/cm_import.png")
-    i2c = CFG / "i2c_configuration" / "front_init.txt"
+    # the preview names each file's type and the folder from the INI
+    plan = cm.get_by_test_id("cm-plan")
+    plan.wait_for()
+    rows = {r.locator("td").nth(0).inner_text().split()[0]: (r.locator("td").nth(1).inner_text(), r.locator("td").nth(2).inner_text())
+            for r in plan.locator("tbody tr").all()}
+    assert rows["front_init.txt"][0] == "I2C" and rows["front_init.txt"][1].startswith(str(I2C_DIR)), rows
+    assert rows["FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx"][1].startswith(str(FPGA_DIR)), rows
+    assert rows["sample_v1.0.0.json"][1].startswith(str(CFG / "project_configuration")), rows
+    assert rows["Backend_Bench_v1.0.0.json"][1].startswith(str(CFG / "tester_configuration")), rows
+    assert "replaces existing" in rows["front_init.txt"][1]
+    i2c = I2C_DIR / "front_init.txt"
     original = i2c.read_bytes()
     i2c.write_text("changed locally")
-    (CFG / "fpga_bitfile" / "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx").unlink()
+    (FPGA_DIR / "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx").unlink()
+    assert not (CFG / "i2c_configuration").exists() and not (CFG / "fpga_bitfile").exists()
     cm.get_by_test_id("cm-import").click()
     page.get_by_role("button", name="Cancel").click()
     page.wait_for_selector("[data-testid=cm-message]:has-text('Import cancelled')")
@@ -146,7 +160,10 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Replace").click()
     page.wait_for_selector("[data-testid=cm-message]:has-text('Imported 4 files')")
     assert i2c.read_bytes() == original, "restored from the store"
-    assert (CFG / "fpga_bitfile" / "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx").stat().st_size == int(up_lv["size"])
+    assert (FPGA_DIR / "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx").stat().st_size == int(up_lv["size"])
+    assert not (CFG / "i2c_configuration").exists() and not (CFG / "fpga_bitfile").exists(), "only the INI folders are used"
+    page.wait_for_selector("[data-testid=cm-plan] tbody tr")
+    page.screenshot(path=f"{OUT}/cm_import_done.png")
 
     # ---- delete: Admin only; trashed on Drive, removed from the index
     cm.get_by_test_id("cm-lock").click()

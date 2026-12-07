@@ -126,7 +126,7 @@ projeto, tester, I2C e (opcional) bit file da FPGA, um `Readme.txt` e um `manife
 | Admin | senha de Admin | + excluir, alterar senhas |
 
 - **Import**: abra a árvore até uma versão, leia o Readme e pressione **Import**. Os arquivos são
-  copiados para as pastas de projeto, tester, I2C e bit file da FPGA deste PC; arquivos existentes são
+  copiados para as pastas definidas no INI (`[app] project_dir`, `tester_dir`, `i2c_dir`, `bitfile_dir`) – a tabela de arquivos mostra antes o tipo e a pasta de destino de cada um; arquivos existentes são
   listados e só substituídos após confirmação.
 - **Upload**: preencha Project Code, Project Name, Host Name, Description e Version (`1.0.0`; **Next**
   sugere a próxima livre), escolha ao menos um arquivo de projeto, tester e I2C (**Add file** para mais;
