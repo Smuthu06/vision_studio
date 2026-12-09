@@ -447,7 +447,7 @@ const READ_ONLY_SUBJECTS = new Set<string>([
 /**
  * Open the user manual of language `code` (see src/core/manuals.ts) in the default browser.
  * Desktop: the native app serves it on a loopback port and starts the default browser.
- * Web: a new tab on /api/manual/<code> (the web mode / dev server serves the PDF).
+ * Web: a new tab on /api/manual/<code> (the web mode / dev server serves the manual).
  * Call it straight from the click: browsers allow new tabs only during a user action.
  */
 export async function openManual(code: string): Promise<void> {

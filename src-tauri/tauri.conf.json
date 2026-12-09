@@ -31,12 +31,10 @@
     "resources": {
       "../config/vision-studio.ini": "vision-studio.ini",
       "../config/branding.ini": "branding.ini",
-      "../config/ui_config.json": "ui_config.json",
-      "../docs/user manual/Vision_Studio_User_Manual_EN.pdf": "manual/Vision_Studio_User_Manual_EN.pdf",
-      "../docs/user manual/Vision_Studio_User_Manual_ZH-CN.pdf": "manual/Vision_Studio_User_Manual_ZH-CN.pdf",
-      "../docs/user manual/Vision_Studio_Benutzerhandbuch_DE.pdf": "manual/Vision_Studio_Benutzerhandbuch_DE.pdf",
-      "../docs/user manual/Vision_Studio_Manual_do_Usuario_PT-BR.pdf": "manual/Vision_Studio_Manual_do_Usuario_PT-BR.pdf",
-      "../docs/user manual/Vision_Studio_Manual_de_Usuario_ES-MX.pdf": "manual/Vision_Studio_Manual_de_Usuario_ES-MX.pdf"
+      "../docs/user manual/html/*.html": "manual/",
+      "../docs/user manual/html/images/*": "manual/images/",
+      "../docs/user manual/html/fonts/*": "manual/fonts/",
+      "../config/ui_config.json": "ui_config.json"
     },
     "windows": {
       "nsis": {

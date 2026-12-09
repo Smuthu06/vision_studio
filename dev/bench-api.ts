@@ -14,7 +14,8 @@
  *   GET  /api/image?path=<file>             an image the backend saved (bmp/png/jpg/gif/webp), this PC only
  *   GET  /api/shm?sizes=WxH,…               live image (shared memory) as width, height (u32 LE) + RGBA, this PC only;
  *                                           the dev server reads the Linux stand-in file $VS_SHM_DIR or /dev/shm/<name>
- *   GET  /api/manual/<code>                 user manual PDF ([app] manual_dir; falls back to docs/user manual)
+ *   GET  /api/manual/<code>                 user manual: <code>.html (+ images/, fonts/), else the PDF
+ *                                           ([app] manual_dir; falls back to docs/user manual/html)
  *
  * Folders come from the INI ([app] *_dir), resolved against the INI's folder:
  *   VS_INI=/path/to/vision-studio.ini npm run dev     – use that INI
@@ -74,7 +75,7 @@ export function benchConfig(root: string) {
     i2c: { dir: at(app.i2c_dir), ext: ".txt", writable: false },
   };
   // the built app has release/VisionStudio/manual; without a build use the repository's PDFs
-  const manualDir = fs.existsSync(at(app.manual_dir)) ? at(app.manual_dir) : path.join(root, "docs/user manual");
+  const manualDir = fs.existsSync(at(app.manual_dir)) ? at(app.manual_dir) : path.join(root, "docs/user manual/html");
   const topic = app["topic name.topic"] ?? "vision";
   if (!validTopic(topic)) console.warn(`  [Topic Name] topic = ${topic} is invalid (one word of letters, digits, - or _); using vision`);
   const nats = { url: app["nats.url"] || "nats://127.0.0.1:4222", timeoutMs: Number(app["nats.timeout_ms"]) || 5000,
@@ -229,8 +230,19 @@ export function benchApi(root: string): Plugin {
       if (p === "/api/nats") return send(res, 200, cfg.nats);
       if (p.startsWith("/api/manual/")) {
         if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "Method not allowed", "text/plain");
-        const manual = manualFor(decodeURIComponent(p.slice("/api/manual/".length)));
-        const file = manual && path.join(cfg.manualDir, manual.file);
+        const rest = decodeURIComponent(p.slice("/api/manual/".length));
+        const asset = rest.match(/^(images|fonts)\/([A-Za-z0-9_-][A-Za-z0-9._-]*\.(jpg|png|woff2))$/);
+        if (asset) {
+          const f = path.join(cfg.manualDir, asset[1], asset[2]);
+          if (!fs.existsSync(f)) return send(res, 404, "Not found", "text/plain");
+          return send(res, 200, fs.readFileSync(f), { jpg: "image/jpeg", png: "image/png", woff2: "font/woff2" }[asset[3]] as string);
+        }
+        const manual = manualFor(rest);
+        // the HTML manual as built (the program fills in its name, logo and topic; the dev server keeps the defaults)
+        const html = manual && path.join(cfg.manualDir, `${manual.code}.html`);
+        if (html && fs.existsSync(html)) return send(res, 200, req.method === "HEAD" ? Buffer.alloc(0) : fs.readFileSync(html), "text/html; charset=utf-8");
+        const pdfDir = fs.existsSync(path.join(cfg.manualDir, manual?.file ?? "-")) ? cfg.manualDir : path.join(root, "docs/user manual");
+        const file = manual && path.join(pdfDir, manual.file);
         if (!manual || !file || !fs.existsSync(file))
           return send(res, 404, `<!DOCTYPE html><meta charset="utf-8"><title>User manual not found</title><p style="font-family:sans-serif">`
             + (manual ? `The user manual ${manual.file} is not installed. Expected it in ${cfg.manualDir} ([app] manual_dir in the INI file).` : "There is no user manual for this language.")

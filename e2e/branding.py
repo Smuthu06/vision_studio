@@ -37,6 +37,38 @@ with sync_playwright() as p:
     page.wait_for_selector(".tree-row")
     page.wait_for_function(f"() => document.title.endsWith('— {NAME}')")
     page.screenshot(path=f"{OUT}/branding_editor.png")
+
+    # ---- Help > User manual: this installation's name, subtitle, logo and NATS topic
+    with urllib.request.urlopen(URL + "api/manual/en") as r:
+        raw = r.read().decode()
+    assert "/*VS_BRANDING*/null" not in raw and '"name":"ACME Camera Lab"' in raw and '"topic":"acme"' in raw, raw[:300]
+    m = b.new_page(viewport={"width": 1280, "height": 900})
+    m.on("console", lambda msg: msg.type == "error" and errors.append("manual: " + msg.text))
+    m.goto(URL + "api/manual/en")
+    m.wait_for_selector("html.vs-branded")
+    assert m.title().startswith("ACME Camera Lab"), m.title()
+    assert m.locator(".cover h1").inner_text().startswith("ACME Camera Lab")
+    assert m.locator(".cover img.vs-logo").get_attribute("src").startswith("data:image/png")
+    apps = m.locator('[data-vs="app"]').all_inner_texts()
+    assert apps and set(apps) == {NAME}, set(apps)
+    body = m.locator(".page").inner_text()
+    assert "Vision Studio" not in body, "every name is replaced"
+    assert "acme.channel.connect" in body and "vision.channel.connect" not in body
+    assert "acme.loadTesterConfig" in body
+    # the screenshots' brand block shows the configured name and logo
+    hdr = m.locator(".shot .vs-hdr").first
+    hdr.scroll_into_view_if_needed()
+    assert hdr.is_visible() and hdr.locator("b").inner_text() == NAME and hdr.locator("i").inner_text() == SUB
+    box, img = hdr.bounding_box(), m.locator(".shot.full img").first.bounding_box()
+    assert abs(box["width"] / img["width"] - 0.141) < 0.01, (box, img)   # over the brand block, scaled with the image
+    logo = hdr.locator("img").bounding_box()
+    assert logo["height"] <= box["height"] and logo["width"] < box["width"] / 4, (logo, box)
+    m.locator("figure").nth(1).scroll_into_view_if_needed()
+    m.wait_for_timeout(300)
+    m.locator("figure").nth(1).screenshot(path=f"{OUT}/manual_branded_figure.png")
+    m.screenshot(path=f"{OUT}/manual_branded.png")
+    assert m.locator("figure").nth(1).locator("img").first.evaluate("i => i.complete && i.naturalWidth > 0"), "screenshots load"
+    m.close()
     b.close()
 
 assert not errors, errors

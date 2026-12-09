@@ -1,7 +1,11 @@
-//! Help › User manual: the PDF manuals, opened in the default web browser.
+//! Help › User manual: the manuals, opened in the default web browser.
 //!
-//! The PDFs live in `[app] manual_dir` (default `manual` next to the INI file; the build
-//! scripts copy `docs/user manual/*.pdf` there).
+//! They live in `[app] manual_dir` (default `manual` next to the INI file; the build scripts copy
+//! `docs/user manual/html/` there): `<code>.html` per language plus `images/` and `fonts/`.
+//! Serving a page fills in this installation's values – the application name, subtitle and logo
+//! (branding.ini), the program / INI file name (the exe's name) and the NATS topic prefix (INI) –
+//! so the manual reads like the program the user has. An installation with only the older PDFs
+//! still gets those.
 //!
 //! * Desktop mode: a loopback-only HTTP server (started on first use, random port) serves the
 //!   manuals, and the default browser is pointed at it. Opening the PDF file itself would
@@ -26,31 +30,71 @@ pub fn file_name(code: &str) -> Option<&'static str> {
     MANUALS.iter().find(|(c, _)| *c == code).map(|(_, f)| *f)
 }
 
+/// The token in each HTML manual that the program's values replace (see docs/user manual/source/build.py).
+pub const FILL_TOKEN: &str = "/*VS_BRANDING*/null";
+
+/// This installation's values for the manuals: `{"name","subtitle","icon","exe","topic","branded"}`.
+pub fn fill_json(name: &str, subtitle: &str, icon: Option<&str>, exe: &str, topic: &str) -> String {
+    let branded = name != crate::branding::DEFAULT_NAME || subtitle != crate::branding::DEFAULT_SUBTITLE || icon.is_some();
+    serde_json::json!({ "name": name, "subtitle": subtitle, "icon": icon, "exe": exe, "topic": topic, "branded": branded })
+        .to_string()
+        .replace("</", "<\\/") // never ends the <script> it sits in
+}
+
 pub struct Manuals {
     dir: PathBuf,
+    /// fill_json(...) of this installation; None = the defaults stay.
+    fill: Option<String>,
     /// Port of the desktop mode's loopback server, once started.
     port: Mutex<Option<u16>>,
 }
 
 impl Manuals {
+    /// The manuals as built (default name, logo and topic); the program uses `with_fill`.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn new(dir: PathBuf) -> Self {
-        Manuals { dir, port: Mutex::new(None) }
+        Manuals { dir, fill: None, port: Mutex::new(None) }
+    }
+
+    pub fn with_fill(dir: PathBuf, fill: String) -> Self {
+        Manuals { dir, fill: Some(fill), port: Mutex::new(None) }
     }
 
     pub fn dir(&self) -> &Path {
         &self.dir
     }
 
-    /// Path of the manual for `code`, or a message for the user.
+    /// Path of the manual for `code` (the HTML manual, else the PDF), or a message for the user.
     pub fn path(&self, code: &str) -> Result<PathBuf, String> {
         let name = file_name(code).ok_or_else(|| format!("There is no user manual for the language '{code}'"))?;
+        let html = self.dir.join(format!("{code}.html"));
+        if html.is_file() {
+            return Ok(html);
+        }
         let path = self.dir.join(name);
         if path.is_file() {
             Ok(path)
         } else {
-            Err(format!("The user manual {name} is not installed. Expected it in {} ([app] manual_dir in the INI file).",
+            Err(format!("The user manual {code}.html ({name}) is not installed. Expected it in {} ([app] manual_dir in the INI file).",
                 self.dir.display()))
         }
+    }
+
+    /// A file of the HTML manuals: images/<name> or fonts/<name> (plain names only).
+    fn asset(&self, rest: &str) -> Option<(PathBuf, &'static str)> {
+        let (folder, name) = rest.split_once('/')?;
+        if !matches!(folder, "images" | "fonts") || name.is_empty() || name.starts_with('.')
+            || !name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')) {
+            return None;
+        }
+        let mime = match name.rsplit('.').next()?.to_ascii_lowercase().as_str() {
+            "jpg" | "jpeg" => "image/jpeg",
+            "png" => "image/png",
+            "woff2" => "font/woff2",
+            _ => return None,
+        };
+        let path = self.dir.join(folder).join(name);
+        path.is_file().then_some((path, mime))
     }
 
     /// Desktop mode: open the manual in the default browser.
@@ -76,7 +120,7 @@ impl Manuals {
             .spawn(move || {
                 for request in server.incoming_requests() {
                     let path = request.url().split('?').next().unwrap_or("").to_string();
-                    let code = path.strip_prefix("/manual/").map(str::to_string);
+                    let code = path.strip_prefix("/manual/").map(str::to_string); // <code>, images/…, fonts/…
                     let response = match (request.method(), code) {
                         (Method::Get | Method::Head, Some(code)) => me.response(&code, request.method() == &Method::Head),
                         _ => text_response(404, "Not found"),
@@ -88,10 +132,34 @@ impl Manuals {
         Ok(port)
     }
 
-    /// The PDF, or a short HTML page that says what's missing (shown in the browser tab).
-    pub fn response(&self, code: &str, head_only: bool) -> Response<std::io::Cursor<Vec<u8>>> {
-        let result = self.path(code).and_then(|p| std::fs::read(&p).map_err(|e| format!("Could not read {}: {e}", p.display())));
-        match result {
+    /// `rest` = a language code (the manual, with this installation's values filled in) or an
+    /// images/ or fonts/ file of the HTML manuals. A missing manual gives a short HTML page that says so.
+    pub fn response(&self, rest: &str, head_only: bool) -> Response<std::io::Cursor<Vec<u8>>> {
+        let body = |b: Vec<u8>| if head_only { Vec::new() } else { b };
+        if rest.contains('/') {
+            return match self.asset(rest).and_then(|(p, mime)| std::fs::read(p).ok().map(|b| (b, mime))) {
+                Some((bytes, mime)) => Response::from_data(body(bytes))
+                    .with_header(header("Content-Type", mime))
+                    .with_header(header("Cache-Control", "max-age=3600"))
+                    .with_header(header("X-Content-Type-Options", "nosniff")),
+                None => text_response(404, "Not found"),
+            };
+        }
+        let code = rest;
+        let result = self.path(code).and_then(|p| std::fs::read(&p).map(|b| (p, b)).map_err(|e| format!("Could not read {}: {e}", rest)));
+        if let Ok((p, bytes)) = &result {
+            if p.extension().is_some_and(|e| e == "html") {
+                let mut page = String::from_utf8_lossy(bytes).into_owned();
+                if let Some(fill) = &self.fill {
+                    page = page.replacen(FILL_TOKEN, fill, 1);
+                }
+                return Response::from_data(body(page.into_bytes()))
+                    .with_header(header("Content-Type", "text/html; charset=utf-8"))
+                    .with_header(header("Cache-Control", "no-cache"))
+                    .with_header(header("X-Content-Type-Options", "nosniff"));
+            }
+        }
+        match result.map(|(_, b)| b) {
             Ok(bytes) => {
                 let name = file_name(code).unwrap_or("manual.pdf");
                 Response::from_data(if head_only { Vec::new() } else { bytes })
@@ -136,12 +204,36 @@ mod tests {
     }
 
     #[test]
+    fn html_manual_gets_this_installations_values() {
+        let dir = std::env::temp_dir().join(format!("vs-manual-html-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("images")).unwrap();
+        std::fs::write(dir.join("en.html"), format!("<script id=\"vs-branding\" type=\"application/json\">{FILL_TOKEN}</script><img src=\"images/a.jpg\">")).unwrap();
+        std::fs::write(dir.join("images").join("a.jpg"), b"jpeg").unwrap();
+        let fill = fill_json("CTP </script>", "", Some("data:image/png;base64,AA"), "CTP_UI", "ctp");
+        assert!(!fill.contains("</"), "{fill}");
+        let v: serde_json::Value = serde_json::from_str(&fill.replace("<\\/", "</")).unwrap();
+        assert_eq!((v["exe"].as_str(), v["topic"].as_str(), v["branded"].as_bool()), (Some("CTP_UI"), Some("ctp"), Some(true)));
+        let m = Manuals::with_fill(dir.clone(), fill.clone());
+        let r = m.response("en", false);
+        assert_eq!(r.status_code(), StatusCode(200));
+        let page = String::from_utf8(r.into_reader().into_inner()).unwrap();
+        assert!(page.contains(&fill) && !page.contains(FILL_TOKEN), "{page}");
+        assert_eq!(m.response("images/a.jpg", false).status_code(), StatusCode(200));
+        for bad in ["images/../en.html", "images/", "other/a.jpg", "images/a.exe", "fonts/.x.woff2"] {
+            assert_eq!(m.response(bad, false).status_code(), StatusCode(404), "{bad}");
+        }
+        // the defaults: nothing filled in
+        assert!(!fill_json("Vision Studio", "Camera Configuration Editor", None, "VisionStudio", "vision").contains("\"branded\":true"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
     fn reports_a_missing_manual_with_its_folder() {
         let dir = std::env::temp_dir().join(format!("vs-manual-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let m = Manuals::new(dir.clone());
         let err = m.path("en").unwrap_err();
-        assert!(err.contains("Vision_Studio_User_Manual_EN.pdf") && err.contains("manual_dir"), "{err}");
+        assert!(err.contains("en.html") && err.contains("Vision_Studio_User_Manual_EN.pdf") && err.contains("manual_dir"), "{err}");
         assert_eq!(m.response("en", false).status_code(), StatusCode(404));
 
         std::fs::write(dir.join("Vision_Studio_User_Manual_EN.pdf"), b"%PDF-1.7 test").unwrap();
@@ -209,6 +301,11 @@ mod tests {
         let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/user manual");
         for (code, name) in MANUALS {
             assert!(docs.join(name).is_file(), "missing manual for {code}: {name}");
+            // the HTML manual Help opens: built by docs/user manual/source/build.py, with the fill-in token
+            let html = std::fs::read_to_string(docs.join("html").join(format!("{code}.html"))).unwrap_or_default();
+            assert!(html.contains(FILL_TOKEN) && html.contains("data-vs=\"topic\"") && html.contains("images/logo.png"),
+                "docs/user manual/html/{code}.html missing or not built: run build.py --html");
         }
+        assert!(docs.join("html/images/logo.png").is_file() && docs.join("html/fonts").is_dir());
     }
 }

@@ -199,7 +199,12 @@ pub fn run() {
             eprintln!("Vision Studio: NATS server {} (timeout {} ms), topics {}.*", cfg.nats_url, cfg.nats_timeout_ms, cfg.topic_prefix);
             app.manage(Arc::new(nats::Nats::new(&cfg.nats_url, cfg.nats_timeout_ms, &cfg.topic_prefix)));
             app.manage(Subscriptions::default());
-            let manuals = Arc::new(manual::Manuals::new(cfg.manual_dir_path()));
+            // the manuals read like this installation: name, subtitle, logo, exe / INI name, NATS topic
+            let exe_stem = std::env::current_exe().ok().and_then(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
+                .filter(|s| !s.is_empty() && s != "vision-studio").unwrap_or_else(|| "VisionStudio".into());
+            let icon = brand.to_json()["icon"].as_str().map(String::from);
+            let manuals = Arc::new(manual::Manuals::with_fill(cfg.manual_dir_path(),
+                manual::fill_json(&brand.name, &brand.subtitle, icon.as_deref(), &exe_stem, &cfg.topic_prefix)));
             eprintln!("Vision Studio: user manuals in {}", manuals.dir().display());
             eprintln!("Vision Studio: live image from shared memory {}", cfg.shared_memory);
             app.manage(manuals);

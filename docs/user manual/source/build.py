@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
 """Build the Vision Studio user manuals (PDF) from the Markdown sources in this folder.
 
-    python "docs/user manual/source/build.py"            # all languages
+    python "docs/user manual/source/build.py"            # all languages: PDFs + HTML manuals
     python "docs/user manual/source/build.py" de zh-CN   # some of them
+    python "docs/user manual/source/build.py" --html     # only the HTML manuals (no Chromium needed)
+
+Two outputs:
+  * PDFs (docs/user manual/*.pdf): the generic edition, with the default name, icon and topic.
+  * HTML manuals (docs/user manual/html/<lang>.html + images/ + fonts/): what Help > User manual
+    opens. The program fills in, when it serves one, the application name, subtitle and logo
+    (branding.ini), the program/INI file name (the exe's name) and the NATS topic prefix (INI) –
+    see src-tauri/src/manual.rs. Marked spans carry the defaults; a small script swaps them.
 
 Needs: Python packages markdown, pypdf, Pillow, playwright (with Chromium), pdftotext
 (poppler-utils), and `npm install` in the repository (the @fontsource fonts).
@@ -34,6 +42,7 @@ from pypdf.generic import NameObject, TextStringObject
 
 HERE = Path(__file__).resolve().parent
 OUT_DIR = HERE.parent
+HTML_DIR = OUT_DIR / "html"
 IMAGES = HERE / "images"
 REPO = HERE.parents[2]
 ICON = REPO / "src-tauri" / "icons" / "128x128@2x.png"
@@ -286,10 +295,186 @@ def build(lang: str, browser, cache: dict) -> Path:
     return target
 
 
+# ------------------------------------------------------------------------------------ HTML manuals
+DEFAULT_NAME, DEFAULT_SUBTITLE, DEFAULT_EXE, DEFAULT_TOPIC = "Vision Studio", "Camera Configuration Editor", "VisionStudio", "vision"
+# Full-window screenshots (1440 x 900): the header's brand block, and the start screen's title.
+SHOT_RATIO = 1440 / 900
+START_SHOT = "01_start_screen.png"
+
+HTML_CSS = """
+:root { --ink: #1d2433; }
+body { background: #e9edf3; }
+.page { max-width: 210mm; margin: 0 auto; background: #fff; padding: 16mm 18mm 20mm; box-shadow: 0 1px 8px rgba(15,39,71,.12); }
+.cover { min-height: auto !important; height: auto !important; padding: 26mm 22mm 18mm !important; max-width: 210mm; margin: 0 auto; }
+.cover .foot { margin-top: 14mm; }
+.toc .dots, .toc .pg { display: none; }
+.toc a:hover span { text-decoration: underline; }
+.vs-print { position: fixed; top: 12px; right: 12px; z-index: 5; font: 600 13px SANS; padding: 8px 14px; border-radius: 8px;
+            border: 0; background: #1f6feb; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.shot { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+.shot > img { display: block; }
+/* full-window screenshots: a fixed box (as large as the PDF's), so the overlays can be sized from it */
+.shot.full { display: block; margin: 0 auto; width: min(100%, 156.8mm); container-type: inline-size; }
+.shot.full > img { width: 100%; height: auto; max-height: none; }
+.vs-hdr, .vs-start { display: none; position: absolute; align-items: center; overflow: hidden; line-height: 1.15; font-family: SANS; }
+html.vs-branded .vs-hdr, html.vs-branded .vs-start { display: flex; }
+.vs-hdr { left: 0; top: 0; width: 14.1cqw; height: 3.35cqw; background: #fff; padding-left: 0.7cqw; gap: 0.6cqw; }
+.shot .vs-hdr img { max-height: none; border: 0; border-radius: 0; width: 1.9cqw; height: 1.9cqw; object-fit: contain; border: 0; }
+.vs-hdr div { text-align: left; }
+.vs-hdr b { display: block; font-size: 1.0cqw; font-weight: 600; color: #111827; white-space: nowrap; }
+.vs-hdr i { display: block; font-style: normal; font-size: 0.74cqw; color: #6b7280; white-space: nowrap; margin-top: 0.15cqw; }
+.vs-start { left: 23.4cqw; top: 7.2cqw; width: 30cqw; height: 3.2cqw; background: rgb(243,245,248); padding-left: 0.5cqw; }
+.vs-start b { font-size: 1.95cqw; font-weight: 700; color: #111827; white-space: nowrap; }
+.vs-start-logo { display: none; position: absolute; left: 19.4cqw; top: 8.3cqw; width: 3.9cqw; height: 2.7cqw; background: rgb(243,245,248);
+                 align-items: center; justify-content: center; }
+html.vs-branded .vs-start-logo { display: flex; }
+.shot .vs-start-logo img { max-height: none; border: 0; border-radius: 0; width: 2.5cqw; height: 2.5cqw; object-fit: contain; }
+/* the cover in the HTML manual: the chapter heading rules must not apply */
+.cover h1 { color: #fff; border-bottom: 0; padding-bottom: 0; break-before: auto; }
+.cover h2 { border: 0; }
+@media print {
+  body { background: #fff; }
+  .page { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+  .vs-print { display: none; }
+  .cover { height: 297mm !important; break-after: page; }
+}
+"""
+
+# Applies the program's values (filled in by the program; left as is, the defaults stay).
+HTML_SCRIPT = """
+(function () {
+  var b = null;
+  try { b = JSON.parse(document.getElementById("vs-branding").textContent); } catch (e) { return; }
+  if (!b || typeof b !== "object") return;
+  function set(kind, v) { if (typeof v !== "string") return; document.querySelectorAll('[data-vs="' + kind + '"]').forEach(function (e) { e.textContent = v; }); }
+  set("app", b.name); set("exe", b.exe); set("topic", b.topic); set("subtitle", b.subtitle);
+  if (b.icon) document.querySelectorAll("img.vs-logo").forEach(function (i) { i.src = b.icon; });
+  if (b.subtitle === "") document.querySelectorAll(".vs-hdr i").forEach(function (e) { e.style.display = "none"; });
+  if (b.branded) document.documentElement.classList.add("vs-branded");
+  if (b.name) document.title = document.title.split(%DEFAULT%).join(b.name);
+})();
+"""
+
+
+def mark_text(htm: str) -> str:
+    """Wrap the defaults the program replaces: the application name, the exe / INI file name
+    and the NATS topic prefix (in code: vision.channel.connect → <topic>.channel.connect)."""
+    out, in_code = [], 0
+    for part in re.split(r"(<[^>]+>)", htm):
+        if part.startswith("<"):
+            if re.match(r"<code\b", part):
+                in_code += 1
+            elif part.startswith("</code"):
+                in_code = max(0, in_code - 1)
+            out.append(part)
+            continue
+        t = part.replace(DEFAULT_EXE, f'<span data-vs="exe">{DEFAULT_EXE}</span>')
+        t = t.replace(DEFAULT_NAME, f'<span data-vs="app">{DEFAULT_NAME}</span>')
+        if in_code:
+            t = re.sub(r"(?<![\w-])vision(?=\.[A-Za-z*{])", f'<span data-vs="topic">{DEFAULT_TOPIC}</span>', t)
+        out.append(t)
+    return "".join(out)
+
+
+def logo_tag(icon_uri: str, cls: str = "vs-logo") -> str:
+    return f'<img class="{cls}" src="{icon_uri}" alt="">'
+
+
+def html_image(name: str, cache: dict) -> tuple[str, bool]:
+    """images/<name>.jpg (written once); and whether it is a full-window screenshot."""
+    if name not in cache:
+        im = Image.open(IMAGES / name).convert("RGB")
+        full = abs(im.width / im.height - SHOT_RATIO) < 0.01
+        if im.width > IMG_WIDTH:
+            im = im.resize((IMG_WIDTH, round(im.height * IMG_WIDTH / im.width)), Image.LANCZOS)
+        (HTML_DIR / "images").mkdir(parents=True, exist_ok=True)
+        out = HTML_DIR / "images" / (Path(name).stem + ".jpg")
+        im.save(out, "JPEG", quality=85, optimize=True, subsampling=0)
+        cache[name] = (f"images/{out.name}", full)
+    return cache[name]
+
+
+def html_fonts() -> str:
+    """Inter and JetBrains Mono (Latin subsets) copied to html/fonts; CJK uses the system's fonts."""
+    (HTML_DIR / "fonts").mkdir(parents=True, exist_ok=True)
+    out = []
+    for pkg, files in [("inter", ["400.css", "400-italic.css", "600.css", "700.css"]), ("jetbrains-mono", ["400.css"])]:
+        base = REPO / "node_modules" / "@fontsource" / pkg
+        if not base.is_dir():
+            raise SystemExit(f"missing {base}: run npm install first")
+        for f in files:
+            css = (base / f).read_text(encoding="utf-8")
+            for block in re.findall(r"/\*[^*]*\*/\s*@font-face\s*\{[^}]*\}", css):
+                if not re.search(r"-latin(-ext)?-", block):
+                    continue
+                woff2 = re.search(r"url\(\./files/([^)]+\.woff2)\)", block).group(1)
+                (HTML_DIR / "fonts" / woff2).write_bytes((base / "files" / woff2).read_bytes())
+                block = re.sub(r"src:[^;]*;", f"src: url(fonts/{woff2}) format('woff2');", block)
+                out.append(block)
+    return "\n".join(out)
+
+
+def build_html(lang: str, cache: dict, fonts: str) -> Path:
+    meta, md = parse(HERE / f"{lang}.md")
+    (HTML_DIR / "images").mkdir(parents=True, exist_ok=True)
+    (HTML_DIR / "images" / "logo.png").write_bytes(ICON.read_bytes())
+    icon_uri = "images/logo.png"   # the program's logo replaces it (branding.ini icon)
+    htm, _ = body_html(meta, md, None, {})
+    # images: files instead of data URLs; full-window screenshots get the brand overlays
+    names = iter(re.findall(r'<p><img alt="[^"]*" src="([^"]+)"', markdown.markdown(md, extensions=["tables", "fenced_code", "sane_lists"])))
+    parts, pos = [], 0
+    for m in re.finditer(r'<figure><img src="(data:[^"]+)" alt="([^"]*)">(<figcaption>.*?</figcaption>)</figure>', htm):
+        name = Path(next(names)).name
+        src, full = html_image(name, cache)
+        over = ""
+        if full:
+            over = (f'<div class="vs-hdr">{logo_tag(icon_uri)}<div><b data-vs="app">{DEFAULT_NAME}</b>'
+                    f'<i data-vs="subtitle">{DEFAULT_SUBTITLE}</i></div></div>')
+            if name == START_SHOT:
+                over += (f'<div class="vs-start-logo">{logo_tag(icon_uri)}</div>'
+                         f'<div class="vs-start"><b data-vs="app">{DEFAULT_NAME}</b></div>')
+        parts.append(htm[pos:m.start()])
+        cls = "shot full" if full else "shot"
+        parts.append(f'<figure><div class="{cls}"><img src="{src}" alt="{m.group(2)}" loading="lazy">{over}</div>{mark_text(m.group(3))}</figure>')
+        pos = m.end()
+    parts.append(htm[pos:])
+    body = "".join(p if p.startswith('<figure><div class="shot') else mark_text(p) for p in parts)
+    body = re.sub(r'<span class="marker">@@h\d+@@</span>', "", body)
+    cover = (f'<div class="cover"><div>{logo_tag(icon_uri)}'
+             f'<h1>{mark_text(html.escape(meta["title"]))}</h1><h2>{mark_text(html.escape(meta["subtitle"]))}</h2>'
+             f'<div class="rule"></div><div class="desc">{mark_text(html.escape(meta["description"]))}</div></div>'
+             f'<div class="foot">{mark_text(html.escape(meta["edition"]))}</div></div>')
+    cover_css = COVER_CSS.split("* { box-sizing", 1)[1]
+    css = (fonts + CSS + "\n* { box-sizing" + cover_css + HTML_CSS).replace("SANS", SANS + ', "Microsoft YaHei", "PingFang SC"').replace("MONO", MONO)
+    css = re.sub(r"@page \{ size: A4; margin: 0; \}", "", css)
+    label = {"en": "Print / Save as PDF", "de": "Drucken / Als PDF speichern", "pt-BR": "Imprimir / Salvar como PDF",
+             "es-MX": "Imprimir / Guardar como PDF", "zh-CN": "打印 / 另存为 PDF"}.get(lang, "Print / Save as PDF")
+    doc = (f'<!DOCTYPE html><html lang="{meta["lang"]}"><head><meta charset="utf-8">'
+           f'<meta name="viewport" content="width=device-width, initial-scale=1">'
+           f'<title>{html.escape(meta["title"])} – {html.escape(meta["subtitle"])}</title>'
+           f'<style>{css}</style>'
+           f'<script id="vs-branding" type="application/json">/*VS_BRANDING*/null</script></head><body>'
+           f'<button class="vs-print" onclick="window.print()">{label}</button>'
+           f'{cover}<div class="page">{body}</div>'
+           f'<script>{HTML_SCRIPT.replace("%DEFAULT%", repr(DEFAULT_NAME).replace(chr(39), chr(34)))}</script></body></html>')
+    HTML_DIR.mkdir(parents=True, exist_ok=True)
+    target = HTML_DIR / f"{lang}.html"
+    target.write_text(doc, encoding="utf-8")
+    return target
+
+
 def main() -> None:
     global FONTS
+    args = sys.argv[1:]
+    html_only = "--html" in args
+    langs = [a for a in args if a != "--html"] or LANGS
+    fonts = html_fonts()
+    img_cache: dict = {}
+    for lang in langs:
+        print("built", build_html(lang, img_cache, fonts).relative_to(OUT_DIR.parents[1]))
+    if html_only:
+        return
     FONTS = font_faces()
-    langs = sys.argv[1:] or LANGS
     cache: dict = {}
     with sync_playwright() as p:
         browser = p.chromium.launch()

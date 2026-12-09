@@ -24,7 +24,7 @@ rem           release\VisionStudio\VisionStudio.exe
 rem           release\VisionStudio\VisionStudio.ini
 rem           release\VisionStudio\ui_config.json     (dropdown lists)
 rem           release\VisionStudio\branding.ini       (application name and icon)
-rem           release\VisionStudio\manual\*.pdf       (user manuals for Help, User manual)
+rem           release\VisionStudio\manual\            (user manuals for Help, User manual: <lang>.html + images, fonts)
 rem           release\VisionStudio\README.txt
 rem           release\VisionStudio-portable.zip
 rem           release\installers\...              (with "installer")
@@ -187,7 +187,10 @@ if exist "config\branding\" xcopy /e /i /y /q "config\branding" "%OUT%\branding"
 copy /y "config\README-portable.txt" "%OUT%\README.txt" >nul
 rem User manuals for Help, User manual. INI: [app] manual_dir = manual
 if not exist "%OUT%\manual" mkdir "%OUT%\manual"
-copy /y "docs\user manual\*.pdf" "%OUT%\manual\" >nul || goto :fail
+rem HTML manuals: the program fills in the name, logo, exe/INI name and NATS topic of this build
+xcopy /e /i /y /q "docs\user manual\html" "%OUT%\manual" >nul || goto :fail
+rem older builds shipped PDFs with the default name; they would never be opened again
+if exist "%OUT%\manual\*.pdf" del /q "%OUT%\manual\*.pdf"
 
 if exist "release\%EXE_NAME%-portable.zip" del /q "release\%EXE_NAME%-portable.zip"
 where powershell >nul 2>nul

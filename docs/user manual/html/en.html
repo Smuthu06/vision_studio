@@ -1,0 +1,1033 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vision Studio – User Manual</title><style>/* inter-latin-ext-400-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* inter-latin-400-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/inter-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* inter-latin-ext-400-italic */
+@font-face {
+  font-family: 'Inter';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/inter-latin-ext-400-italic.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* inter-latin-400-italic */
+@font-face {
+  font-family: 'Inter';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/inter-latin-400-italic.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* inter-latin-ext-600-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* inter-latin-600-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/inter-latin-600-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* inter-latin-ext-700-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/inter-latin-ext-700-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* inter-latin-700-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/inter-latin-700-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* jetbrains-mono-latin-ext-400-normal */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/jetbrains-mono-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* jetbrains-mono-latin-400-normal */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@page { size: A4; margin: 18mm 18mm 20mm 18mm; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Inter", "Noto Sans SC", sans-serif, "Microsoft YaHei", "PingFang SC"; font-size: 10.5pt; line-height: 1.55;
+       color: #1d2433; margin: 0; }
+body:lang(zh) { line-height: 1.75; }
+h1, h2, h3 { color: #0f2747; line-height: 1.25; break-after: avoid; position: relative; }
+h1 { font-size: 20pt; margin: 0 0 6mm; padding-bottom: 3mm; border-bottom: 2px solid #1f6feb;
+     break-before: page; }
+h2 { font-size: 13.5pt; margin: 7mm 0 2.5mm; }
+h3 { font-size: 11.5pt; margin: 5mm 0 2mm; }
+.num { color: #1f6feb; margin-right: 0.6em; }
+p, li { orphans: 3; widows: 3; }
+ul, ol { padding-left: 6mm; margin: 2mm 0 3mm; }
+li { margin: 1mm 0; }
+li > p { margin: 1mm 0; }
+code { font-family: "JetBrains Mono", "Noto Sans SC", monospace; font-size: 0.86em; background: #eef2f8;
+       border-radius: 3px; padding: 0.05em 0.3em; color: #12345a; }
+table { border-collapse: collapse; width: 100%; margin: 3mm 0 4mm; font-size: 9.3pt; break-inside: auto; }
+tr { break-inside: avoid; }
+th { background: #0f2747; color: #fff; text-align: left; font-weight: 600; }
+th, td { padding: 1.6mm 2.4mm; border: 0.6pt solid #c9d3e3; vertical-align: top; }
+tbody tr:nth-child(even) td { background: #f4f7fb; }
+figure { margin: 4mm 0 5mm; break-inside: avoid; text-align: center; }
+figure img { max-width: 100%; max-height: 98mm; border: 0.6pt solid #c9d3e3; border-radius: 2px; }
+figcaption { font-size: 9pt; color: #4a5670; margin-top: 1.8mm; }
+figcaption b { color: #1d2433; }
+blockquote { margin: 4mm 0; padding: 2.5mm 4mm; background: #eef5ff; border-left: 3px solid #1f6feb;
+             border-radius: 2px; break-inside: avoid; }
+blockquote p { margin: 0; }
+.marker { position: absolute; left: 0; top: 0; font-size: 2px; color: #fff; white-space: nowrap; }
+/* contents */
+.toc h1 { break-before: avoid; }
+.toc ol { list-style: none; padding: 0; margin: 0; }
+.toc li { margin: 0; line-height: 1.45; }
+.toc a { display: flex; align-items: baseline; color: inherit; text-decoration: none; }
+.toc .t1 > a { font-weight: 600; margin-top: 2.6mm; font-size: 11pt; }
+.toc .t2 > a { padding-left: 8mm; font-size: 10pt; margin-top: 0.8mm; color: #3b4660; }
+.toc .n { min-width: 8mm; color: #1f6feb; }
+.toc .t2 .n { min-width: 10mm; }
+.toc .dots { flex: 1; border-bottom: 0.8pt dotted #9aa6bd; margin: 0 2mm; transform: translateY(-1mm); }
+.toc .pg { min-width: 7mm; text-align: right; font-variant-numeric: tabular-nums; }
+
+* { box-sizing: border-box; }
+.cover { height: 297mm; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+         background: linear-gradient(160deg, #0f2747 0%, #163a6b 55%, #1f6feb 100%); color: #fff;
+         padding: 30mm 22mm 24mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cover img { width: 30mm; height: 30mm; }
+.cover h1 { font-size: 40pt; margin: 14mm 0 2mm; letter-spacing: -0.5pt; }
+.cover h2 { font-size: 20pt; font-weight: 400; margin: 0; color: #cfe0ff; }
+.cover .rule { width: 40mm; height: 3px; background: #7fb0ff; margin: 10mm 0; }
+.cover .desc { font-size: 12pt; color: #dbe7ff; max-width: 140mm; line-height: 1.6; }
+.cover .foot { font-size: 10.5pt; color: #b9cff5; }
+
+:root { --ink: #1d2433; }
+body { background: #e9edf3; }
+.page { max-width: 210mm; margin: 0 auto; background: #fff; padding: 16mm 18mm 20mm; box-shadow: 0 1px 8px rgba(15,39,71,.12); }
+.cover { min-height: auto !important; height: auto !important; padding: 26mm 22mm 18mm !important; max-width: 210mm; margin: 0 auto; }
+.cover .foot { margin-top: 14mm; }
+.toc .dots, .toc .pg { display: none; }
+.toc a:hover span { text-decoration: underline; }
+.vs-print { position: fixed; top: 12px; right: 12px; z-index: 5; font: 600 13px "Inter", "Noto Sans SC", sans-serif, "Microsoft YaHei", "PingFang SC"; padding: 8px 14px; border-radius: 8px;
+            border: 0; background: #1f6feb; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.shot { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+.shot > img { display: block; }
+/* full-window screenshots: a fixed box (as large as the PDF's), so the overlays can be sized from it */
+.shot.full { display: block; margin: 0 auto; width: min(100%, 156.8mm); container-type: inline-size; }
+.shot.full > img { width: 100%; height: auto; max-height: none; }
+.vs-hdr, .vs-start { display: none; position: absolute; align-items: center; overflow: hidden; line-height: 1.15; font-family: "Inter", "Noto Sans SC", sans-serif, "Microsoft YaHei", "PingFang SC"; }
+html.vs-branded .vs-hdr, html.vs-branded .vs-start { display: flex; }
+.vs-hdr { left: 0; top: 0; width: 14.1cqw; height: 3.35cqw; background: #fff; padding-left: 0.7cqw; gap: 0.6cqw; }
+.shot .vs-hdr img { max-height: none; border: 0; border-radius: 0; width: 1.9cqw; height: 1.9cqw; object-fit: contain; border: 0; }
+.vs-hdr div { text-align: left; }
+.vs-hdr b { display: block; font-size: 1.0cqw; font-weight: 600; color: #111827; white-space: nowrap; }
+.vs-hdr i { display: block; font-style: normal; font-size: 0.74cqw; color: #6b7280; white-space: nowrap; margin-top: 0.15cqw; }
+.vs-start { left: 23.4cqw; top: 7.2cqw; width: 30cqw; height: 3.2cqw; background: rgb(243,245,248); padding-left: 0.5cqw; }
+.vs-start b { font-size: 1.95cqw; font-weight: 700; color: #111827; white-space: nowrap; }
+.vs-start-logo { display: none; position: absolute; left: 19.4cqw; top: 8.3cqw; width: 3.9cqw; height: 2.7cqw; background: rgb(243,245,248);
+                 align-items: center; justify-content: center; }
+html.vs-branded .vs-start-logo { display: flex; }
+.shot .vs-start-logo img { max-height: none; border: 0; border-radius: 0; width: 2.5cqw; height: 2.5cqw; object-fit: contain; }
+/* the cover in the HTML manual: the chapter heading rules must not apply */
+.cover h1 { color: #fff; border-bottom: 0; padding-bottom: 0; break-before: auto; }
+.cover h2 { border: 0; }
+@media print {
+  body { background: #fff; }
+  .page { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+  .vs-print { display: none; }
+  .cover { height: 297mm !important; break-after: page; }
+}
+</style><script id="vs-branding" type="application/json">/*VS_BRANDING*/null</script></head><body><button class="vs-print" onclick="window.print()">Print / Save as PDF</button><div class="cover"><div><img class="vs-logo" src="images/logo.png" alt=""><h1><span data-vs="app">Vision Studio</span></h1><h2>User Manual</h2><div class="rule"></div><div class="desc">Building project and tester configurations for the camera test platform, and running them on the test bench.</div></div><div class="foot">Edition 1.0 · December 2026</div></div><div class="page"><section class="toc"><h1 style="break-before:avoid">Contents</h1><ol><li class="t1"><a href="#h0"><span class="n">1</span><span>About this manual</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h1"><span class="n">2</span><span>Installation and start</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h2"><span class="n">2.1</span><span>Desktop and web mode</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h3"><span class="n">2.2</span><span>The INI file</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h4"><span class="n">3</span><span>The start screen</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h5"><span class="n">4</span><span>The main window</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h6"><span class="n">4.1</span><span>Convert Sheet to Project</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h7"><span class="n">4.2</span><span>Config Manager (shared configuration store)</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h8"><span class="n">4.3</span><span>Branding: name and icon</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h9"><span class="n">4.4</span><span>Working with the tree</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h10"><span class="n">4.5</span><span>Undo, themes and JSON preview</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h11"><span class="n">5</span><span>Building a project configuration</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h12"><span class="n">5.1</span><span>EMC parameters</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h13"><span class="n">5.2</span><span>Hardware</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h14"><span class="n">5.3</span><span>Frame information</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h15"><span class="n">5.4</span><span>Fault injection</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h16"><span class="n">5.5</span><span>I2C monitoring</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h17"><span class="n">5.6</span><span>Duplicating</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h18"><span class="n">6</span><span>Validation and the Problems panel</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h19"><span class="n">7</span><span>Saving and opening</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h20"><span class="n">8</span><span>Settings</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h21"><span class="n">8.1</span><span>FPGA board defaults</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h22"><span class="n">8.2</span><span>Debayer configurations</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h23"><span class="n">9</span><span>Building a tester configuration</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h24"><span class="n">9.1</span><span>Duplicating channels</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h25"><span class="n">9.2</span><span>The I2C worker</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h26"><span class="n">9.3</span><span>Virtual channels</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h27"><span class="n">9.4</span><span>What Save adds</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h28"><span class="n">10</span><span>Starting a test run</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h29"><span class="n">11</span><span>Run mode</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h30"><span class="n">11.1</span><span>Camera model: Status</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h31"><span class="n">11.2</span><span>Camera model: Pulse</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h32"><span class="n">11.3</span><span>Camera model: Reaction FuSa</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h33"><span class="n">11.4</span><span>Camera model: Fault Injection (PassthroughMode)</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h34"><span class="n">11.5</span><span>Camera model: Frame Analysis Worker</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h35"><span class="n">11.6</span><span>Channel: Status</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h36"><span class="n">11.7</span><span>Channel: I2C Transaction</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h37"><span class="n">11.8</span><span>I2C worker: measurement log</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h38"><span class="n">11.9</span><span>Virtual channel: Image Display</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h39"><span class="n">11.10</span><span>Virtual channel: Embedded Line Info</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h40"><span class="n">11.11</span><span>Virtual channel: Frame Analysis</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h41"><span class="n">12</span><span>Camera Flashing</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h42"><span class="n">13</span><span>Keyboard shortcuts</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h43"><span class="n">14</span><span>Troubleshooting</span><span class="dots"></span><span class="pg">00</span></a></li></ol></section><h1 id="h0"><span class="num">1</span>About this manual</h1>
+<p><span data-vs="app">Vision Studio</span> is the configuration editor of the camera test platform. With it you build two
+kinds of files:</p>
+<ul>
+<li>a <strong>project configuration</strong>, which describes a camera project: its modes, camera models,
+  hardware, frame information, fault injection and I2C monitoring;</li>
+<li>a <strong>tester configuration</strong>, which describes the test bench for one project: the modes,
+  camera models, channels and virtual channels that the bench uses, in the format of the
+  Camera Test Platform (CTP).</li>
+</ul>
+<p>When a tester configuration is complete, <span data-vs="app">Vision Studio</span> sends it to the vision backend and
+switches to <strong>Run mode</strong>, where you control and watch the running bench.</p>
+<p>This manual is for test engineers who build and run these configurations. Labels of buttons,
+menus and fields are written in <strong>bold</strong> exactly as the software shows them. The software
+itself is in English, so the labels are the same in every edition of this manual.</p>
+<h1 id="h1"><span class="num">2</span>Installation and start</h1>
+<h2 id="h2"><span class="num">2.1</span>Desktop and web mode</h2>
+<p><span data-vs="app">Vision Studio</span> is one program that runs in two ways:</p>
+<ul>
+<li><strong>Desktop mode:</strong> the editor opens in its own window.</li>
+<li><strong>Web mode:</strong> the program serves the editor to a web browser
+  (by default <code>http://127.0.0.1:8080/</code>) and opens the browser. A tray icon offers
+  <strong>Open <span data-vs="app">Vision Studio</span> in browser</strong> and <strong>Quit</strong>.</li>
+</ul>
+<p>The mode, the folders and the network settings come from the INI file next to the program
+(<code><span data-vs="exe">VisionStudio</span>.ini</code> on Windows, <code>vision-studio.ini</code> on Linux). Command-line options override it:
+<code>--mode web|desktop</code>, <code>--port N</code>, <code>--host H</code>, <code>--no-browser</code> and <code>--config &lt;path&gt;</code>.</p>
+<h2 id="h3"><span class="num">2.2</span>The INI file</h2>
+<table>
+<thead>
+<tr>
+<th>Section and key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[app] mode</code></td>
+<td><code>desktop</code> or <code>web</code></td>
+</tr>
+<tr>
+<td><code>[app] ui_config</code></td>
+<td>File with the dropdown lists of <strong>Settings</strong> (may be on a network share)</td>
+</tr>
+<tr>
+<td><code>[app] project_dir</code></td>
+<td>Folder where project configurations are saved</td>
+</tr>
+<tr>
+<td><code>[app] tester_dir</code></td>
+<td>Folder where tester configurations are saved</td>
+</tr>
+<tr>
+<td><code>[app] bitfile_dir</code></td>
+<td>FPGA bit files (<code>*.lvbitx</code>) offered as <strong>Bit File</strong></td>
+</tr>
+<tr>
+<td><code>[app] datalogger_dir</code></td>
+<td>Datalogger files (<code>*.json</code>) offered as <strong>Datalogger Configuration</strong></td>
+</tr>
+<tr>
+<td><code>[app] i2c_dir</code></td>
+<td>I2C command files (<code>*.txt</code>) offered as <strong>I2C Commands File</strong></td>
+</tr>
+<tr>
+<td><code>[app] manual_dir</code></td>
+<td>The user manual PDFs for <strong>Help › User manual</strong> (default <code>manual</code>)</td>
+</tr>
+<tr>
+<td><code>[desktop] width</code>, <code>height</code>, <code>maximized</code></td>
+<td>Window size in desktop mode</td>
+</tr>
+<tr>
+<td><code>[web] host</code>, <code>port</code>, <code>open_browser</code></td>
+<td>Web mode address. <code>host = 0.0.0.0</code> lets other PCs connect</td>
+</tr>
+<tr>
+<td><code>[nats] url</code></td>
+<td>NATS server of the vision backend, e.g. <code>nats://127.0.0.1:4222</code></td>
+</tr>
+<tr>
+<td><code>[nats] timeout_ms</code></td>
+<td>How long <strong>Start</strong> waits for the backend's reply</td>
+</tr>
+<tr>
+<td><code>[Topic Name] topic</code></td>
+<td>First word of every NATS topic (default <code>vision</code>): with <code>topic = xyz</code> the commands go to <code>xyz.channel.connect</code>, <code>xyz.loadTesterConfig</code>, …</td>
+</tr>
+<tr>
+<td><code>[image] shared_memory</code></td>
+<td>Shared memory of the live image (default <code>Local\SharedImageMemory</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>By default all folders are inside the program's folder, so the portable folder can be placed
+anywhere: for <code>C:\AutomationTools\<span data-vs="exe">VisionStudio</span>-portable\<span data-vs="exe">VisionStudio</span>.exe</code> the configurations are
+in <code>C:\AutomationTools\<span data-vs="exe">VisionStudio</span>-portable\configurations\project_configuration</code>,
+<code>…\tester_configuration</code> and <code>…\i2c_configuration</code>, the bit files in
+<code>C:\AutomationTools\<span data-vs="exe">VisionStudio</span>-portable\configurations\fpga_bitfile</code> and the datalogger files in
+<code>…\datalogger_configuration</code>.</p>
+<p>Paths are relative to the folder of the INI file. If a value is invalid, <span data-vs="app">Vision Studio</span> names the
+ignored lines in a dialog and uses the default value for them.</p>
+<blockquote>
+<p><strong>Note:</strong> Only the PC that runs <span data-vs="app">Vision Studio</span> can save files. Colleagues who open the editor
+over the network in web mode can view configurations, and their <strong>Save</strong> downloads the file.</p>
+</blockquote>
+<h1 id="h4"><span class="num">3</span>The start screen</h1>
+<p><span data-vs="app">Vision Studio</span> starts with nothing open. The start screen offers:</p>
+<ul>
+<li><strong>New Project</strong> and <strong>Open Project…</strong> for project configurations;</li>
+<li><strong>New Tester</strong> and <strong>Open Tester…</strong> for tester configurations;</li>
+<li>the most recent files of the project folder and the tester folder (click one to open it);</li>
+<li><strong>Open the sample project</strong>, a complete example to explore.</li>
+</ul>
+<figure><div class="shot full"><img src="images/01_start_screen.jpg" alt="The start screen" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div><div class="vs-start-logo"><img class="vs-logo" src="images/logo.png" alt=""></div><div class="vs-start"><b data-vs="app">Vision Studio</b></div></div><figcaption><b>Figure 1</b> · The start screen</figcaption></figure>
+<p><strong>File › Close</strong> returns to the start screen. <strong>Save</strong>, <strong>Validate</strong> and <strong>Undo</strong> stay disabled
+until a configuration is open.</p>
+<h1 id="h5"><span class="num">4</span>The main window</h1>
+<figure><div class="shot full"><img src="images/02_main_window.jpg" alt="The main window with a project configuration" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 2</b> · The main window with a project configuration</figcaption></figure>
+<p>The window has six areas:</p>
+<ol>
+<li><strong>Toolbar</strong> at the top: the <strong>File</strong> menu, <strong>Save</strong>, <strong>Undo</strong> / <strong>Redo</strong>, <strong>Camera Flashing</strong> and
+   <strong>Start</strong>. On the right are the file name of the open configuration, the theme switch, the
+   <strong>Details</strong> button and the <strong>Help</strong> button (<strong>User manual</strong>: this manual in five languages,
+   opened in your web browser).</li>
+<li><strong>Configuration tree</strong> on the left. Every part of the configuration is a node. The
+   <strong>Build guide</strong> below the tree shows what is still missing.</li>
+<li><strong>Editor</strong> in the middle. It shows the inputs of the selected node. The breadcrumb above it
+   shows where the node sits.</li>
+<li><strong>Details pane</strong> on the right (<strong>F1</strong>). It explains the selected node and the input you are
+   in: meaning, type, allowed values, example and the key in the saved JSON file.</li>
+<li><strong>Bottom panel</strong> with the tabs <strong>Problems</strong>, <strong>JSON Preview</strong> and, for testers, <strong>Backend</strong>.</li>
+<li><strong>Status bar</strong> at the bottom: the save folder, the number of errors and warnings, and the
+   run state.</li>
+</ol>
+<h2 id="h6"><span class="num">4.1</span>Convert Sheet to Project</h2>
+<p><strong>File › Convert Sheet to Project…</strong> turns the architects' <strong>Camera Config Sheet</strong> into a new project.</p>
+<ul>
+<li><strong>Excel file (.xlsx)</strong>: drop the file or choose it (Google Sheets: File › Download › Microsoft Excel).</li>
+<li><strong>Google Sheets link</strong>: paste the link and press <strong>Convert</strong>. The sheet is read with the Config
+  Manager's service account (share the sheet with its e-mail as Viewer); a sheet shared as "Anyone with
+  the link can view" works without it. This needs the program (desktop, or web mode on its PC).</li>
+</ul>
+<p>The report lists the camera models and rows read, <strong>errors</strong> (by tab and cell, e.g. a camera model
+used in a tab but missing in the Camera tab, a bad hex value, an Embedded Lines row whose output is not
+in Frame Outputs) and <strong>warnings</strong> (e.g. a value outside a soft drop-down). With no errors, <strong>Open as
+new project</strong> opens it in the editor, unsaved, named <code>&lt;project&gt;_v&lt;version&gt;.json</code>; it is validated like
+any project, so values the editor does not know are flagged there.</p>
+<p>The sheet follows the Google Sheet to JSON specification (schema 1.0.0), with three differences so
+the project opens unchanged here: Reaction Analysis rules go to the camera's Fault Injection ›
+Reaction Analysis, the Frame Analysis Worker is saved as <code>FM Worker</code>, and a PassthroughMode board is
+saved under <code>passthroughMode</code>.</p>
+<h2 id="h7"><span class="num">4.2</span>Config Manager (shared configuration store)</h2>
+<p><strong>File › Config Manager…</strong> keeps versioned configurations in one shared store on Google Drive, so
+every site uses the same, controlled setup. The store is a folder in a Shared drive:
+<code>&lt;Project Code&gt; / &lt;Project Name&gt; / &lt;Host Name&gt; / &lt;Version&gt; / &lt;Description&gt;</code> holds the project,
+tester, I2C and (optional) FPGA bit files, a <code>Readme.txt</code> and a <code>manifest.json</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Password at the bottom</th>
+<th>Can</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>User</td>
+<td>none</td>
+<td>browse, read the Readme, import</td>
+</tr>
+<tr>
+<td>Super user</td>
+<td>Super user password</td>
+<td>+ upload</td>
+</tr>
+<tr>
+<td>Admin</td>
+<td>Admin password</td>
+<td>+ delete, change the passwords</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Import</strong>: open the tree down to a version, read its Readme, press <strong>Import</strong>. The files are
+  copied into the folders set in the INI (<code>[app] project_dir</code>, <code>tester_dir</code>, <code>i2c_dir</code>, <code>bitfile_dir</code>) – the Files table shows each file's type and target folder before you import; files that already exist are
+  listed and replaced only after you confirm.</li>
+<li><strong>Upload</strong>: fill in Project Code, Project Name, Host Name, Description and Version (<code>1.0.0</code>;
+  <strong>Next</strong> proposes the next free one), choose at least one project, tester and I2C file (<strong>Add file</strong>
+  for more; the FPGA bit file is optional), write the Readme and press <strong>Upload</strong>. An existing version
+  cannot be overwritten. If something fails half way, nothing is kept.</li>
+<li><strong>Delete</strong> (Admin) moves the selected item to the Drive trash (restorable for 30 days).</li>
+<li><strong>Passwords</strong>: the first time, anyone sets the Admin and Super user passwords; later only an Admin
+  can change them. They are stored as salted hashes in the store's <code>Users</code> folder, so all sites share them.</li>
+<li>Each upload adds a row to the <strong>Configuration Index</strong> Google Sheet in the store (for Looker Studio);
+  deleting removes it.</li>
+</ul>
+<p>Setup (once per bench PC): a Google Cloud service account with the Drive API enabled, added to the
+Shared drive as Content manager; its JSON key next to the program; in the INI:</p>
+<pre><code class="language-ini">[config_manager]
+credentials    = service-account.json
+root_folder_id = &lt;ID from the store folder's link …/folders/&lt;ID&gt;&gt;
+</code></pre>
+<p>The password lock guards the buttons; who can reach the store at all is decided by who has the key file.
+The Config Manager works on the PC running the program (also in web mode).</p>
+<h2 id="h8"><span class="num">4.3</span>Branding: name and icon</h2>
+<p><code>branding.ini</code> next to the program (or <code>--branding &lt;path&gt;</code>) sets the application's name, the
+second line of the header and the logo. Restart the program after changing it.</p>
+<pre><code class="language-ini">[branding]
+name     = ACME Camera Lab
+subtitle = Bench Setup
+icon     = branding/logo.png
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Window title, header, start screen, browser tab, tray icon and messages (default <em><span data-vs="app">Vision Studio</span></em>)</td>
+</tr>
+<tr>
+<td><code>subtitle</code></td>
+<td>Second line of the header; empty for none (default <em>Camera Configuration Editor</em>)</td>
+</tr>
+<tr>
+<td><code>icon</code></td>
+<td>Logo file: <code>.png</code>, <code>.ico</code>, <code>.svg</code>, <code>.jpg</code>, <code>.gif</code> or <code>.webp</code>, at most 2 MB, relative to <code>branding.ini</code>. The window, taskbar and tray icon need <code>.png</code> or <code>.ico</code>; the other formats show in the app only. Empty: the built-in icon</td>
+</tr>
+</tbody>
+</table>
+<p>The icon of <code><span data-vs="exe">VisionStudio</span>.exe</code> itself (shown by Explorer) is part of the program and does not change.</p>
+<h2 id="h9"><span class="num">4.4</span>Working with the tree</h2>
+<p>Nodes are added, duplicated and deleted only through the node menu. Open it with a
+<strong>right-click</strong> on a node, or with <strong>Shift+F10</strong>, the Menu key or <strong>Insert</strong> when the tree has the
+keyboard focus. The menu offers only what is allowed at that point.</p>
+<figure><div class="shot"><img src="images/03_context_menu.jpg" alt="The node menu of a camera model" loading="lazy"></div><figcaption><b>Figure 3</b> · The node menu of a camera model</figcaption></figure>
+<ul>
+<li>Use the arrow keys to move through the tree, <strong>→</strong> and <strong>←</strong> to open and close nodes.</li>
+<li>An empty node shows a one-line hint that lists what its menu can add.</li>
+<li>Entries that already exist are shown as <em>already present</em> and cannot be added twice.</li>
+</ul>
+<h2 id="h10"><span class="num">4.5</span>Undo, themes and JSON preview</h2>
+<ul>
+<li><strong>Undo</strong> (<strong>Ctrl+Z</strong>) and <strong>Redo</strong> (<strong>Ctrl+Y</strong>) cover every change. Typing in one field counts
+  as a single step.</li>
+<li>The sun and moon buttons switch between the light and the dark theme.</li>
+<li><strong>JSON Preview</strong> in the bottom panel shows the JSON of the selected node or of the whole file,
+  exactly as <strong>Save</strong> will write it.</li>
+</ul>
+<h1 id="h11"><span class="num">5</span>Building a project configuration</h1>
+<p>Choose <strong>New Project</strong> on the start screen or <strong>File › New › Project</strong>. A new project contains
+only the project information.</p>
+<ol>
+<li><strong>Project information.</strong> Fill in <strong>Project Name</strong>, <strong>Version</strong> (form <code>V.x.y.z</code>, for example
+   <code>V.1.0.0</code>), <strong>Author</strong>, <strong>Email Address</strong> and <strong>Date</strong>.</li>
+<li><strong>Project modes.</strong> Right-click the project and choose <strong>Add Project Modes</strong>. Then right-click
+   <strong>Project Modes</strong> and add <strong>CaptureMode</strong> and/or <strong>PassthroughMode</strong>. Each mode has a list of
+   <strong>Features</strong>, for example <em>DataLogger</em>, <em>FaultInjection</em> or <em>EMCfeature</em>.</li>
+<li><strong>Camera models.</strong> Right-click the project and choose <strong>Add Camera Models</strong>, then
+   <strong>Add Camera Model</strong>. Fill in its parameters: model, imager, packet format, serializer IC and
+   operating voltage.</li>
+<li><strong>Hardware and frame information.</strong> Every new camera model already contains the nodes
+   <strong>Hardware</strong> and <strong>Frame Information</strong>.</li>
+<li><strong>Optional:</strong> add <strong>Fault Injection</strong> and <strong>I2C Monitoring</strong> to the camera model.</li>
+<li>Press <strong>F5</strong> to validate and <strong>Ctrl+S</strong> to save.</li>
+</ol>
+<figure><div class="shot full"><img src="images/04_mode_features.jpg" alt="A mode and its features" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 4</b> · A mode and its features</figcaption></figure>
+<h2 id="h12"><span class="num">5.1</span>EMC parameters</h2>
+<p>The five EMC parameters of a camera model (<strong>Imager I2C Address</strong>, <strong>EEPROM Length</strong>,
+<strong>EEPROM Address(es)</strong>, <strong>Hash Register Address</strong> and <strong>Hash Length (bytes)</strong>) are used only when
+a project mode enables <strong>EMCfeature</strong>. Without it the section is greyed out and its values are
+kept in the file but not checked.</p>
+<h2 id="h13"><span class="num">5.2</span>Hardware</h2>
+<p>Right-click <strong>Hardware</strong> to add a board for each mode:</p>
+<ul>
+<li><strong>Capture Hardware</strong> (CaptureMode) has a manufacturer, a board model and a <strong>deserializer</strong> IC.</li>
+<li><strong>Passthrough Hardware</strong> (PassthroughMode) needs a <strong>deserializer</strong> and a <strong>serializer</strong> IC. Its
+  <strong>GPIO Routing</strong> table connects GPIO lines between them; <strong>Auto 1:1</strong> fills it in for you.</li>
+</ul>
+<figure><div class="shot full"><img src="images/05_passthrough_hardware.jpg" alt="Passthrough hardware with GPIO routing" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 5</b> · Passthrough hardware with GPIO routing</figcaption></figure>
+<p>The manufacturer narrows the list of models, and the model narrows the list of ICs.</p>
+<h2 id="h14"><span class="num">5.3</span>Frame information</h2>
+<p><strong>Frame Information</strong> holds the virtual channels of the camera. Right-click it and choose
+<strong>Add Virtual Channel</strong>. For each virtual channel enter the channel number, a name and the
+frame rate limits, and fill in its tables:</p>
+<ul>
+<li><strong>Frame Outputs:</strong> one row per output, with <strong>Data ID</strong>, <strong>Format</strong>, <strong>Width</strong> and <strong>Height</strong>.</li>
+<li><strong>Embedded Lines:</strong> optional metadata lines, for example a header.</li>
+<li><strong>Line 0 Fields:</strong> the fields inside line 0, with offset and length.</li>
+</ul>
+<figure><div class="shot full"><img src="images/06_virtual_channel.jpg" alt="A virtual channel with frame outputs and embedded lines" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 6</b> · A virtual channel with frame outputs and embedded lines</figcaption></figure>
+<h2 id="h15"><span class="num">5.4</span>Fault injection</h2>
+<p><strong>Fault Injection</strong> has one sub-node for each project mode.</p>
+<p><strong>Reaction Analysis</strong> (CaptureMode) holds rules. Right-click it to add a rule. A rule has a name,
+a description, a <strong>Trigger</strong> and an <strong>Expectation</strong>:</p>
+<ul>
+<li><strong>Trigger:</strong> the source worker (<strong>I2C Worker</strong>, <strong>FM Worker</strong> or <strong>GPIO Worker</strong>), the parameter
+  name, an operator (<strong>Equal to</strong>, <strong>Less than</strong>, <strong>Greater than</strong>), a comparison value and the
+  trigger data, one I2C transaction per line.</li>
+<li><strong>Expectation:</strong> the source worker, the parameter name, the operator, the comparison value and a
+  timeout in milliseconds.</li>
+</ul>
+<figure><div class="shot full"><img src="images/07_reaction_rule.jpg" alt="A reaction analysis rule" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 7</b> · A reaction analysis rule</figcaption></figure>
+<p>I2C values are written as slave address, register address and data, for example <code>0x90,0x2E,0x0E</code>
+for an 8-bit register or <code>0x6C,0x4D,0x25,0x0A</code> for a 16-bit register. Other forms give a warning.</p>
+<p><strong>Passthrough Faults</strong> (PassthroughMode) holds the <strong>Embedded Line Injection</strong> and the
+<strong>I2C Injection</strong> faults. Select a row to edit its remaining settings in the drawer beside the
+table.</p>
+<figure><div class="shot full"><img src="images/08_passthrough_faults.jpg" alt="Passthrough faults" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 8</b> · Passthrough faults</figcaption></figure>
+<p>A camera model without faults is saved with an empty <code>"faultInjection": {}</code>.</p>
+<h2 id="h16"><span class="num">5.5</span>I2C monitoring</h2>
+<p><strong>I2C Monitoring</strong> describes which registers the bench reads and checks during a test. Its tables
+are <strong>Register Monitor</strong>, <strong>Error Counters</strong> and <strong>Temperature Monitor</strong>. Each register monitor has
+a slave address, register(s), mask, expected value, <strong>Link</strong> (<strong>Link A</strong>, <strong>Link B</strong> or <strong>None</strong>)
+and bit mode.</p>
+<figure><div class="shot full"><img src="images/09_i2c_monitoring.jpg" alt="I2C monitoring" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 9</b> · I2C monitoring</figcaption></figure>
+<h2 id="h17"><span class="num">5.6</span>Duplicating</h2>
+<p><strong>Duplicate</strong> (<strong>Ctrl+D</strong>) copies a camera model or a virtual channel with all its children.</p>
+<h1 id="h18"><span class="num">6</span>Validation and the Problems panel</h1>
+<p>Every change is checked at once, but <span data-vs="app">Vision Studio</span> stays quiet until a message is useful:</p>
+<ul>
+<li>A field shows its error after you have edited it or moved past it.</li>
+<li><strong>Validate</strong> (<strong>F5</strong>), <strong>Save</strong> and opening a file show every remaining issue.</li>
+<li>The status bar always shows the true number of errors and warnings.</li>
+</ul>
+<figure><div class="shot full"><img src="images/10_validation_problems.jpg" alt="An error at the field and in the Problems panel" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 10</b> · An error at the field and in the Problems panel</figcaption></figure>
+<p>Problems appear next to the input, in red in the tree and in the <strong>Problems</strong> panel. Click a
+problem to jump to the exact field or table cell. The <strong>Details</strong> pane explains the expected
+format and gives a suggested correction.</p>
+<p><strong>Errors</strong> (red) must be fixed. <strong>Warnings</strong> (amber) point to values that are allowed but
+unusual, for example a value that is not in the Settings list.</p>
+<h1 id="h19"><span class="num">7</span>Saving and opening</h1>
+<p><strong>Save</strong> (<strong>Ctrl+S</strong>) never asks for a file name. It writes
+<code>&lt;Project Name&gt;_v&lt;version&gt;.json</code> into the project folder. A project <code>sample</code> with version
+<code>V.1.0.0</code> is saved as <code>sample_v1.0.0.json</code>.</p>
+<ul>
+<li>Saving again replaces the open file without asking.</li>
+<li>If you change the name or the version, the next Save writes a <strong>new</strong> file and keeps the old
+  one. The file name in the toolbar shows <code>old → new</code> until then.</li>
+<li>If the folder already contains another file with the same name, <span data-vs="app">Vision Studio</span> asks before it
+  replaces it.</li>
+<li><strong>File › Open</strong> lists the configurations in the folder, newest first, with a filter.
+  <strong>Browse…</strong> opens a file from any other place.</li>
+<li>You can also drag a <code>.json</code> file onto the window to open it.</li>
+<li>Unsaved work is kept as a recovery draft. The next time you start, <span data-vs="app">Vision Studio</span> offers to
+  restore it.</li>
+</ul>
+<h1 id="h20"><span class="num">8</span>Settings</h1>
+<p><strong>File › Settings…</strong> (<strong>Ctrl+,</strong>) manages the lists behind the dropdowns of the editor:</p>
+<table>
+<thead>
+<tr>
+<th>Section</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mode features</td>
+<td>Project Modes › Features</td>
+</tr>
+<tr>
+<td>Imagers</td>
+<td>Camera Model › Imager</td>
+</tr>
+<tr>
+<td>Camera serializers</td>
+<td>Camera Model › Serializer IC</td>
+</tr>
+<tr>
+<td>Hardware</td>
+<td>Capture and Passthrough Hardware: manufacturer, model, serializer and deserializer ICs</td>
+</tr>
+<tr>
+<td>Image formats</td>
+<td>Camera Model › Packet Format and Frame Outputs › Format</td>
+</tr>
+<tr>
+<td>Data types</td>
+<td>Frame Outputs › Data ID</td>
+</tr>
+<tr>
+<td>Device modes</td>
+<td>Tester camera model › Device Mode</td>
+</tr>
+<tr>
+<td>FPGA board defaults</td>
+<td>Tester camera model › FPGA Board Defaults</td>
+</tr>
+<tr>
+<td>Debayer configurations</td>
+<td>Tester virtual channel › Debayer Configuration</td>
+</tr>
+</tbody>
+</table>
+<p>Changes take effect when you press <strong>Apply</strong>. Every dropdown ends with
+<strong>Edit list in Settings…</strong>, which opens the matching section. If you rename a value that the open
+configuration uses, <span data-vs="app">Vision Studio</span> offers to update all uses in one step.</p>
+<h2 id="h21"><span class="num">8.1</span>FPGA board defaults</h2>
+<p>One entry per board: <strong>Board Name</strong>, SI and SO reference clock frequency (Hz), number of frames
+on DMA, frame sync window, frame sync tolerance (µs), LLP FIFO depth, and the <strong>Routing Signals</strong>
+(source → destination, for example <code>PXI_Trig1 → Start_Trig</code>).</p>
+<figure><div class="shot full"><img src="images/11_settings_fpga.jpg" alt="Settings: FPGA board defaults" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 11</b> · Settings: FPGA board defaults</figcaption></figure>
+<h2 id="h22"><span class="num">8.2</span>Debayer configurations</h2>
+<p>Each configuration has a name, the image width and height, an <strong>Input Format</strong> and an
+<strong>Output Format</strong> (image format, format parameter, data size, bit depth per channel, big endian),
+a conversion parameter, the preferred and alternative device (GPU or CPU) and the image type.</p>
+<figure><div class="shot full"><img src="images/12_settings_debayer.jpg" alt="Settings: debayer configurations" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 12</b> · Settings: debayer configurations</figcaption></figure>
+<p>The lists are stored in <code>ui_config.json</code>. <strong>Export</strong> and <strong>Import</strong> copy them between
+installations, and <strong>Reset to defaults</strong> restores the shipped lists. In web mode only the PC that
+runs <span data-vs="app">Vision Studio</span> can change them; other PCs see them read-only.</p>
+<h1 id="h23"><span class="num">9</span>Building a tester configuration</h1>
+<ol>
+<li>Choose <strong>New Tester</strong> on the start screen or <strong>File › New › Tester</strong>. <span data-vs="app">Vision Studio</span> first asks
+   for the <strong>project configuration</strong> the tester is for. Pick it from the list and press
+   <strong>Create tester</strong>.</li>
+</ol>
+<figure><div class="shot full"><img src="images/13_new_tester_pick_project.jpg" alt="Choosing the project of a new tester" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 13</b> · Choosing the project of a new tester</figcaption></figure>
+<ol start="2">
+<li>Fill in the tester node: <strong>Application Name</strong>, <strong>Version</strong>, <strong>Author</strong>, <strong>Email Address</strong> and
+   <strong>Date</strong>.</li>
+<li>Right-click the tester and choose <strong>Add Mode</strong>. The list offers the modes of the project. Each
+   mode can be added once. <strong>Multiple Display</strong> appears only when the project enables the EMC
+   feature, and only for CaptureMode; it is saved as <code>multiple_display</code> (false unless switched on).
+   When it is on, the backend shows the images in its own pop-up windows: in Run mode, selecting a
+   virtual channel sends no Show Image / Refresh Image, and Image Display has no live image.</li>
+<li>Right-click the mode and choose <strong>Add Camera Model</strong>. Select the project camera model and fill
+   in the bench details: <strong>Device Manufacturer</strong>, <strong>Device Model</strong>, <strong>Device Resource</strong>
+   (for example <code>PXI1Slot2</code>), <strong>Bit File</strong>, <strong>Datalogger Configuration</strong> and
+   <strong>FPGA Board Defaults</strong>. The <strong>Device Mode</strong> follows from the bit file name.</li>
+</ol>
+<figure><div class="shot full"><img src="images/14_tester_camera.jpg" alt="A tester camera model" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 14</b> · A tester camera model</figcaption></figure>
+<ol start="5">
+<li>Right-click the camera model and choose <strong>Add Channel</strong>. In PassthroughMode the entry is
+   <strong>Add Channel Pair</strong>: an input channel (SI) and the output channel (SO) it is passed to. Each
+   channel comes with an <strong>I2C Worker</strong>.</li>
+</ol>
+<figure><div class="shot full"><img src="images/15_tester_channel_pair.jpg" alt="A channel pair in PassthroughMode" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 15</b> · A channel pair in PassthroughMode</figcaption></figure>
+<ol start="6">
+<li>Right-click the channel and choose <strong>Add Virtual Channel</strong>. Each virtual channel comes with a
+   <strong>Frame Analysis Worker</strong>.</li>
+<li>Press <strong>F5</strong> to validate and <strong>Ctrl+S</strong> to save. The file is named
+   <code>&lt;Application Name&gt;_v&lt;version&gt;.json</code> and written to the tester folder.</li>
+</ol>
+<h2 id="h24"><span class="num">9.1</span>Duplicating channels</h2>
+<p><strong>Duplicate</strong> (<strong>Ctrl+D</strong>) on a channel creates a copy with the same values, I2C worker and virtual
+channels. The copy gets the next free channel (SI0 → SI1 → SI2 …) and a numbered name
+(CH0 → CH0 (1) → CH0 (2) …). In PassthroughMode the output gets the next free SO channel too.
+When all channels are in use, <span data-vs="app">Vision Studio</span> refuses with a message.</p>
+<figure><div class="shot"><img src="images/16_channel_menu_duplicate.jpg" alt="Duplicating a channel" loading="lazy"></div><figcaption><b>Figure 16</b> · Duplicating a channel</figcaption></figure>
+<h2 id="h25"><span class="num">9.2</span>The I2C worker</h2>
+<p>The <strong>I2C Worker Mode</strong> is <strong>Monitoring</strong> or <strong>Monitoring &amp; Checking</strong>. With
+<strong>Monitoring &amp; Checking</strong> the editor shows the <strong>I2C Checking Config</strong>: the <strong>Register Monitor</strong>,
+<strong>Error Counters</strong> and <strong>Temperature Monitor</strong> the worker checks. They start as a copy of the I2C
+Monitoring of the project camera model, and you can edit them here for this tester: the first edit
+makes the tester's own copy, saved in the tester file. The project is never changed.
+<strong>Reset to project</strong> goes back to the project's I2C Monitoring.</p>
+<figure><div class="shot full"><img src="images/17_i2c_worker_checking.jpg" alt="The I2C worker with Monitoring &amp; Checking" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 17</b> · The I2C worker with Monitoring &amp; Checking</figcaption></figure>
+<h2 id="h26"><span class="num">9.3</span>Virtual channels</h2>
+<p>A tester virtual channel selects a virtual channel of the project camera model and a
+<strong>Debayer Configuration</strong> from Settings.</p>
+<figure><div class="shot full"><img src="images/18_tester_vc.jpg" alt="A tester virtual channel" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 18</b> · A tester virtual channel</figcaption></figure>
+<h2 id="h27"><span class="num">9.4</span>What Save adds</h2>
+<p>A tester file is self-contained. When saving, <span data-vs="app">Vision Studio</span> also writes the values that already
+exist elsewhere: the hardware, imager and frame information from the project; the FPGA board
+defaults and debayer configurations from Settings; and the full paths of the bit file, datalogger
+and I2C files. Keys of an opened file that <span data-vs="app">Vision Studio</span> does not edit are written back unchanged.</p>
+<h1 id="h28"><span class="num">10</span>Starting a test run</h1>
+<p><strong>Start</strong> is next to <strong>Camera Flashing</strong>. <strong>Validate</strong> (<strong>F5</strong>) is in the <strong>File</strong> menu. It is enabled only while a tester configuration is open.</p>
+<p>When you press <strong>Start</strong>, <span data-vs="app">Vision Studio</span>:</p>
+<ol>
+<li>waits until the project and the bench folders of the tester are loaded;</li>
+<li>refuses to start if the project cannot be read or the configuration has errors (nothing is
+   sent in that case);</li>
+<li>sends the complete tester configuration to the backend as a NATS request on the subject
+   <code><span data-vs="topic">vision</span>.loadTesterConfig</code>. The payload is exactly the JSON that Save writes.</li>
+</ol>
+<p>The reply appears in the <strong>Backend</strong> tab of the bottom panel, with time, subject and round-trip
+time, and as a short notification.</p>
+<figure><div class="shot full"><img src="images/19_started_backend_tab.jpg" alt="The backend&#x27;s reply after Start" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 19</b> · The backend&#x27;s reply after Start</figcaption></figure>
+<ul>
+<li>A JSON reply with <code>"status": "error"</code>, <code>"failed"</code> or <code>"nok"</code>, or with <code>"ok": false</code> or
+  <code>"success": false</code>, means the backend refused. Its <code>message</code> is shown and the editor stays in
+  edit mode.</li>
+<li>Any other reply means the run has started. <strong>Start</strong> becomes <strong>Stop</strong> and the status bar
+  shows <strong>Running</strong>.</li>
+<li>If no backend answers (no responder, timeout or unreachable server), <span data-vs="app">Vision Studio</span> says so and
+  <strong>Start</strong> stays available.</li>
+</ul>
+<p><strong>Stop</strong> sends <code><span data-vs="topic">vision</span>.stop</code> with an empty payload <code>{}</code> to the backend (reply
+<code>{"status":200,"data":{"status":"stopped"}}</code>) and ends the run. If the backend does not confirm,
+the run ends in <span data-vs="app">Vision Studio</span> anyway and the Backend tab says so. Opening another configuration
+also ends the run (without a message to the backend).</p>
+<p><strong>Closing <span data-vs="app">Vision Studio</span></strong> (the window, or <strong>Quit</strong> in the tray in web mode) sends <code><span data-vs="topic">vision</span>.close</code>
+<code>{}</code>, which closes the backend too. <span data-vs="app">Vision Studio</span> waits at most 3 seconds for the reply.</p>
+<p><strong>Backend health.</strong> The status bar shows the backend's state. <span data-vs="app">Vision Studio</span> asks on
+<code><span data-vs="topic">vision</span>.healthCheck</code> (payload <code>{}</code>) at start-up, 20 seconds after <strong>Start</strong> is sent and every 5 minutes; click the item to ask now.
+The reply <code>{"application_active":…,"timestamp":…,"healthy":…}</code> is shown as:</p>
+<table>
+<thead>
+<tr>
+<th>Status bar</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Backend healthy (green)</td>
+<td><code>application_active</code> and <code>healthy</code> are true: the backend runs and its workers are active (FPGA board initialized)</td>
+</tr>
+<tr>
+<td>Backend running · workers not active (amber)</td>
+<td>the backend runs, <code>healthy</code> is false</td>
+</tr>
+<tr>
+<td>Backend: not running (red)</td>
+<td><code>application_active</code> is false</td>
+</tr>
+<tr>
+<td>Backend: no reply (red)</td>
+<td>no answer from the NATS server or the backend</td>
+</tr>
+</tbody>
+</table>
+<p>The tooltip shows both values and the backend's timestamp. The Backend tab lists manual checks
+and every change of state, not each 5-minute check.</p>
+<h1 id="h29"><span class="num">11</span>Run mode</h1>
+<p>While a run is active, the configuration is locked:</p>
+<ul>
+<li>The tester, the mode and all other nodes are shown greyed out. Nothing can be added,
+  duplicated, deleted, undone or edited. The node menu shows <em>Locked while running</em>.</li>
+</ul>
+<figure><div class="shot full"><img src="images/20_run_locked_root.jpg" alt="The locked tester node in Run mode" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 20</b> · The locked tester node in Run mode</figcaption></figure>
+<p>Camera models and channels get extra pages. Their commands go to the vision backend as NATS
+requests. The <strong>Backend</strong> tab lists each command with its request and the backend's reply. If
+the backend refuses or doesn't answer, a notification says why and the state stays as it was.</p>
+<blockquote>
+<p><strong>Note:</strong> The <strong>Camera Model Name</strong> and the <strong>Channel Name</strong> are sent as <code>cameraModel</code> and
+<code>channel</code> and are part of the NATS subjects. The Camera Model Name must not contain spaces,
+dots, <code>*</code> or <code>&gt;</code>.</p>
+</blockquote>
+<h2 id="h30"><span class="num">11.1</span>Camera model: Status</h2>
+<ul>
+<li><strong>Connect All</strong> connects all channels of the camera model (<code><span data-vs="topic">vision</span>.channel.connect</code>). The
+  reply also gives the 1st frame time of every channel.</li>
+<li><strong>Start Logging</strong> / <strong>Stop Logging</strong> (<code><span data-vs="topic">vision</span>.logging.startStop</code>), and <strong>Pause Logging</strong> /
+  <strong>Resume Logging</strong> while logging (<code><span data-vs="topic">vision</span>.logging.pauseResume</code>).</li>
+<li><strong>Start Continuous Monitoring</strong> / <strong>Stop Continuous Monitoring</strong> switch the I2C check of every
+  channel on or off (<code><span data-vs="topic">vision</span>.channel.i2cCheck</code>, one request per channel).</li>
+<li>Badges show the connection, logging and monitoring state.</li>
+<li><strong>Streaming status</strong> is a live tree: board › channel › VC › BitRate_Gbps, FPS, Frame_Counter,
+  Height, Width and Frame_Drop_Counter. <span data-vs="app">Vision Studio</span> listens on
+  <code><span data-vs="topic">vision</span>.frameInfo.&lt;Camera Model Name&gt;.*</code> and updates the values up to ten times a second.
+  <strong>Live</strong> next to the title shows that it is listening. A channel without new frames for
+  two seconds is shown greyed out.</li>
+</ul>
+<figure><div class="shot full"><img src="images/21_run_camera_status.jpg" alt="The Status page of a camera model with live frame information" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 21</b> · The Status page of a camera model with live frame information</figcaption></figure>
+<h2 id="h31"><span class="num">11.2</span>Camera model: Pulse</h2>
+<p>The <strong>Pulse</strong> page (CaptureMode camera models only) sets up the pulse generation of one channel of the camera model:</p>
+<ul>
+<li><strong>Channel</strong>, <strong>Pulse Mode</strong>, <strong>T High</strong> and <strong>T Low</strong> in units of 0.1 µs (10000 = 1 ms; the
+  value in µs is shown next to the field), <strong>SerDes ID</strong>, <strong>GPIO</strong> and the twelve
+  <strong>Output Enable</strong> boxes 0–11.</li>
+<li><strong>Update</strong> sends the configuration (<code><span data-vs="topic">vision</span>.set.pulse.configuration</code>). The badge shows
+  whether the backend accepted it as valid.</li>
+<li><strong>Start</strong> and <strong>Stop</strong> start and stop the pulse (<code><span data-vs="topic">vision</span>.start.pulse</code>, <code><span data-vs="topic">vision</span>.stop.pulse</code>).</li>
+</ul>
+<figure><div class="shot full"><img src="images/23_run_camera_pulse.jpg" alt="The Pulse page of a camera model" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 22</b> · The Pulse page of a camera model</figcaption></figure>
+<h2 id="h32"><span class="num">11.3</span>Camera model: Reaction FuSa</h2>
+<p>When the project's camera model has reaction analysis rules (<strong>Fault Injection › Reaction
+Analysis</strong>, CaptureMode), the tester camera model gets a <strong>Reaction FuSa</strong> node and the rules are
+saved in the tester file as <code>reactionAnalysis</code>. The rules are read-only in the tester: edit them in
+the project. Without the project file, the rules saved in the tester are used.</p>
+<p>In Run mode the node's <strong>Reaction FuSa</strong> page lets you choose a rule (<strong>Reaction Rules (FuSa)</strong>) and
+a <strong>Channel</strong>, shows the rule (name, description, trigger and expectation) and checks it with
+<strong>Check FuSa</strong>: <code><span data-vs="topic">vision</span>.channel.fusaCheck</code>
+<code>{"reaction_analyzer_config":&lt;rule&gt;,"channelName":"CH0","cameraModel":"Renault"}</code>. The reply
+<code>{"fusa_time":22,"status":"passed","data":"DEBA","code":200}</code> fills <strong>Time taken for Reaction
+(FuSa Time ms)</strong>, <strong>Status</strong> (with the data as bytes, e.g. <code>0xDE, 0xBA</code>) and the <strong>Pass_Fail</strong> light (green passed, red failed). Each check is
+listed in the Backend tab.</p>
+<h2 id="h33"><span class="num">11.4</span>Camera model: Fault Injection (PassthroughMode)</h2>
+<p>When the project's camera model has PassthroughMode faults (<strong>Fault Injection › Passthrough
+Faults</strong>), a PassthroughMode tester camera model gets a <strong>Fault Injection</strong> node with <strong>Embedded Line
+Injection</strong> and <strong>I2C Injection</strong>. The faults are read-only in the tester (edit them in the project)
+and are not saved in the tester file. Numbers are shown as the bench shows them: addresses, data
+identifier, position and CRC position in hex; virtual channel <code>0xFF</code> means all virtual channels.</p>
+<p>In Run mode:</p>
+<ul>
+<li><strong>Embedded Line Injection</strong>: choose one fault and press <strong>Enable Fault</strong>:
+  <code><span data-vs="topic">vision</span>.faultInjection.setEmbeddedLineFault</code>
+  <code>{"cameraModel":"SVS","fault":{&lt;fault&gt;},"enableFault":true}</code>. The reply <code>{}</code> marks it enabled.</li>
+<li><strong>I2C Injection</strong>: tick one or more faults (<strong>Select all</strong> ticks every one); the ticked faults are
+  shown below, and <strong>Enable</strong> sends them as one list: <code><span data-vs="topic">vision</span>.faultInjection.setI2CFault</code>
+  <code>{"cameraModel":"SVS","fault":[&lt;fault&gt;, …],"enableFault":true}</code>.</li>
+<li><strong>Disable</strong> sends the enabled fault(s) again with <code>"enableFault":false</code>.</li>
+</ul>
+<p>Each request and its reply are listed in the Backend tab; a refused request leaves the state as it
+was and shows the backend's message.</p>
+<h2 id="h34"><span class="num">11.5</span>Camera model: Frame Analysis Worker</h2>
+<p>The <strong>Frame Analysis Worker</strong> tab lists the frame errors the backend's frame analysis worker
+found. <strong>Fetch</strong> asks for every channel of the camera model (<code><span data-vs="topic">vision</span>.errorInfo.frameErrorMonitoring</code>
+<code>{"cameraModel":"sample","channel":"front","option":"500"}</code>, one request per channel) and shows
+the errors of all channels together, newest first: <strong>Timestamp</strong> (this PC's time), <strong>Error</strong>
+(error and message, e.g. <em>CRC Error: 26 ocurrencies in the last second</em>) and <strong>Channel</strong>.
+<strong>Enable Auto Fetch?</strong> repeats the fetch every <strong>Interval (Sec)</strong> seconds (default 20) while the tab
+is shown; <strong>Clear</strong> empties the table. Manual fetches are listed in the Backend tab.</p>
+<p>The <strong>Frame Analysis Worker</strong> node of a virtual channel has the same page (next to its
+Configuration) for its own channel only.</p>
+<h2 id="h35"><span class="num">11.6</span>Channel: Status</h2>
+<ul>
+<li><strong>First valid frame:</strong> the <strong>First Frame time (ms)</strong> of the channel, filled in by
+  <strong>Connect</strong> and <strong>Connect All</strong>.</li>
+<li><strong>Camera power:</strong> <strong>State</strong> (Enable or Disable), <strong>Execute</strong> and the backend's <strong>Response</strong>.</li>
+<li><strong>Send file:</strong> choose an I2C text file from the I2C folder (the full path is shown) and press
+  <strong>Execute</strong>. <strong>Completed?</strong> lights up when the file has been sent; <strong>Response</strong>
+  shows the backend's response bytes as hex and decimal, e.g. <code>0x2C (44)</code>.</li>
+<li><strong>Power measurements:</strong> <strong>Get Voltage</strong> and <strong>Get Current</strong>.</li>
+<li><strong>Connect</strong> connects this channel. <strong>Streaming status</strong> shows its live frame information.</li>
+</ul>
+<figure><div class="shot full"><img src="images/22_run_channel_status.jpg" alt="The Status page of a channel" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 23</b> · The Status page of a channel</figcaption></figure>
+<h2 id="h36"><span class="num">11.7</span>Channel: I2C Transaction</h2>
+<p>One I2C read or write on the channel: <strong>Slave Address</strong> (hex), <strong>Mode</strong> (8 Bit or 16 Bit register
+address), <strong>Operation</strong> (Read or Write), <strong>Number of Bytes to Read</strong>, <strong>Input Data</strong> (hex bytes)
+and <strong>Execute</strong>. The backend's answer appears in <strong>Response</strong>.</p>
+<figure><div class="shot full"><img src="images/24_run_channel_i2c.jpg" alt="The I2C Transaction page of a channel" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 24</b> · The I2C Transaction page of a channel</figcaption></figure>
+<blockquote>
+<p><strong>Note:</strong> The channel commands use these NATS topics: <code><span data-vs="topic">vision</span>.channel.getFirstFrame</code>,
+<code><span data-vs="topic">vision</span>.channel.powerEnable</code> / <code><span data-vs="topic">vision</span>.channel.powerDisable</code> (by <strong>State</strong>),
+<code><span data-vs="topic">vision</span>.channel.sendI2CFile</code> (with the full path of the file), <code><span data-vs="topic">vision</span>.channel.getVoltage</code>,
+<code><span data-vs="topic">vision</span>.channel.getCurrent</code> and <code><span data-vs="topic">vision</span>.channel.sendI2C</code>. The I2C response is shown in hex and
+decimal, for example <code>0x37 (55)</code>.</p>
+</blockquote>
+<h2 id="h37"><span class="num">11.8</span>I2C worker: measurement log</h2>
+<p>In Run mode the <strong>I2C Worker</strong> of a channel has the pages <strong>Configuration</strong>,
+<strong>I2C Transactions</strong>, <strong>Register Monitoring</strong>, <strong>Error Count</strong> and <strong>Temperature</strong>. They show what
+the backend logs for this channel in its measurement database:</p>
+<ul>
+<li><strong>Fetch Options</strong> (<strong>Latest 500</strong>, <strong>Latest 5000</strong>, <strong>Latest 10000</strong> or <strong>All</strong>), <strong>Enable Auto Fetch?</strong> with
+  <strong>Interval (Sec)</strong>, and <strong>Fetch</strong>. Each page sends a query on
+  <code><span data-vs="topic">vision</span>.measurements.query_measurements</code> for the rows of this channel (the <strong>Channel Name</strong>) and
+  shows them newest first. Auto fetch runs while the page is shown.</li>
+<li><strong>I2C Transactions:</strong> timestamp, command (slave address and registers), operation and slave
+  output.</li>
+<li><strong>Register Monitoring:</strong> timestamp, command, slave output, error string and status. Failed rows
+  are shown in red, and the line above the table counts them.</li>
+<li><strong>Error Count:</strong> the same columns plus the counter value.</li>
+<li><strong>Temperature:</strong> a chart of every sensor over time, with the minimum and maximum limits as
+  dashed lines (hover for the values), and a table with the actual, minimum and maximum
+  temperature, error and status. The limits come from the logged row, or else from the
+  <strong>Temperature Monitor</strong> row whose <strong>Description</strong> matches the sensor.</li>
+</ul>
+<figure><div class="shot full"><img src="images/25_run_worker_temperature.jpg" alt="The Temperature page of an I2C worker" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 25</b> · The Temperature page of an I2C worker</figcaption></figure>
+<h2 id="h38"><span class="num">11.9</span>Virtual channel: Image Display</h2>
+<p>In Run mode a <strong>virtual channel</strong> has the pages <strong>Configuration</strong>, <strong>Image Display</strong>,
+<strong>Embedded Line Info</strong> and <strong>Frame Analysis</strong>.</p>
+<ul>
+<li><strong>Save Image</strong> saves the current frame as a bitmap, <strong>Save Raw</strong> as raw data (big endian, <code>.bin</code>).
+  Both are saved by the backend in the folder of <strong>Save to</strong>, a folder on the backend PC
+  (default <code>C:\log</code>; <span data-vs="app">Vision Studio</span> remembers the last one).</li>
+<li>When you select a virtual channel in Run mode, <span data-vs="app">Vision Studio</span> switches the backend's image
+  display to it. <strong>Show Image</strong> does this again by hand. When the channel's <strong>Streaming Mode</strong> is
+  <strong>Single</strong>, a <strong>Refresh Image</strong> follows right away, so the new channel's frame is shown.</li>
+<li>With <strong>Live</strong> on, the viewer shows the backend's live image, redrawn every 33 ms from its shared
+  memory on this PC. The width and height come from the virtual channel in the tester
+  configuration. Turn <strong>Live</strong> off to see the last saved image instead.</li>
+<li><strong>Refresh Image</strong> shows the latest frame without saving it. It is available only when the
+  channel's <strong>Streaming Mode</strong> is <strong>Single</strong>; for <strong>Continuous</strong> it is disabled.</li>
+<li><strong>Save Multiple</strong> saves <strong># of Images</strong> frames one after the other, in the <strong>Format</strong> BMP, RAW
+  or BMP + RAW. It stops at the first error.</li>
+<li>The saved files are listed under the buttons. The last image is shown in the viewer when
+  <span data-vs="app">Vision Studio</span> can read the file (on the same PC, or through a shared folder).</li>
+<li>Viewer tools on the left: <strong>Zoom</strong> (click or mouse wheel; Shift-click zooms out), <strong>Pointer</strong>
+  (pixel position and RGB value in the line below the image), <strong>Pan</strong>, <strong>Crosshair</strong>, <strong>Fit</strong> and
+  <strong>1:1</strong>.</li>
+</ul>
+<figure><div class="shot full"><img src="images/26_run_vc_image.jpg" alt="The Image Display page of a virtual channel" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 26</b> · The Image Display page of a virtual channel</figcaption></figure>
+<p><strong>Pop out image.</strong> In Run mode, right-click a virtual channel and choose <strong>Pop out image</strong> to show
+its live image in a window of its own (the same zoom, pointer, pan and crosshair tools). In Single
+streaming mode the window has <strong>Refresh Image</strong>; in Continuous mode it has none. Its request goes
+through the main window and is listed in the Backend tab. Selecting another channel or virtual
+channel in the main window closes the pop-out; selecting its camera model or its own channel keeps
+it open. Stop also closes it.</p>
+<h2 id="h39"><span class="num">11.10</span>Virtual channel: Embedded Line Info</h2>
+<ul>
+<li><strong>Get EL Info</strong> reads the embedded line of the current frame. <strong>Response</strong> shows how many items
+  arrived. The table has two pages: <strong>EL Information</strong> (item name, data in hex, calculated value)
+  and <strong>Bitwise Monitoring</strong> (item name, hex, binary, errors). Rows with errors are shown in red.
+  The raw values are listed under <strong>EL Raw</strong> below the table.</li>
+<li><strong>Save to CSV</strong> saves the page shown as a CSV file.</li>
+<li><strong>Save Lines</strong> has the backend save <strong># of Lines</strong> embedded lines starting at <strong>Position</strong>, and
+  shows its answer in the table.</li>
+</ul>
+<figure><div class="shot full"><img src="images/27_run_vc_el.jpg" alt="The Bitwise Monitoring table of a virtual channel" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 27</b> · The Bitwise Monitoring table of a virtual channel</figcaption></figure>
+<h2 id="h40"><span class="num">11.11</span>Virtual channel: Frame Analysis</h2>
+<p><strong>Frame Analysis</strong> draws <strong>FPS</strong>, <strong>Frame Counter</strong>, <strong>Width</strong> and <strong>Height</strong> of this virtual
+channel from the backend's measurement log: the last 500 values of each, fetched every 30 seconds
+while the page is shown (<strong>Every 30 s</strong>) and on <strong>Refresh</strong>. Each signal has its own chart on a
+common time axis. Hover over a chart to read all four values at that moment. Clear a signal's
+check box to hide its chart.</p>
+<figure><div class="shot full"><img src="images/28_run_vc_frames.jpg" alt="The Frame Analysis page of a virtual channel" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 28</b> · The Frame Analysis page of a virtual channel</figcaption></figure>
+<blockquote>
+<p><strong>Note:</strong> The virtual channel commands use these NATS topics: <code><span data-vs="topic">vision</span>.channel.frameGrab</code>
+(Save Image, Save Raw, Save Multiple), <code><span data-vs="topic">vision</span>.show.imageDisplay</code>, <code><span data-vs="topic">vision</span>.image.refresh</code>, <code><span data-vs="topic">vision</span>.image.getELInfo</code> and
+<code><span data-vs="topic">vision</span>.image.saveEL</code>. Frame Analysis queries <code><span data-vs="topic">vision</span>.measurements.query_measurements</code> for the
+record <code>Frame_Measurement</code>.</p>
+</blockquote>
+<h1 id="h41"><span class="num">12</span>Camera Flashing</h1>
+<p>The <strong>Camera Flashing</strong> button in the toolbar (next to <strong>Start</strong>) opens the flashing window. It is
+available only while a test run is active (after <strong>Start</strong>). The window is modal: the editor behind it can't
+be used until you close it (<strong>×</strong> or <strong>Esc</strong>).</p>
+<ol>
+<li><strong>SERDES Initialization.</strong> <em>Select Camera Model (Board Name)</em> lists the camera models of the
+   open tester; <em>Select Input Channel</em> then lists that camera model's channels. <strong>Initialize
+   SERDES</strong> sends <code><span data-vs="topic">vision</span>.channel.connect</code> <code>{"cameraModels":"&lt;model&gt;","channelNames":["&lt;channel&gt;"]}</code>.</li>
+<li><strong>Boot Loader Configurations.</strong> Choose the boot loader script (<strong>…</strong>, <code>.txt</code> files only) and
+   press <strong>Flash Boot Loader</strong>: <code><span data-vs="topic">vision</span>.channel.sendI2CFile</code>
+   <code>{"cameraModel","channelName","filepath":"&lt;full path&gt;"}</code>, reply <code>{"completed":true,"Response":[44]}</code>.</li>
+<li><strong>Erase Flash memory.</strong> The same with the erase script (<code>.txt</code>) and <strong>Erase Flash</strong>.</li>
+<li><strong>Flash Firmware.</strong> Choose the firmware (<code>.bin</code>) and press <strong>Flash Firmware</strong>:
+   <code><span data-vs="topic">vision</span>.channel.flashFW</code> <code>{"cameraModel","channelName","filepath"}</code>. When the backend replies
+   <em>flashing started</em>, the <strong>Progress</strong> bar follows <code>number_of_bytes_written</code> / <code>total_byte</code> from
+   <code><span data-vs="topic">vision</span>.cameraflash.progress</code>; <code><span data-vs="topic">vision</span>.cameraflash.complete</code> (<code>"completed?":true</code>) ends it.
+   An <code>error_status</code> with <code>"status":true</code> marks the flash as failed.</li>
+</ol>
+<p>The round light next to each button shows the result: black = not run, amber = running,
+green = done, red = failed or no reply. The message area at the bottom lists each step and reply;
+the Backend tab has the full requests and replies.</p>
+<blockquote>
+<p><strong>Note:</strong> The paths are sent to the backend, which opens the files, so they must be paths on
+the backend PC. In web mode a browser can't give a file's path: type the full path. The paths
+are remembered for the next time. Closing the window during a firmware flash asks first; the
+backend keeps flashing.</p>
+</blockquote>
+<h1 id="h42"><span class="num">13</span>Keyboard shortcuts</h1>
+<p>On macOS use <strong>Cmd</strong> instead of <strong>Ctrl</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Keys</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ctrl+N (in a browser: Alt+Ctrl+N)</td>
+<td>New project</td>
+</tr>
+<tr>
+<td>Ctrl+O</td>
+<td>Open a project or tester</td>
+</tr>
+<tr>
+<td>Ctrl+S</td>
+<td>Save</td>
+</tr>
+<tr>
+<td>Ctrl+Z / Ctrl+Y</td>
+<td>Undo / Redo</td>
+</tr>
+<tr>
+<td>F5 or Ctrl+Enter</td>
+<td>Validate</td>
+</tr>
+<tr>
+<td>Right-click, Shift+F10 or Insert</td>
+<td>Node menu: add, duplicate, delete</td>
+</tr>
+<tr>
+<td>Ctrl+D</td>
+<td>Duplicate camera model, virtual channel or channel</td>
+</tr>
+<tr>
+<td>Del (tree focused)</td>
+<td>Delete node</td>
+</tr>
+<tr>
+<td>↑ ↓ ← →</td>
+<td>Move through the tree</td>
+</tr>
+<tr>
+<td>F1</td>
+<td>Show or hide the Details pane</td>
+</tr>
+<tr>
+<td>Ctrl+,</td>
+<td>Settings</td>
+</tr>
+</tbody>
+</table>
+<h1 id="h43"><span class="num">14</span>Troubleshooting</h1>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Save</strong> downloads the file instead of writing it</td>
+<td>You use web mode from another PC. Save on the PC that runs <span data-vs="app">Vision Studio</span>.</td>
+</tr>
+<tr>
+<td>The status bar shows <em>No folder access</em></td>
+<td>The page has no <span data-vs="app">Vision Studio</span> program behind it. Start the program and open its address.</td>
+</tr>
+<tr>
+<td><strong>Start</strong> is disabled</td>
+<td>Open a tester configuration. Start is not available for projects.</td>
+</tr>
+<tr>
+<td>Warning <em>… the values saved in this file are used</em> (project, FPGA board defaults, debayer configuration)</td>
+<td>A tester file carries the project's values, the FPGA board defaults and the debayer configurations. When the project file or the Settings entry it names is missing on this PC, <span data-vs="app">Vision Studio</span> warns and uses the saved values; <strong>Start</strong> still works. Add the project or the Settings entry to edit those values again.</td>
+</tr>
+<tr>
+<td><em>Nothing is listening</em> or a timeout after <strong>Start</strong></td>
+<td>The vision backend is not running or <code>[nats] url</code> points to the wrong server. Check the INI file.</td>
+</tr>
+<tr>
+<td>A bit file gives a warning</td>
+<td>The bit file is built for another capture card or IO density. Choose the matching file.</td>
+</tr>
+<tr>
+<td>A dropdown value is shown as a warning</td>
+<td>The value is not in the Settings list. Add it in <strong>Settings</strong> or choose another value.</td>
+</tr>
+<tr>
+<td>The web port is busy at start-up</td>
+<td>Change <code>[web] port</code> in the INI file or close the program that uses the port.</td>
+</tr>
+<tr>
+<td><strong>Streaming status</strong> stays empty</td>
+<td>Press <strong>Connect All</strong> first. If <strong>Live</strong> isn't shown, check <code>[nats] url</code> and that the Camera Model Name has no spaces or dots.</td>
+</tr>
+</tbody>
+</table></div><script>
+(function () {
+  var b = null;
+  try { b = JSON.parse(document.getElementById("vs-branding").textContent); } catch (e) { return; }
+  if (!b || typeof b !== "object") return;
+  function set(kind, v) { if (typeof v !== "string") return; document.querySelectorAll('[data-vs="' + kind + '"]').forEach(function (e) { e.textContent = v; }); }
+  set("app", b.name); set("exe", b.exe); set("topic", b.topic); set("subtitle", b.subtitle);
+  if (b.icon) document.querySelectorAll("img.vs-logo").forEach(function (i) { i.src = b.icon; });
+  if (b.subtitle === "") document.querySelectorAll(".vs-hdr i").forEach(function (e) { e.style.display = "none"; });
+  if (b.branded) document.documentElement.classList.add("vs-branded");
+  if (b.name) document.title = document.title.split("Vision Studio").join(b.name);
+})();
+</script></body></html>

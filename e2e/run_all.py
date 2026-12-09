@@ -226,10 +226,12 @@ def backend() -> None:
 
 def branding() -> None:
     step("branding.ini: application name, subtitle and icon")
-    b = bench("branding")
+    # also the NATS topic prefix and the HTML manuals: Help > User manual must read like this installation
+    b = bench("branding", ini_edit=lambda ini: ini.replace("\ntopic = vision", "\ntopic = acme"))
     (b / "branding").mkdir()
     shutil.copy2(ROOT / "src-tauri" / "icons" / "128x128.png", b / "branding" / "logo.png")
     (b / "branding.ini").write_text("[branding]\nname = ACME Camera Lab\nsubtitle = Bench Setup\nicon = branding/logo.png\n", encoding="utf-8")
+    shutil.copytree(ROOT / "docs" / "user manual" / "html", b / "manual")
     py("e2e/branding.py", serve(b), SHOTS)
 
 

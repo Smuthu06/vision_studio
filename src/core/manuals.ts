@@ -1,5 +1,7 @@
 /**
- * The user manuals (Help › User manual): one PDF per language, in `[app] manual_dir`.
+ * The user manuals (Help › User manual): one HTML manual per language (<code>.html, with images/ and
+ * fonts/; older installations: the PDF), in `[app] manual_dir`. The program fills in its name, logo,
+ * exe / INI name and NATS topic when it serves one.
  * Keep in step with MANUALS in src-tauri/src/manual.rs (checked by a unit test).
  */
 export interface Manual {

@@ -8,9 +8,27 @@
 | Brazilian Portuguese (Português do Brasil) | [Vision_Studio_Manual_do_Usuario_PT-BR.pdf](Vision_Studio_Manual_do_Usuario_PT-BR.pdf) |
 | Mexican Spanish (Español de México) | [Vision_Studio_Manual_de_Usuario_ES-MX.pdf](Vision_Studio_Manual_de_Usuario_ES-MX.pdf) |
 
-In Vision Studio, **Help › User manual** opens these PDFs in the default web browser. The builds
-copy them into `manual/` next to the program (`[app] manual_dir`), so after changing a manual,
-rebuild the app to ship it.
+These PDFs are the **generic edition** (default name, icon and NATS topic).
+
+In the program, **Help › User manual** opens the **HTML manuals** in `html/` (one `<lang>.html` per
+language, with `images/` and `fonts/`) in the default web browser. The builds copy `html/` into
+`manual/` next to the program (`[app] manual_dir`). When the program serves a manual it fills in
+this installation's values, so the manual reads like the program the user has:
+
+| In the manual | Taken from |
+| --- | --- |
+| Application name (text, cover, title) | `branding.ini` › `name` |
+| Logo (cover, screenshots' brand block) | `branding.ini` › `icon` |
+| Header subtitle in the screenshots | `branding.ini` › `subtitle` |
+| `VisionStudio.exe`, `VisionStudio.ini` | the program's file name (`[build] exe_name`) |
+| NATS subjects, e.g. `vision.channel.connect` | INI `[nats] topic` |
+
+On the full-window screenshots the program's logo, name and subtitle are laid over the app's
+brand block (and over the start screen's title), so they match too. Other text inside the
+screenshots (for example a subject in the Backend tab) stays as captured. The page's **Print /
+Save as PDF** button gives a PDF of the filled-in manual.
+
+After changing a manual, run `build.py` and rebuild the app to ship it.
 
 The software's interface is in English, so every edition keeps button, menu and field names in
 English, exactly as they appear on screen.
@@ -25,7 +43,8 @@ The sources are in `source/`:
 * `images/`: the screenshots, shared by all languages.
 * `screenshots.py`: takes the screenshots from a running Vision Studio (see the instructions at
   the top of the script).
-* `build.py`: builds the PDFs into this folder.
+* `build.py`: builds the PDFs into this folder and the HTML manuals into `html/`
+  (`build.py --html` builds only the HTML manuals; no Chromium needed).
 
 ```bash
 npm install                                   # once: the fonts (@fontsource/*)

@@ -1,0 +1,810 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vision Studio – 用户手册</title><style>/* inter-latin-ext-400-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* inter-latin-400-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/inter-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* inter-latin-ext-400-italic */
+@font-face {
+  font-family: 'Inter';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/inter-latin-ext-400-italic.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* inter-latin-400-italic */
+@font-face {
+  font-family: 'Inter';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/inter-latin-400-italic.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* inter-latin-ext-600-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* inter-latin-600-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/inter-latin-600-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* inter-latin-ext-700-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/inter-latin-ext-700-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* inter-latin-700-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/inter-latin-700-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* jetbrains-mono-latin-ext-400-normal */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/jetbrains-mono-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* jetbrains-mono-latin-400-normal */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@page { size: A4; margin: 18mm 18mm 20mm 18mm; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Inter", "Noto Sans SC", sans-serif, "Microsoft YaHei", "PingFang SC"; font-size: 10.5pt; line-height: 1.55;
+       color: #1d2433; margin: 0; }
+body:lang(zh) { line-height: 1.75; }
+h1, h2, h3 { color: #0f2747; line-height: 1.25; break-after: avoid; position: relative; }
+h1 { font-size: 20pt; margin: 0 0 6mm; padding-bottom: 3mm; border-bottom: 2px solid #1f6feb;
+     break-before: page; }
+h2 { font-size: 13.5pt; margin: 7mm 0 2.5mm; }
+h3 { font-size: 11.5pt; margin: 5mm 0 2mm; }
+.num { color: #1f6feb; margin-right: 0.6em; }
+p, li { orphans: 3; widows: 3; }
+ul, ol { padding-left: 6mm; margin: 2mm 0 3mm; }
+li { margin: 1mm 0; }
+li > p { margin: 1mm 0; }
+code { font-family: "JetBrains Mono", "Noto Sans SC", monospace; font-size: 0.86em; background: #eef2f8;
+       border-radius: 3px; padding: 0.05em 0.3em; color: #12345a; }
+table { border-collapse: collapse; width: 100%; margin: 3mm 0 4mm; font-size: 9.3pt; break-inside: auto; }
+tr { break-inside: avoid; }
+th { background: #0f2747; color: #fff; text-align: left; font-weight: 600; }
+th, td { padding: 1.6mm 2.4mm; border: 0.6pt solid #c9d3e3; vertical-align: top; }
+tbody tr:nth-child(even) td { background: #f4f7fb; }
+figure { margin: 4mm 0 5mm; break-inside: avoid; text-align: center; }
+figure img { max-width: 100%; max-height: 98mm; border: 0.6pt solid #c9d3e3; border-radius: 2px; }
+figcaption { font-size: 9pt; color: #4a5670; margin-top: 1.8mm; }
+figcaption b { color: #1d2433; }
+blockquote { margin: 4mm 0; padding: 2.5mm 4mm; background: #eef5ff; border-left: 3px solid #1f6feb;
+             border-radius: 2px; break-inside: avoid; }
+blockquote p { margin: 0; }
+.marker { position: absolute; left: 0; top: 0; font-size: 2px; color: #fff; white-space: nowrap; }
+/* contents */
+.toc h1 { break-before: avoid; }
+.toc ol { list-style: none; padding: 0; margin: 0; }
+.toc li { margin: 0; line-height: 1.45; }
+.toc a { display: flex; align-items: baseline; color: inherit; text-decoration: none; }
+.toc .t1 > a { font-weight: 600; margin-top: 2.6mm; font-size: 11pt; }
+.toc .t2 > a { padding-left: 8mm; font-size: 10pt; margin-top: 0.8mm; color: #3b4660; }
+.toc .n { min-width: 8mm; color: #1f6feb; }
+.toc .t2 .n { min-width: 10mm; }
+.toc .dots { flex: 1; border-bottom: 0.8pt dotted #9aa6bd; margin: 0 2mm; transform: translateY(-1mm); }
+.toc .pg { min-width: 7mm; text-align: right; font-variant-numeric: tabular-nums; }
+
+* { box-sizing: border-box; }
+.cover { height: 297mm; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+         background: linear-gradient(160deg, #0f2747 0%, #163a6b 55%, #1f6feb 100%); color: #fff;
+         padding: 30mm 22mm 24mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cover img { width: 30mm; height: 30mm; }
+.cover h1 { font-size: 40pt; margin: 14mm 0 2mm; letter-spacing: -0.5pt; }
+.cover h2 { font-size: 20pt; font-weight: 400; margin: 0; color: #cfe0ff; }
+.cover .rule { width: 40mm; height: 3px; background: #7fb0ff; margin: 10mm 0; }
+.cover .desc { font-size: 12pt; color: #dbe7ff; max-width: 140mm; line-height: 1.6; }
+.cover .foot { font-size: 10.5pt; color: #b9cff5; }
+
+:root { --ink: #1d2433; }
+body { background: #e9edf3; }
+.page { max-width: 210mm; margin: 0 auto; background: #fff; padding: 16mm 18mm 20mm; box-shadow: 0 1px 8px rgba(15,39,71,.12); }
+.cover { min-height: auto !important; height: auto !important; padding: 26mm 22mm 18mm !important; max-width: 210mm; margin: 0 auto; }
+.cover .foot { margin-top: 14mm; }
+.toc .dots, .toc .pg { display: none; }
+.toc a:hover span { text-decoration: underline; }
+.vs-print { position: fixed; top: 12px; right: 12px; z-index: 5; font: 600 13px "Inter", "Noto Sans SC", sans-serif, "Microsoft YaHei", "PingFang SC"; padding: 8px 14px; border-radius: 8px;
+            border: 0; background: #1f6feb; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.shot { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+.shot > img { display: block; }
+/* full-window screenshots: a fixed box (as large as the PDF's), so the overlays can be sized from it */
+.shot.full { display: block; margin: 0 auto; width: min(100%, 156.8mm); container-type: inline-size; }
+.shot.full > img { width: 100%; height: auto; max-height: none; }
+.vs-hdr, .vs-start { display: none; position: absolute; align-items: center; overflow: hidden; line-height: 1.15; font-family: "Inter", "Noto Sans SC", sans-serif, "Microsoft YaHei", "PingFang SC"; }
+html.vs-branded .vs-hdr, html.vs-branded .vs-start { display: flex; }
+.vs-hdr { left: 0; top: 0; width: 14.1cqw; height: 3.35cqw; background: #fff; padding-left: 0.7cqw; gap: 0.6cqw; }
+.shot .vs-hdr img { max-height: none; border: 0; border-radius: 0; width: 1.9cqw; height: 1.9cqw; object-fit: contain; border: 0; }
+.vs-hdr div { text-align: left; }
+.vs-hdr b { display: block; font-size: 1.0cqw; font-weight: 600; color: #111827; white-space: nowrap; }
+.vs-hdr i { display: block; font-style: normal; font-size: 0.74cqw; color: #6b7280; white-space: nowrap; margin-top: 0.15cqw; }
+.vs-start { left: 23.4cqw; top: 7.2cqw; width: 30cqw; height: 3.2cqw; background: rgb(243,245,248); padding-left: 0.5cqw; }
+.vs-start b { font-size: 1.95cqw; font-weight: 700; color: #111827; white-space: nowrap; }
+.vs-start-logo { display: none; position: absolute; left: 19.4cqw; top: 8.3cqw; width: 3.9cqw; height: 2.7cqw; background: rgb(243,245,248);
+                 align-items: center; justify-content: center; }
+html.vs-branded .vs-start-logo { display: flex; }
+.shot .vs-start-logo img { max-height: none; border: 0; border-radius: 0; width: 2.5cqw; height: 2.5cqw; object-fit: contain; }
+/* the cover in the HTML manual: the chapter heading rules must not apply */
+.cover h1 { color: #fff; border-bottom: 0; padding-bottom: 0; break-before: auto; }
+.cover h2 { border: 0; }
+@media print {
+  body { background: #fff; }
+  .page { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+  .vs-print { display: none; }
+  .cover { height: 297mm !important; break-after: page; }
+}
+</style><script id="vs-branding" type="application/json">/*VS_BRANDING*/null</script></head><body><button class="vs-print" onclick="window.print()">打印 / 另存为 PDF</button><div class="cover"><div><img class="vs-logo" src="images/logo.png" alt=""><h1><span data-vs="app">Vision Studio</span></h1><h2>用户手册</h2><div class="rule"></div><div class="desc">为相机测试平台创建项目配置和测试台配置，并在测试台上运行。</div></div><div class="foot">第 1.0 版 · 2026 年 12 月</div></div><div class="page"><section class="toc"><h1 style="break-before:avoid">目录</h1><ol><li class="t1"><a href="#h0"><span class="n">1</span><span>关于本手册</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h1"><span class="n">2</span><span>安装与启动</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h2"><span class="n">2.1</span><span>桌面模式和网页模式</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h3"><span class="n">2.2</span><span>INI 文件</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h4"><span class="n">3</span><span>启动画面</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h5"><span class="n">4</span><span>主窗口</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h6"><span class="n">4.1</span><span>表格转换为项目</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h7"><span class="n">4.2</span><span>Config Manager（共享配置库）</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h8"><span class="n">4.3</span><span>品牌：名称和图标</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h9"><span class="n">4.4</span><span>使用配置树</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h10"><span class="n">4.5</span><span>撤销、主题和 JSON 预览</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h11"><span class="n">5</span><span>创建项目配置</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h12"><span class="n">5.1</span><span>EMC 参数</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h13"><span class="n">5.2</span><span>硬件</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h14"><span class="n">5.3</span><span>帧信息</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h15"><span class="n">5.4</span><span>故障注入</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h16"><span class="n">5.5</span><span>I2C 监控</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h17"><span class="n">5.6</span><span>复制</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h18"><span class="n">6</span><span>验证与问题面板</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h19"><span class="n">7</span><span>保存和打开</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h20"><span class="n">8</span><span>设置</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h21"><span class="n">8.1</span><span>FPGA 板卡默认值</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h22"><span class="n">8.2</span><span>去马赛克配置</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h23"><span class="n">9</span><span>创建测试台配置</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h24"><span class="n">9.1</span><span>复制通道</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h25"><span class="n">9.2</span><span>I2C 工作单元</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h26"><span class="n">9.3</span><span>虚拟通道</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h27"><span class="n">9.4</span><span>保存时添加的内容</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h28"><span class="n">10</span><span>启动测试运行</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h29"><span class="n">11</span><span>运行模式</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h30"><span class="n">11.1</span><span>相机型号：Status</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h31"><span class="n">11.2</span><span>相机型号：Pulse</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h32"><span class="n">11.3</span><span>相机型号：Reaction FuSa</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h33"><span class="n">11.4</span><span>相机型号：Fault Injection（PassthroughMode）</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h34"><span class="n">11.5</span><span>相机型号：Frame Analysis Worker</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h35"><span class="n">11.6</span><span>通道：Status</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h36"><span class="n">11.7</span><span>通道：I2C Transaction</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h37"><span class="n">11.8</span><span>I2C 工作单元：测量日志</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h38"><span class="n">11.9</span><span>虚拟通道：Image Display</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h39"><span class="n">11.10</span><span>虚拟通道：Embedded Line Info</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h40"><span class="n">11.11</span><span>虚拟通道：Frame Analysis</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h41"><span class="n">12</span><span>Camera Flashing</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h42"><span class="n">13</span><span>键盘快捷键</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h43"><span class="n">14</span><span>故障排除</span><span class="dots"></span><span class="pg">00</span></a></li></ol></section><h1 id="h0"><span class="num">1</span>关于本手册</h1>
+<p><span data-vs="app">Vision Studio</span> 是相机测试平台的配置编辑器。使用它可以创建两类文件：</p>
+<ul>
+<li><strong>项目配置</strong>（project configuration）：描述一个相机项目，包括模式、相机型号、硬件、帧信息、故障注入和 I2C 监控；</li>
+<li><strong>测试台配置</strong>（tester configuration）：描述某个项目所用的测试台，包括测试台使用的模式、相机型号、通道和虚拟通道，格式为 Camera Test Platform（CTP）格式。</li>
+</ul>
+<p>测试台配置完成后，<span data-vs="app">Vision Studio</span> 会将其发送到视觉后端，并切换到 <strong>运行模式</strong>（Run mode），在该模式下可以控制和观察正在运行的测试台。</p>
+<p>本手册面向创建和运行这些配置的测试工程师。按钮、菜单和字段的名称以 <strong>粗体</strong> 显示，与软件中的显示完全一致。软件界面为英文，因此本手册各语言版本中的界面名称均保持英文。</p>
+<h1 id="h1"><span class="num">2</span>安装与启动</h1>
+<h2 id="h2"><span class="num">2.1</span>桌面模式和网页模式</h2>
+<p><span data-vs="app">Vision Studio</span> 是同一个程序，可以以两种方式运行：</p>
+<ul>
+<li><strong>桌面模式</strong>（desktop）：编辑器在独立窗口中打开。</li>
+<li><strong>网页模式</strong>（web）：程序向网页浏览器提供编辑器（默认地址 <code>http://127.0.0.1:8080/</code>）并自动打开浏览器。托盘图标提供 <strong>Open <span data-vs="app">Vision Studio</span> in browser</strong> 和 <strong>Quit</strong>。</li>
+</ul>
+<p>运行模式、文件夹和网络设置来自程序旁边的 INI 文件（Windows 上为 <code><span data-vs="exe">VisionStudio</span>.ini</code>，Linux 上为 <code>vision-studio.ini</code>）。命令行选项优先于 INI 文件：<code>--mode web|desktop</code>、<code>--port N</code>、<code>--host H</code>、<code>--no-browser</code> 和 <code>--config &lt;path&gt;</code>。</p>
+<h2 id="h3"><span class="num">2.2</span>INI 文件</h2>
+<table>
+<thead>
+<tr>
+<th>节和键</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[app] mode</code></td>
+<td><code>desktop</code> 或 <code>web</code></td>
+</tr>
+<tr>
+<td><code>[app] ui_config</code></td>
+<td>保存 <strong>Settings</strong> 下拉列表的文件（可以位于网络共享上）</td>
+</tr>
+<tr>
+<td><code>[app] project_dir</code></td>
+<td>保存项目配置的文件夹</td>
+</tr>
+<tr>
+<td><code>[app] tester_dir</code></td>
+<td>保存测试台配置的文件夹</td>
+</tr>
+<tr>
+<td><code>[app] bitfile_dir</code></td>
+<td>作为 <strong>Bit File</strong> 提供的 FPGA 位文件（<code>*.lvbitx</code>）</td>
+</tr>
+<tr>
+<td><code>[app] datalogger_dir</code></td>
+<td>作为 <strong>Datalogger Configuration</strong> 提供的数据记录器文件（<code>*.json</code>）</td>
+</tr>
+<tr>
+<td><code>[app] i2c_dir</code></td>
+<td>作为 <strong>I2C Commands File</strong> 提供的 I2C 命令文件（<code>*.txt</code>）</td>
+</tr>
+<tr>
+<td><code>[app] manual_dir</code></td>
+<td><strong>Help › User manual</strong> 使用的用户手册 PDF（默认 <code>manual</code>）</td>
+</tr>
+<tr>
+<td><code>[desktop] width</code>、<code>height</code>、<code>maximized</code></td>
+<td>桌面模式下的窗口大小</td>
+</tr>
+<tr>
+<td><code>[web] host</code>、<code>port</code>、<code>open_browser</code></td>
+<td>网页模式地址。<code>host = 0.0.0.0</code> 允许其他电脑连接</td>
+</tr>
+<tr>
+<td><code>[nats] url</code></td>
+<td>视觉后端的 NATS 服务器，例如 <code>nats://127.0.0.1:4222</code></td>
+</tr>
+<tr>
+<td><code>[nats] timeout_ms</code></td>
+<td><strong>Start</strong> 等待后端回复的时间</td>
+</tr>
+<tr>
+<td><code>[Topic Name] topic</code></td>
+<td>每个 NATS 主题的第一个词（默认 <code>vision</code>）：设置 <code>topic = xyz</code> 后，命令发送到 <code>xyz.channel.connect</code>、<code>xyz.loadTesterConfig</code> 等</td>
+</tr>
+<tr>
+<td><code>[image] shared_memory</code></td>
+<td>实时图像的共享内存（默认 <code>Local\SharedImageMemory</code>）</td>
+</tr>
+</tbody>
+</table>
+<p>默认情况下，所有文件夹都位于程序文件夹内，因此便携文件夹可以放在任意位置：对于 <code>C:\AutomationTools\<span data-vs="exe">VisionStudio</span>-portable\<span data-vs="exe">VisionStudio</span>.exe</code>，配置位于 <code>C:\AutomationTools\<span data-vs="exe">VisionStudio</span>-portable\configurations\project_configuration</code>、<code>…\tester_configuration</code> 和 <code>…\i2c_configuration</code>，位文件位于 <code>C:\AutomationTools\<span data-vs="exe">VisionStudio</span>-portable\configurations\fpga_bitfile</code>，数据记录器文件位于 <code>…\datalogger_configuration</code>。</p>
+<p>路径相对于 INI 文件所在的文件夹。如果某个值无效，<span data-vs="app">Vision Studio</span> 会在对话框中列出被忽略的行，并对这些行使用默认值。</p>
+<blockquote>
+<p><strong>注意：</strong> 只有运行 <span data-vs="app">Vision Studio</span> 的电脑才能保存文件。同事在网页模式下通过网络打开编辑器时可以查看配置，而他们点击 <strong>Save</strong> 会下载文件。</p>
+</blockquote>
+<h1 id="h4"><span class="num">3</span>启动画面</h1>
+<p><span data-vs="app">Vision Studio</span> 启动时不打开任何文件。启动画面提供：</p>
+<ul>
+<li>用于项目配置的 <strong>New Project</strong> 和 <strong>Open Project…</strong>；</li>
+<li>用于测试台配置的 <strong>New Tester</strong> 和 <strong>Open Tester…</strong>；</li>
+<li>项目文件夹和测试台文件夹中最近的文件（单击即可打开）；</li>
+<li><strong>Open the sample project</strong>：一个完整的示例项目，可用于熟悉软件。</li>
+</ul>
+<figure><div class="shot full"><img src="images/01_start_screen.jpg" alt="启动画面" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div><div class="vs-start-logo"><img class="vs-logo" src="images/logo.png" alt=""></div><div class="vs-start"><b data-vs="app">Vision Studio</b></div></div><figcaption><b>图 1</b> · 启动画面</figcaption></figure>
+<p><strong>File › Close</strong> 返回启动画面。在打开配置之前，<strong>Save</strong>、<strong>Validate</strong> 和 <strong>Undo</strong> 保持禁用。</p>
+<h1 id="h5"><span class="num">4</span>主窗口</h1>
+<figure><div class="shot full"><img src="images/02_main_window.jpg" alt="打开项目配置后的主窗口" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 2</b> · 打开项目配置后的主窗口</figcaption></figure>
+<p>窗口分为六个区域：</p>
+<ol>
+<li>顶部的 <strong>工具栏</strong>：<strong>File</strong> 菜单、<strong>Save</strong>、<strong>Undo</strong> / <strong>Redo</strong>、<strong>Camera Flashing</strong> 和 <strong>Start</strong>。右侧是当前配置的文件名、主题切换按钮、<strong>Details</strong> 按钮和 <strong>Help</strong> 按钮（<strong>User manual</strong>：本手册的五种语言版本，在网页浏览器中打开）。</li>
+<li>左侧的 <strong>配置树</strong>。配置的每个部分都是一个节点。树下方的 <strong>Build guide</strong> 显示尚缺少的内容。</li>
+<li>中间的 <strong>编辑器</strong>。显示所选节点的输入项。上方的路径导航显示节点所在的位置。</li>
+<li>右侧的 <strong>详细信息窗格</strong>（<strong>F1</strong>）。解释所选节点和当前输入项：含义、类型、允许值、示例以及在保存的 JSON 文件中的键名。</li>
+<li>底部面板，包含 <strong>Problems</strong>、<strong>JSON Preview</strong> 选项卡，测试台配置还有 <strong>Backend</strong> 选项卡。</li>
+<li>底部的 <strong>状态栏</strong>：保存文件夹、错误和警告的数量以及运行状态。</li>
+</ol>
+<h2 id="h6"><span class="num">4.1</span>表格转换为项目</h2>
+<p><strong>文件 › Convert Sheet to Project…</strong> 将架构师的 <strong>Camera Config Sheet</strong> 转换为新项目。</p>
+<ul>
+<li><strong>Excel file (.xlsx)</strong>：拖入或选择文件（Google Sheets：文件 › 下载 › Microsoft Excel）。</li>
+<li><strong>Google Sheets link</strong>：粘贴链接并按 <strong>Convert</strong>。使用 Config Manager 的服务账号读取表格（将表格以查看者身份共享给其邮箱）；以“知道链接的任何人均可查看”方式共享的表格无需此设置。需要程序本身（桌面版，或在其 PC 上的 Web 模式）。</li>
+</ul>
+<p>报告列出读取到的相机型号和行数、<strong>错误</strong>（按标签页和单元格，例如 Camera 标签页中不存在的相机型号、无效的十六进制值、在 Frame Outputs 中找不到输出的 Embedded Lines 行）和<strong>警告</strong>。没有错误时，<strong>Open as new project</strong> 会在编辑器中以未保存状态打开，文件名为 <code>&lt;项目&gt;_v&lt;版本&gt;.json</code>，并像其他项目一样进行校验。</p>
+<p>与规范（schema 1.0.0）的差异，以便在此处直接打开：Reaction Analysis 规则放在相机的 Fault Injection › Reaction Analysis 下，Frame Analysis Worker 保存为 <code>FM Worker</code>，PassthroughMode 板卡保存在 <code>passthroughMode</code> 下。</p>
+<h2 id="h7"><span class="num">4.2</span>Config Manager（共享配置库）</h2>
+<p><strong>文件 › Config Manager…</strong> 将带版本的配置保存在 Google Drive 上的一个共享库中，使所有站点使用相同、受控的配置。
+该库是共享云端硬盘（Shared drive）中的一个文件夹：
+<code>&lt;Project Code&gt; / &lt;Project Name&gt; / &lt;Host Name&gt; / &lt;Version&gt; / &lt;Description&gt;</code> 中存放项目、测试仪、I2C 和（可选）FPGA 比特文件，
+以及 <code>Readme.txt</code> 和 <code>manifest.json</code>。</p>
+<table>
+<thead>
+<tr>
+<th>角色</th>
+<th>底部密码</th>
+<th>权限</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>User</td>
+<td>无</td>
+<td>浏览、阅读 Readme、导入</td>
+</tr>
+<tr>
+<td>Super user</td>
+<td>Super user 密码</td>
+<td>+ 上传</td>
+</tr>
+<tr>
+<td>Admin</td>
+<td>Admin 密码</td>
+<td>+ 删除、修改密码</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Import</strong>：在树中展开到某个版本，阅读其 Readme，按 <strong>Import</strong>。文件复制到 INI 中设置的文件夹（<code>[app] project_dir</code>、<code>tester_dir</code>、<code>i2c_dir</code>、<code>bitfile_dir</code>）——导入前文件表会显示每个文件的类型和目标文件夹；已存在的文件会列出，确认后才替换。</li>
+<li><strong>Upload</strong>：填写 Project Code、Project Name、Host Name、Description 和 Version（<code>1.0.0</code>；<strong>Next</strong> 给出下一个可用版本），至少选择一个项目、测试仪和 I2C 文件（<strong>Add file</strong> 添加更多；FPGA 比特文件可选），填写 Readme 并按 <strong>Upload</strong>。已存在的版本不能覆盖。中途失败时不会保留任何内容。</li>
+<li><strong>Delete</strong>（Admin）将所选项移到 Drive 回收站（30 天内可恢复）。</li>
+<li><strong>Passwords</strong>：首次由任何人设置 Admin 和 Super user 密码；之后只有 Admin 可以修改。密码以加盐哈希保存在库的 <code>Users</code> 文件夹中，所有站点共用。</li>
+<li>每次上传都会在库中的 Google 表格 <strong>Configuration Index</strong> 中添加一行（供 Looker Studio 使用）；删除时移除该行。</li>
+</ul>
+<p>设置（每台测试台 PC 一次）：一个启用了 Drive API 的 Google Cloud 服务账号，以 Content manager 身份加入共享云端硬盘；其 JSON 密钥放在程序旁边；在 INI 中：</p>
+<pre><code class="language-ini">[config_manager]
+credentials    = service-account.json
+root_folder_id = &lt;库文件夹链接中的 ID …/folders/&lt;ID&gt;&gt;
+</code></pre>
+<p>密码锁保护按钮；谁能访问该库由谁持有密钥文件决定。Config Manager 在运行程序的 PC 上使用（Web 模式下也是）。</p>
+<h2 id="h8"><span class="num">4.3</span>品牌：名称和图标</h2>
+<p>程序旁的 <code>branding.ini</code>（或 <code>--branding &lt;路径&gt;</code>）设置应用程序名称、标题栏第二行和徽标。修改后请重启程序。</p>
+<pre><code class="language-ini">[branding]
+name     = ACME Camera Lab
+subtitle = Bench Setup
+icon     = branding/logo.png
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>键</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>窗口标题、标题栏、开始页、浏览器标签、托盘图标和消息（默认 <em><span data-vs="app">Vision Studio</span></em>）</td>
+</tr>
+<tr>
+<td><code>subtitle</code></td>
+<td>标题栏第二行；留空则不显示（默认 <em>Camera Configuration Editor</em>）</td>
+</tr>
+<tr>
+<td><code>icon</code></td>
+<td>徽标文件：<code>.png</code>、<code>.ico</code>、<code>.svg</code>、<code>.jpg</code>、<code>.gif</code> 或 <code>.webp</code>，最大 2 MB，相对于 <code>branding.ini</code>。窗口、任务栏和托盘图标需要 <code>.png</code> 或 <code>.ico</code>；其他格式只在应用内显示。留空：使用内置图标</td>
+</tr>
+</tbody>
+</table>
+<p><code><span data-vs="exe">VisionStudio</span>.exe</code> 本身的图标（资源管理器中显示）属于程序本身，不会改变。</p>
+<h2 id="h9"><span class="num">4.4</span>使用配置树</h2>
+<p>只能通过节点菜单添加、复制和删除节点。在节点上 <strong>右键单击</strong> 可打开菜单；当配置树获得键盘焦点时，也可以按 <strong>Shift+F10</strong>、菜单键或 <strong>Insert</strong>。菜单只提供在该位置允许的操作。</p>
+<figure><div class="shot"><img src="images/03_context_menu.jpg" alt="相机型号的节点菜单" loading="lazy"></div><figcaption><b>图 3</b> · 相机型号的节点菜单</figcaption></figure>
+<ul>
+<li>使用方向键在树中移动，<strong>→</strong> 和 <strong>←</strong> 展开和折叠节点。</li>
+<li>空节点会显示一行提示，列出其菜单可以添加的内容。</li>
+<li>已存在的条目显示为 <em>already present</em>，不能重复添加。</li>
+</ul>
+<h2 id="h10"><span class="num">4.5</span>撤销、主题和 JSON 预览</h2>
+<ul>
+<li><strong>Undo</strong>（<strong>Ctrl+Z</strong>）和 <strong>Redo</strong>（<strong>Ctrl+Y</strong>）适用于所有更改。在同一字段中连续输入算作一步。</li>
+<li>太阳和月亮按钮在浅色主题和深色主题之间切换。</li>
+<li>底部面板中的 <strong>JSON Preview</strong> 显示所选节点或整个文件的 JSON，与 <strong>Save</strong> 写入的内容完全一致。</li>
+</ul>
+<h1 id="h11"><span class="num">5</span>创建项目配置</h1>
+<p>在启动画面上选择 <strong>New Project</strong>，或选择 <strong>File › New › Project</strong>。新项目只包含项目信息。</p>
+<ol>
+<li><strong>项目信息。</strong> 填写 <strong>Project Name</strong>、<strong>Version</strong>（格式 <code>V.x.y.z</code>，例如 <code>V.1.0.0</code>）、<strong>Author</strong>、<strong>Email Address</strong> 和 <strong>Date</strong>。</li>
+<li><strong>项目模式。</strong> 右键单击项目并选择 <strong>Add Project Modes</strong>。然后右键单击 <strong>Project Modes</strong>，添加 <strong>CaptureMode</strong> 和/或 <strong>PassthroughMode</strong>。每个模式都有一个 <strong>Features</strong> 列表，例如 <em>DataLogger</em>、<em>FaultInjection</em> 或 <em>EMCfeature</em>。</li>
+<li><strong>相机型号。</strong> 右键单击项目并选择 <strong>Add Camera Models</strong>，然后选择 <strong>Add Camera Model</strong>。填写其参数：型号、图像传感器、数据包格式、串行器 IC 和工作电压。</li>
+<li><strong>硬件和帧信息。</strong> 每个新的相机型号已自动包含 <strong>Hardware</strong> 和 <strong>Frame Information</strong> 节点。</li>
+<li><strong>可选：</strong> 为相机型号添加 <strong>Fault Injection</strong> 和 <strong>I2C Monitoring</strong>。</li>
+<li>按 <strong>F5</strong> 验证，按 <strong>Ctrl+S</strong> 保存。</li>
+</ol>
+<figure><div class="shot full"><img src="images/04_mode_features.jpg" alt="模式及其功能" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 4</b> · 模式及其功能</figcaption></figure>
+<h2 id="h12"><span class="num">5.1</span>EMC 参数</h2>
+<p>相机型号的五个 EMC 参数（<strong>Imager I2C Address</strong>、<strong>EEPROM Length</strong>、<strong>EEPROM Address(es)</strong>、<strong>Hash Register Address</strong> 和 <strong>Hash Length (bytes)</strong>）仅在某个项目模式启用 <strong>EMCfeature</strong> 时使用。未启用时，该部分显示为灰色，其值保留在文件中但不进行检查。</p>
+<h2 id="h13"><span class="num">5.2</span>硬件</h2>
+<p>右键单击 <strong>Hardware</strong>，为每个模式添加一块板卡：</p>
+<ul>
+<li><strong>Capture Hardware</strong>（CaptureMode）包含制造商、板卡型号和一个 <strong>解串器</strong>（deserializer）IC。</li>
+<li><strong>Passthrough Hardware</strong>（PassthroughMode）需要一个 <strong>解串器</strong> 和一个 <strong>串行器</strong>（serializer）IC。其 <strong>GPIO Routing</strong> 表用于连接两者之间的 GPIO 线；<strong>Auto 1:1</strong> 可自动填写该表。</li>
+</ul>
+<figure><div class="shot full"><img src="images/05_passthrough_hardware.jpg" alt="带 GPIO 路由的直通硬件" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 5</b> · 带 GPIO 路由的直通硬件</figcaption></figure>
+<p>制造商会缩小型号列表的范围，型号会缩小 IC 列表的范围。</p>
+<h2 id="h14"><span class="num">5.3</span>帧信息</h2>
+<p><strong>Frame Information</strong> 包含相机的虚拟通道。右键单击它并选择 <strong>Add Virtual Channel</strong>。为每个虚拟通道输入通道号、名称和帧率限制，并填写其表格：</p>
+<ul>
+<li><strong>Frame Outputs：</strong> 每个输出一行，包含 <strong>Data ID</strong>、<strong>Format</strong>、<strong>Width</strong> 和 <strong>Height</strong>。</li>
+<li><strong>Embedded Lines：</strong> 可选的元数据行，例如帧头。</li>
+<li><strong>Line 0 Fields：</strong> 第 0 行中的字段，包含偏移量和长度。</li>
+</ul>
+<figure><div class="shot full"><img src="images/06_virtual_channel.jpg" alt="包含帧输出和嵌入行的虚拟通道" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 6</b> · 包含帧输出和嵌入行的虚拟通道</figcaption></figure>
+<h2 id="h15"><span class="num">5.4</span>故障注入</h2>
+<p><strong>Fault Injection</strong> 为每个项目模式提供一个子节点。</p>
+<p><strong>Reaction Analysis</strong>（CaptureMode）包含规则。右键单击它即可添加规则。每条规则包括名称、描述、一个 <strong>Trigger</strong>（触发条件）和一个 <strong>Expectation</strong>（预期结果）：</p>
+<ul>
+<li><strong>Trigger：</strong> 源工作单元（<strong>I2C Worker</strong>、<strong>FM Worker</strong> 或 <strong>GPIO Worker</strong>）、参数名称、运算符（<strong>Equal to</strong>、<strong>Less than</strong>、<strong>Greater than</strong>）、比较值以及触发数据（每行一个 I2C 事务）。</li>
+<li><strong>Expectation：</strong> 源工作单元、参数名称、运算符、比较值以及以毫秒为单位的超时时间。</li>
+</ul>
+<figure><div class="shot full"><img src="images/07_reaction_rule.jpg" alt="反应分析规则" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 7</b> · 反应分析规则</figcaption></figure>
+<p>I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存器写作 <code>0x90,0x2E,0x0E</code>，16 位寄存器写作 <code>0x6C,0x4D,0x25,0x0A</code>。其他写法会产生警告。</p>
+<p><strong>Passthrough Faults</strong>（PassthroughMode）包含 <strong>Embedded Line Injection</strong> 和 <strong>I2C Injection</strong> 故障。选择一行后，可在表格旁边的抽屉面板中编辑其余设置。</p>
+<figure><div class="shot full"><img src="images/08_passthrough_faults.jpg" alt="直通故障" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 8</b> · 直通故障</figcaption></figure>
+<p>没有故障的相机型号会以空的 <code>"faultInjection": {}</code> 保存。</p>
+<h2 id="h16"><span class="num">5.5</span>I2C 监控</h2>
+<p><strong>I2C Monitoring</strong> 描述测试期间测试台读取和检查哪些寄存器。其表格为 <strong>Register Monitor</strong>、<strong>Error Counters</strong> 和 <strong>Temperature Monitor</strong>。每个寄存器监控项包含从机地址、寄存器、掩码、预期值、<strong>Link</strong>（<strong>Link A</strong>、<strong>Link B</strong> 或 <strong>None</strong>）和位模式。</p>
+<figure><div class="shot full"><img src="images/09_i2c_monitoring.jpg" alt="I2C 监控" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 9</b> · I2C 监控</figcaption></figure>
+<h2 id="h17"><span class="num">5.6</span>复制</h2>
+<p><strong>Duplicate</strong>（<strong>Ctrl+D</strong>）会复制相机型号或虚拟通道及其全部子节点。</p>
+<h1 id="h18"><span class="num">6</span>验证与问题面板</h1>
+<p>每次更改都会立即检查，但 <span data-vs="app">Vision Studio</span> 只在消息有用时才显示：</p>
+<ul>
+<li>编辑过某个字段或离开该字段后，才会显示其错误。</li>
+<li><strong>Validate</strong>（<strong>F5</strong>）、<strong>Save</strong> 以及打开文件时会显示所有剩余问题。</li>
+<li>状态栏始终显示错误和警告的实际数量。</li>
+</ul>
+<figure><div class="shot full"><img src="images/10_validation_problems.jpg" alt="字段处和问题面板中的错误" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 10</b> · 字段处和问题面板中的错误</figcaption></figure>
+<p>问题会显示在输入项旁边、在配置树中以红色标出，并列在 <strong>Problems</strong> 面板中。单击问题可跳转到对应的字段或表格单元格。<strong>Details</strong> 窗格会说明预期格式并给出修改建议。</p>
+<p><strong>错误</strong>（红色）必须修复。<strong>警告</strong>（琥珀色）表示允许但不常见的值，例如不在 Settings 列表中的值。</p>
+<h1 id="h19"><span class="num">7</span>保存和打开</h1>
+<p><strong>Save</strong>（<strong>Ctrl+S</strong>）从不询问文件名。它会将 <code>&lt;Project Name&gt;_v&lt;version&gt;.json</code> 写入项目文件夹。项目 <code>sample</code>、版本 <code>V.1.0.0</code> 将保存为 <code>sample_v1.0.0.json</code>。</p>
+<ul>
+<li>再次保存会直接覆盖当前打开的文件，不会询问。</li>
+<li>如果更改了名称或版本，下次保存会写入一个 <strong>新</strong> 文件并保留旧文件。在此之前，工具栏中的文件名显示为 <code>旧 → 新</code>。</li>
+<li>如果文件夹中已存在另一个同名文件，<span data-vs="app">Vision Studio</span> 会在覆盖前询问。</li>
+<li><strong>File › Open</strong> 按时间从新到旧列出文件夹中的配置，并提供筛选框。<strong>Browse…</strong> 可打开任意其他位置的文件。</li>
+<li>也可以将 <code>.json</code> 文件拖到窗口上来打开。</li>
+<li>未保存的工作会保留为恢复草稿。下次启动时，<span data-vs="app">Vision Studio</span> 会提示恢复。</li>
+</ul>
+<h1 id="h20"><span class="num">8</span>设置</h1>
+<p><strong>File › Settings…</strong>（<strong>Ctrl+,</strong>）管理编辑器下拉列表背后的列表：</p>
+<table>
+<thead>
+<tr>
+<th>部分</th>
+<th>用于</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mode features</td>
+<td>Project Modes › Features</td>
+</tr>
+<tr>
+<td>Imagers</td>
+<td>Camera Model › Imager</td>
+</tr>
+<tr>
+<td>Camera serializers</td>
+<td>Camera Model › Serializer IC</td>
+</tr>
+<tr>
+<td>Hardware</td>
+<td>Capture 和 Passthrough Hardware：制造商、型号、串行器和解串器 IC</td>
+</tr>
+<tr>
+<td>Image formats</td>
+<td>Camera Model › Packet Format 和 Frame Outputs › Format</td>
+</tr>
+<tr>
+<td>Data types</td>
+<td>Frame Outputs › Data ID</td>
+</tr>
+<tr>
+<td>Device modes</td>
+<td>测试台相机型号 › Device Mode</td>
+</tr>
+<tr>
+<td>FPGA board defaults</td>
+<td>测试台相机型号 › FPGA Board Defaults</td>
+</tr>
+<tr>
+<td>Debayer configurations</td>
+<td>测试台虚拟通道 › Debayer Configuration</td>
+</tr>
+</tbody>
+</table>
+<p>按 <strong>Apply</strong> 后更改生效。每个下拉列表的末尾都有 <strong>Edit list in Settings…</strong>，可打开对应的部分。如果重命名了当前配置正在使用的值，<span data-vs="app">Vision Studio</span> 会提示一步更新所有引用。</p>
+<h2 id="h21"><span class="num">8.1</span>FPGA 板卡默认值</h2>
+<p>每块板卡一个条目：<strong>Board Name</strong>、SI 和 SO 参考时钟频率（Hz）、DMA 上的帧数、帧同步窗口、帧同步容差（µs）、LLP FIFO 深度，以及 <strong>Routing Signals</strong>（源 → 目标，例如 <code>PXI_Trig1 → Start_Trig</code>）。</p>
+<figure><div class="shot full"><img src="images/11_settings_fpga.jpg" alt="设置：FPGA 板卡默认值" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 11</b> · 设置：FPGA 板卡默认值</figcaption></figure>
+<h2 id="h22"><span class="num">8.2</span>去马赛克配置</h2>
+<p>每个配置包括名称、图像宽度和高度、一个 <strong>Input Format</strong> 和一个 <strong>Output Format</strong>（图像格式、格式参数、数据大小、每通道位深、大端序）、转换参数、首选设备和备选设备（GPU 或 CPU）以及图像类型。</p>
+<figure><div class="shot full"><img src="images/12_settings_debayer.jpg" alt="设置：去马赛克配置" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 12</b> · 设置：去马赛克配置</figcaption></figure>
+<p>这些列表保存在 <code>ui_config.json</code> 中。<strong>Export</strong> 和 <strong>Import</strong> 可在不同安装之间复制列表，<strong>Reset to defaults</strong> 可恢复出厂列表。在网页模式下，只有运行 <span data-vs="app">Vision Studio</span> 的电脑可以修改列表；其他电脑只能查看。</p>
+<h1 id="h23"><span class="num">9</span>创建测试台配置</h1>
+<ol>
+<li>在启动画面上选择 <strong>New Tester</strong>，或选择 <strong>File › New › Tester</strong>。<span data-vs="app">Vision Studio</span> 首先询问该测试台对应的 <strong>项目配置</strong>。从列表中选择后按 <strong>Create tester</strong>。</li>
+</ol>
+<figure><div class="shot full"><img src="images/13_new_tester_pick_project.jpg" alt="为新测试台选择项目" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 13</b> · 为新测试台选择项目</figcaption></figure>
+<ol start="2">
+<li>填写测试台节点：<strong>Application Name</strong>、<strong>Version</strong>、<strong>Author</strong>、<strong>Email Address</strong> 和 <strong>Date</strong>。</li>
+<li>右键单击测试台节点并选择 <strong>Add Mode</strong>。列表中提供项目的模式，每个模式只能添加一次。只有在项目启用 EMC 功能时才会显示 <strong>Multiple Display</strong>（仅限 CaptureMode）；它保存为 <code>multiple_display</code>（未打开时为 false）。打开后，后端会在自己的窗口中显示图像：在 Run 模式下选择虚拟通道时不会发送 Show Image / Refresh Image，Image Display 也不显示实时图像。</li>
+<li>右键单击模式并选择 <strong>Add Camera Model</strong>。选择项目中的相机型号，并填写测试台信息：<strong>Device Manufacturer</strong>、<strong>Device Model</strong>、<strong>Device Resource</strong>（例如 <code>PXI1Slot2</code>）、<strong>Bit File</strong>、<strong>Datalogger Configuration</strong> 和 <strong>FPGA Board Defaults</strong>。<strong>Device Mode</strong> 由位文件名决定。</li>
+</ol>
+<figure><div class="shot full"><img src="images/14_tester_camera.jpg" alt="测试台相机型号" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 14</b> · 测试台相机型号</figcaption></figure>
+<ol start="5">
+<li>右键单击相机型号并选择 <strong>Add Channel</strong>。在 PassthroughMode 中该菜单项为 <strong>Add Channel Pair</strong>：一个输入通道（SI）以及其数据被转发到的输出通道（SO）。每个通道都自带一个 <strong>I2C Worker</strong>。</li>
+</ol>
+<figure><div class="shot full"><img src="images/15_tester_channel_pair.jpg" alt="PassthroughMode 中的通道对" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 15</b> · PassthroughMode 中的通道对</figcaption></figure>
+<ol start="6">
+<li>右键单击通道并选择 <strong>Add Virtual Channel</strong>。每个虚拟通道都自带一个 <strong>Frame Analysis Worker</strong>。</li>
+<li>按 <strong>F5</strong> 验证，按 <strong>Ctrl+S</strong> 保存。文件名为 <code>&lt;Application Name&gt;_v&lt;version&gt;.json</code>，写入测试台文件夹。</li>
+</ol>
+<h2 id="h24"><span class="num">9.1</span>复制通道</h2>
+<p>对通道执行 <strong>Duplicate</strong>（<strong>Ctrl+D</strong>）会创建一个副本，其值、I2C 工作单元和虚拟通道均相同。副本会获得下一个空闲通道（SI0 → SI1 → SI2 …）和带编号的名称（CH0 → CH0 (1) → CH0 (2) …）。在 PassthroughMode 中，输出也会获得下一个空闲的 SO 通道。当所有通道都已占用时，<span data-vs="app">Vision Studio</span> 会显示消息并拒绝复制。</p>
+<figure><div class="shot"><img src="images/16_channel_menu_duplicate.jpg" alt="复制通道" loading="lazy"></div><figcaption><b>图 16</b> · 复制通道</figcaption></figure>
+<h2 id="h25"><span class="num">9.2</span>I2C 工作单元</h2>
+<p><strong>I2C Worker Mode</strong> 可以是 <strong>Monitoring</strong> 或 <strong>Monitoring &amp; Checking</strong>。选择 <strong>Monitoring &amp; Checking</strong> 时，编辑器会显示 <strong>I2C Checking Config</strong>：工作单元要检查的 <strong>Register Monitor</strong>、<strong>Error Counters</strong> 和 <strong>Temperature Monitor</strong>。它们最初是项目相机型号 I2C Monitoring 的副本，可以在这里针对本测试台进行编辑：第一次编辑会生成测试台自己的副本，并保存在测试台文件中。项目永远不会被更改。<strong>Reset to project</strong> 会恢复为项目的 I2C Monitoring。</p>
+<figure><div class="shot full"><img src="images/17_i2c_worker_checking.jpg" alt="选择 Monitoring &amp; Checking 的 I2C 工作单元" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 17</b> · 选择 Monitoring &amp; Checking 的 I2C 工作单元</figcaption></figure>
+<h2 id="h26"><span class="num">9.3</span>虚拟通道</h2>
+<p>测试台虚拟通道选择项目相机型号的一个虚拟通道，以及 Settings 中的一个 <strong>Debayer Configuration</strong>。</p>
+<figure><div class="shot full"><img src="images/18_tester_vc.jpg" alt="测试台虚拟通道" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 18</b> · 测试台虚拟通道</figcaption></figure>
+<h2 id="h27"><span class="num">9.4</span>保存时添加的内容</h2>
+<p>测试台文件是自包含的。保存时，<span data-vs="app">Vision Studio</span> 还会写入已在其他位置定义的值：来自项目的硬件、图像传感器和帧信息；来自 Settings 的 FPGA 板卡默认值和去马赛克配置；以及位文件、数据记录器文件和 I2C 文件的完整路径。对于打开的文件中 <span data-vs="app">Vision Studio</span> 不编辑的键，会原样写回。</p>
+<h1 id="h28"><span class="num">10</span>启动测试运行</h1>
+<p><strong>Start</strong> 位于 <strong>Camera Flashing</strong> 旁边（<strong>Validate</strong>（<strong>F5</strong>）在 <strong>File</strong> 菜单中），只有在打开测试台配置时才可用。</p>
+<p>按下 <strong>Start</strong> 后，<span data-vs="app">Vision Studio</span> 会：</p>
+<ol>
+<li>等待测试台的项目和测试台文件夹加载完成；</li>
+<li>如果无法读取项目或配置中存在错误，则拒绝启动（此时不发送任何内容）；</li>
+<li>以 NATS 请求的形式，将完整的测试台配置发送到后端，主题（subject）为 <code><span data-vs="topic">vision</span>.loadTesterConfig</code>。负载与 Save 写入的 JSON 完全相同。</li>
+</ol>
+<p>回复显示在底部面板的 <strong>Backend</strong> 选项卡中（包括时间、主题和往返时间），并以简短通知的形式显示。</p>
+<figure><div class="shot full"><img src="images/19_started_backend_tab.jpg" alt="Start 之后后端的回复" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 19</b> · Start 之后后端的回复</figcaption></figure>
+<ul>
+<li>如果 JSON 回复包含 <code>"status": "error"</code>、<code>"failed"</code> 或 <code>"nok"</code>，或包含 <code>"ok": false</code> 或 <code>"success": false</code>，表示后端拒绝。界面会显示其 <code>message</code>，编辑器保持编辑模式。</li>
+<li>其他任何回复都表示运行已启动。<strong>Start</strong> 变为 <strong>Stop</strong>，状态栏显示 <strong>Running</strong>。</li>
+<li>如果没有后端应答（无响应方、超时或服务器不可达），<span data-vs="app">Vision Studio</span> 会给出提示，<strong>Start</strong> 仍然可用。</li>
+</ul>
+<p><strong>Stop</strong> 会向后端发送 <code><span data-vs="topic">vision</span>.stop</code>，内容为空 <code>{}</code>（回复
+<code>{"status":200,"data":{"status":"stopped"}}</code>），然后结束运行。如果后端没有确认，<span data-vs="app">Vision Studio</span> 中的运行仍会结束，Backend 选项卡会给出说明。打开另一个配置也会结束运行（不向后端发送消息）。</p>
+<p><strong>关闭 <span data-vs="app">Vision Studio</span></strong> 时（关闭窗口，或在网页模式下点击托盘中的 <strong>Quit</strong>）会发送 <code><span data-vs="topic">vision</span>.close</code> <code>{}</code>，后端也会随之关闭。<span data-vs="app">Vision Studio</span> 最多等待 3 秒回复。</p>
+<p><strong>后端状态。</strong> 状态栏显示后端的状态。<span data-vs="app">Vision Studio</span> 在启动时、发送 <strong>Start</strong> 20 秒后以及每 5 分钟通过 <code><span data-vs="topic">vision</span>.healthCheck</code>（内容 <code>{}</code>）询问一次；点击该项可立即询问。回复 <code>{"application_active":…,"timestamp":…,"healthy":…}</code> 的显示如下：</p>
+<table>
+<thead>
+<tr>
+<th>状态栏</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Backend healthy（绿色）</td>
+<td><code>application_active</code> 和 <code>healthy</code> 均为 true：后端正在运行，其 worker 已激活（FPGA 板已初始化）</td>
+</tr>
+<tr>
+<td>Backend running · workers not active（琥珀色）</td>
+<td>后端正在运行，<code>healthy</code> 为 false</td>
+</tr>
+<tr>
+<td>Backend: not running（红色）</td>
+<td><code>application_active</code> 为 false</td>
+</tr>
+<tr>
+<td>Backend: no reply（红色）</td>
+<td>NATS 服务器或后端没有应答</td>
+</tr>
+</tbody>
+</table>
+<p>提示框显示这两个值以及后端的时间戳。Backend 选项卡列出手动检查和每次状态变化，而不是每次 5 分钟的检查。</p>
+<h1 id="h29"><span class="num">11</span>运行模式</h1>
+<p>运行期间配置处于锁定状态：</p>
+<ul>
+<li>测试台、模式和其他所有节点均显示为灰色。不能添加、复制、删除、撤销或编辑任何内容。节点菜单显示 <em>Locked while running</em>。</li>
+</ul>
+<figure><div class="shot full"><img src="images/20_run_locked_root.jpg" alt="运行模式下锁定的测试台节点" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 20</b> · 运行模式下锁定的测试台节点</figcaption></figure>
+<p>相机型号和通道会增加额外的页面。其中的命令以 NATS 请求的形式发送到视觉后端。<strong>Backend</strong> 选项卡列出每条命令及其请求和后端的回复。如果后端拒绝或没有应答，通知会说明原因，状态保持不变。</p>
+<blockquote>
+<p><strong>注意：</strong> <strong>Camera Model Name</strong> 和 <strong>Channel Name</strong> 以 <code>cameraModel</code> 和 <code>channel</code> 的形式发送，并且是 NATS 主题的一部分。Camera Model Name 不能包含空格、点、<code>*</code> 或 <code>&gt;</code>。</p>
+</blockquote>
+<h2 id="h30"><span class="num">11.1</span>相机型号：Status</h2>
+<ul>
+<li><strong>Connect All</strong> 连接该相机型号的所有通道（<code><span data-vs="topic">vision</span>.channel.connect</code>）。回复中还包含每个通道的首帧时间。</li>
+<li><strong>Start Logging</strong> / <strong>Stop Logging</strong>（<code><span data-vs="topic">vision</span>.logging.startStop</code>），记录期间还有 <strong>Pause Logging</strong> / <strong>Resume Logging</strong>（<code><span data-vs="topic">vision</span>.logging.pauseResume</code>）。</li>
+<li><strong>Start Continuous Monitoring</strong> / <strong>Stop Continuous Monitoring</strong> 打开或关闭每个通道的 I2C 检查（<code><span data-vs="topic">vision</span>.channel.i2cCheck</code>，每个通道一个请求）。</li>
+<li>状态标记显示连接、记录和监控状态。</li>
+<li><strong>Streaming status</strong> 是一棵实时更新的树：板卡 › 通道 › VC › BitRate_Gbps、FPS、Frame_Counter、Height、Width 和 Frame_Drop_Counter。<span data-vs="app">Vision Studio</span> 监听 <code><span data-vs="topic">vision</span>.frameInfo.&lt;Camera Model Name&gt;.*</code>，每秒最多更新十次数值。标题旁的 <strong>Live</strong> 表示正在监听。两秒内没有新帧的通道显示为灰色。</li>
+</ul>
+<figure><div class="shot full"><img src="images/21_run_camera_status.jpg" alt="带实时帧信息的相机型号 Status 页面" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 21</b> · 带实时帧信息的相机型号 Status 页面</figcaption></figure>
+<h2 id="h31"><span class="num">11.2</span>相机型号：Pulse</h2>
+<p><strong>Pulse</strong> 页面（仅限 CaptureMode 的相机型号）用于设置相机型号中某个通道的脉冲生成：</p>
+<ul>
+<li><strong>Channel</strong>、<strong>Pulse Mode</strong>、以 0.1 µs 为单位的 <strong>T High</strong> 和 <strong>T Low</strong>（10000 = 1 ms；字段旁显示以 µs 为单位的值）、<strong>SerDes ID</strong>、<strong>GPIO</strong> 以及 0–11 共十二个 <strong>Output Enable</strong> 方框。</li>
+<li><strong>Update</strong> 发送该配置（<code><span data-vs="topic">vision</span>.set.pulse.configuration</code>）。状态标记显示后端是否认为该配置有效。</li>
+<li><strong>Start</strong> 和 <strong>Stop</strong> 启动和停止脉冲（<code><span data-vs="topic">vision</span>.start.pulse</code>、<code><span data-vs="topic">vision</span>.stop.pulse</code>）。</li>
+</ul>
+<figure><div class="shot full"><img src="images/23_run_camera_pulse.jpg" alt="相机型号的 Pulse 页面" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 22</b> · 相机型号的 Pulse 页面</figcaption></figure>
+<h2 id="h32"><span class="num">11.3</span>相机型号：Reaction FuSa</h2>
+<p>当项目的相机型号包含反应分析规则（<strong>Fault Injection › Reaction Analysis</strong>，CaptureMode）时，测试台的相机型号会出现 <strong>Reaction FuSa</strong> 节点，规则以 <code>reactionAnalysis</code> 保存在测试台文件中。规则在测试台中为只读：请在项目中编辑。没有项目文件时，使用测试台中保存的规则。</p>
+<p>在 Run 模式下，该节点的 <strong>Reaction FuSa</strong> 页面可选择规则（<strong>Reaction Rules (FuSa)</strong>）和 <strong>Channel</strong>，显示规则（名称、描述、触发和期望），并通过 <strong>Check FuSa</strong> 进行检查：<code><span data-vs="topic">vision</span>.channel.fusaCheck</code> <code>{"reaction_analyzer_config":&lt;规则&gt;,"channelName":"CH0","cameraModel":"Renault"}</code>。回复 <code>{"fusa_time":22,"status":"passed","data":"DEBA","code":200}</code> 会填入 <strong>Time taken for Reaction (FuSa Time ms)</strong>、<strong>Status</strong>（数据以字节显示，例如 <code>0xDE, 0xBA</code>）以及 <strong>Pass_Fail</strong> 指示灯（绿色通过，红色失败）。每次检查都会列在 Backend 选项卡中。</p>
+<h2 id="h33"><span class="num">11.4</span>相机型号：Fault Injection（PassthroughMode）</h2>
+<p>当项目的相机型号配置了 PassthroughMode 故障（<strong>Fault Injection › Passthrough Faults</strong>）时，
+PassthroughMode 下的测试仪相机型号会出现 <strong>Fault Injection</strong> 节点，包含 <strong>Embedded Line Injection</strong>
+和 <strong>I2C Injection</strong>。故障在测试仪中为只读（请在项目中编辑），不会保存到测试仪文件中。数值按测试台的
+方式显示：地址、Data Identifier、Position 和 CRC Position 为十六进制；虚拟通道 <code>0xFF</code> 表示所有虚拟通道。</p>
+<p>在 Run 模式下：</p>
+<ul>
+<li><strong>Embedded Line Injection</strong>：选择一个故障并按 <strong>Enable Fault</strong>：
+  <code><span data-vs="topic">vision</span>.faultInjection.setEmbeddedLineFault</code>
+  <code>{"cameraModel":"SVS","fault":{&lt;故障&gt;},"enableFault":true}</code>。回复 <code>{}</code> 表示已启用。</li>
+<li><strong>I2C Injection</strong>：勾选一个或多个故障（<strong>Select all</strong> 全选）；勾选的故障显示在下方，<strong>Enable</strong>
+  将它们作为一个列表发送：<code><span data-vs="topic">vision</span>.faultInjection.setI2CFault</code>
+  <code>{"cameraModel":"SVS","fault":[&lt;故障&gt;, …],"enableFault":true}</code>。</li>
+<li><strong>Disable</strong> 以 <code>"enableFault":false</code> 再次发送已启用的故障。</li>
+</ul>
+<p>每个请求及其回复都列在 Backend 选项卡中；被拒绝的请求不会改变状态，并显示后端的消息。</p>
+<h2 id="h34"><span class="num">11.5</span>相机型号：Frame Analysis Worker</h2>
+<p><strong>Frame Analysis Worker</strong> 选项卡列出后端帧分析 worker 发现的帧错误。<strong>Fetch</strong> 会查询该相机型号的每个通道（<code><span data-vs="topic">vision</span>.errorInfo.frameErrorMonitoring</code> <code>{"cameraModel":"sample","channel":"front","option":"500"}</code>，每个通道一个请求），并将所有通道的错误合并显示，最新的在前：<strong>Timestamp</strong>（本机时间）、<strong>Error</strong>（错误和消息，例如 <em>CRC Error: 26 ocurrencies in the last second</em>）和 <strong>Channel</strong>。<strong>Enable Auto Fetch?</strong> 在显示该选项卡时每隔 <strong>Interval (Sec)</strong> 秒（默认 20）重复查询；<strong>Clear</strong> 清空表格。手动查询会列在 Backend 选项卡中。</p>
+<p>虚拟通道的 <strong>Frame Analysis Worker</strong> 节点有相同的页面（位于其 Configuration 旁边），只针对其所属通道。</p>
+<h2 id="h35"><span class="num">11.6</span>通道：Status</h2>
+<ul>
+<li><strong>First valid frame：</strong> 通道的 <strong>First Frame time (ms)</strong>，由 <strong>Connect</strong> 和 <strong>Connect All</strong> 填入。</li>
+<li><strong>Camera power：</strong> <strong>State</strong>（Enable 或 Disable）、<strong>Execute</strong> 以及后端的 <strong>Response</strong>。</li>
+<li><strong>Send file：</strong> 从 I2C 文件夹中选择一个文本文件（显示完整路径），然后按 <strong>Execute</strong>。文件发送完成后 <strong>Completed?</strong> 指示灯亮起；<strong>Response</strong> 以十六进制和十进制显示后端的响应字节，例如 <code>0x2C (44)</code>。</li>
+<li><strong>Power measurements：</strong> <strong>Get Voltage</strong> 和 <strong>Get Current</strong>。</li>
+<li><strong>Connect</strong> 连接该通道。<strong>Streaming status</strong> 显示其实时帧信息。</li>
+</ul>
+<figure><div class="shot full"><img src="images/22_run_channel_status.jpg" alt="通道的 Status 页面" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 23</b> · 通道的 Status 页面</figcaption></figure>
+<h2 id="h36"><span class="num">11.7</span>通道：I2C Transaction</h2>
+<p>在该通道上执行一次 I2C 读或写：<strong>Slave Address</strong>（十六进制）、<strong>Mode</strong>（8 Bit 或 16 Bit 寄存器地址）、<strong>Operation</strong>（Read 或 Write）、<strong>Number of Bytes to Read</strong>、<strong>Input Data</strong>（十六进制字节）和 <strong>Execute</strong>。后端的应答显示在 <strong>Response</strong> 中。</p>
+<figure><div class="shot full"><img src="images/24_run_channel_i2c.jpg" alt="通道的 I2C Transaction 页面" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 24</b> · 通道的 I2C Transaction 页面</figcaption></figure>
+<blockquote>
+<p><strong>注意：</strong> 通道命令使用以下 NATS 主题：<code><span data-vs="topic">vision</span>.channel.getFirstFrame</code>、<code><span data-vs="topic">vision</span>.channel.powerEnable</code> / <code><span data-vs="topic">vision</span>.channel.powerDisable</code>（取决于 <strong>State</strong>）、<code><span data-vs="topic">vision</span>.channel.sendI2CFile</code>（附带文件的完整路径）、<code><span data-vs="topic">vision</span>.channel.getVoltage</code>、<code><span data-vs="topic">vision</span>.channel.getCurrent</code> 和 <code><span data-vs="topic">vision</span>.channel.sendI2C</code>。I2C 应答以十六进制和十进制显示，例如 <code>0x37 (55)</code>。</p>
+</blockquote>
+<h2 id="h37"><span class="num">11.8</span>I2C 工作单元：测量日志</h2>
+<p>在运行模式下，通道的 <strong>I2C Worker</strong> 有以下页面：<strong>Configuration</strong>、<strong>I2C Transactions</strong>、<strong>Register Monitoring</strong>、<strong>Error Count</strong> 和 <strong>Temperature</strong>。它们显示后端在测量数据库中为该通道记录的内容：</p>
+<ul>
+<li><strong>Fetch Options</strong>（<strong>Latest 500</strong>、<strong>Latest 5000</strong>、<strong>Latest 10000</strong> 或 <strong>All</strong>）、带 <strong>Interval (Sec)</strong> 的 <strong>Enable Auto Fetch?</strong> 以及 <strong>Fetch</strong>。每个页面在 <code><span data-vs="topic">vision</span>.measurements.query_measurements</code> 上发送查询，获取该通道（<strong>Channel Name</strong>）的记录，并按从新到旧显示。显示页面时自动获取。</li>
+<li><strong>I2C Transactions：</strong> 时间戳、命令（从机地址和寄存器）、操作和从机输出。</li>
+<li><strong>Register Monitoring：</strong> 时间戳、命令、从机输出、错误字符串和状态。失败的行以红色显示，表格上方一行会统计其数量。</li>
+<li><strong>Error Count：</strong> 相同的列，另加计数值。</li>
+<li><strong>Temperature：</strong> 每个传感器随时间变化的图表，最小和最大限值以虚线显示（悬停可查看数值），以及包含实际、最小和最大温度、错误和状态的表格。限值来自日志行，否则来自 <strong>Description</strong> 与传感器名称匹配的 <strong>Temperature Monitor</strong> 行。</li>
+</ul>
+<figure><div class="shot full"><img src="images/25_run_worker_temperature.jpg" alt="I2C 工作单元的 Temperature 页面" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 25</b> · I2C 工作单元的 Temperature 页面</figcaption></figure>
+<h2 id="h38"><span class="num">11.9</span>虚拟通道：Image Display</h2>
+<p>在运行模式下，<strong>虚拟通道</strong>有以下页面：<strong>Configuration</strong>、<strong>Image Display</strong>、<strong>Embedded Line Info</strong> 和 <strong>Frame Analysis</strong>。</p>
+<ul>
+<li><strong>Save Image</strong> 将当前帧保存为位图，<strong>Save Raw</strong> 保存为原始数据（大端序，<code>.bin</code>）。两者都由后端保存在 <strong>Save to</strong> 指定的文件夹中，该文件夹位于后端 PC 上（默认 <code>C:\log</code>；<span data-vs="app">Vision Studio</span> 会记住上次使用的文件夹）。</li>
+<li>在运行模式下选择虚拟通道时，<span data-vs="app">Vision Studio</span> 会将后端的图像显示切换到该通道。<strong>Show Image</strong> 可手动再次执行此操作。当通道的 <strong>Streaming Mode</strong> 为 <strong>Single</strong> 时，随即发送 <strong>Refresh Image</strong>，以显示新通道的画面。</li>
+<li>勾选 <strong>Live</strong> 时，查看器显示后端的实时图像，每 33 毫秒从本 PC 上的共享内存重新绘制一次。宽度和高度取自测试器配置中的该虚拟通道。取消勾选 <strong>Live</strong> 可查看最近保存的图像。</li>
+<li><strong>Refresh Image</strong> 显示最新一帧，但不保存。仅当通道的 <strong>Streaming Mode</strong> 为 <strong>Single</strong> 时可用；为 <strong>Continuous</strong> 时禁用。</li>
+<li><strong>Save Multiple</strong> 按 <strong>Format</strong>（BMP、RAW 或 BMP + RAW）依次保存 <strong># of Images</strong> 帧，遇到第一个错误即停止。</li>
+<li>已保存的文件列在按钮下方。当 <span data-vs="app">Vision Studio</span> 能读取该文件时（同一台 PC 或通过共享文件夹），最后一张图像会显示在查看器中。</li>
+<li>左侧工具：<strong>缩放</strong>（单击或鼠标滚轮；Shift 单击缩小）、<strong>指针</strong>（在图像下方一行显示像素位置和 RGB 值）、<strong>平移</strong>、<strong>十字线</strong>、<strong>适应窗口</strong> 和 <strong>1:1</strong>。</li>
+</ul>
+<figure><div class="shot full"><img src="images/26_run_vc_image.jpg" alt="虚拟通道的 Image Display 页面" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 26</b> · 虚拟通道的 Image Display 页面</figcaption></figure>
+<p><strong>弹出图像。</strong> 在 Run 模式下，右键单击虚拟通道并选择 <strong>Pop out image</strong>，即可在单独的窗口中显示其实时图像（具有相同的缩放、指针、平移和十字线工具）。在 Single 流模式下，该窗口有 <strong>Refresh Image</strong> 按钮；在 Continuous 模式下没有。请求通过主窗口发送，并列在 Backend 选项卡中。在主窗口中选择其他通道或虚拟通道会关闭该窗口；选择其相机型号或其所属通道则保持打开。Stop 也会关闭它。</p>
+<h2 id="h39"><span class="num">11.10</span>虚拟通道：Embedded Line Info</h2>
+<ul>
+<li><strong>Get EL Info</strong> 读取当前帧的嵌入行。<strong>Response</strong> 显示收到的条目数。表格有两页：<strong>EL Information</strong>（名称、十六进制数据、计算值）和 <strong>Bitwise Monitoring</strong>（名称、十六进制、二进制、错误）。有错误的行以红色显示。原始值列在表格下方的 <strong>EL Raw</strong> 中。</li>
+<li><strong>Save to CSV</strong> 将当前显示的页面保存为 CSV 文件。</li>
+<li><strong>Save Lines</strong> 让后端从 <strong>Position</strong> 开始保存 <strong># of Lines</strong> 条嵌入行，并在表格中显示其应答。</li>
+</ul>
+<figure><div class="shot full"><img src="images/27_run_vc_el.jpg" alt="虚拟通道的 Bitwise Monitoring 表格" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 27</b> · 虚拟通道的 Bitwise Monitoring 表格</figcaption></figure>
+<h2 id="h40"><span class="num">11.11</span>虚拟通道：Frame Analysis</h2>
+<p><strong>Frame Analysis</strong> 根据后端的测量日志绘制该虚拟通道的 <strong>FPS</strong>、<strong>Frame Counter</strong>、<strong>Width</strong> 和 <strong>Height</strong>：每项取最近 500 个值，页面显示期间每 30 秒获取一次（<strong>Every 30 s</strong>），也可点击 <strong>Refresh</strong> 获取。每个信号有各自的图表，共用一条时间轴。将鼠标悬停在图表上可读取该时刻的全部四个值。取消勾选某个信号可隐藏其图表。</p>
+<figure><div class="shot full"><img src="images/28_run_vc_frames.jpg" alt="虚拟通道的 Frame Analysis 页面" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 28</b> · 虚拟通道的 Frame Analysis 页面</figcaption></figure>
+<blockquote>
+<p><strong>注意：</strong> 虚拟通道命令使用以下 NATS 主题：<code><span data-vs="topic">vision</span>.channel.frameGrab</code>（Save Image、Save Raw、Save Multiple）、<code><span data-vs="topic">vision</span>.show.imageDisplay</code>, <code><span data-vs="topic">vision</span>.image.refresh</code>、<code><span data-vs="topic">vision</span>.image.getELInfo</code> 和 <code><span data-vs="topic">vision</span>.image.saveEL</code>。Frame Analysis 通过 <code><span data-vs="topic">vision</span>.measurements.query_measurements</code> 查询记录 <code>Frame_Measurement</code>。</p>
+</blockquote>
+<h1 id="h41"><span class="num">12</span>Camera Flashing</h1>
+<p>工具栏中的 <strong>Camera Flashing</strong> 按钮（位于 <strong>Start</strong> 旁边）打开烧录窗口。只有在测试运行期间（按下 <strong>Start</strong> 之后）才可用。该窗口为模态窗口：关闭它（<strong>×</strong> 或 <strong>Esc</strong>）之前，无法使用后面的编辑器。</p>
+<ol>
+<li><strong>SERDES Initialization。</strong> <em>Select Camera Model (Board Name)</em> 列出当前测试台的相机型号；随后 <em>Select Input Channel</em> 列出该型号的通道。<strong>Initialize SERDES</strong> 发送 <code><span data-vs="topic">vision</span>.channel.connect</code> <code>{"cameraModels":"&lt;型号&gt;","channelNames":["&lt;通道&gt;"]}</code>。</li>
+<li><strong>Boot Loader Configurations。</strong> 选择引导加载程序脚本（<strong>…</strong>，仅限 <code>.txt</code>），然后按 <strong>Flash Boot Loader</strong>：<code><span data-vs="topic">vision</span>.channel.sendI2CFile</code> <code>{"cameraModel","channelName","filepath":"&lt;完整路径&gt;"}</code>，回复 <code>{"completed":true,"Response":[44]}</code>。</li>
+<li><strong>Erase Flash memory。</strong> 使用擦除脚本（<code>.txt</code>）和 <strong>Erase Flash</strong>，方式相同。</li>
+<li><strong>Flash Firmware。</strong> 选择固件（<code>.bin</code>），然后按 <strong>Flash Firmware</strong>：<code><span data-vs="topic">vision</span>.channel.flashFW</code> <code>{"cameraModel","channelName","filepath"}</code>。后端回复 <em>flashing started</em> 后，<strong>Progress</strong> 进度条按照 <code><span data-vs="topic">vision</span>.cameraflash.progress</code> 中的 <code>number_of_bytes_written</code> / <code>total_byte</code> 显示进度；<code><span data-vs="topic">vision</span>.cameraflash.complete</code>（<code>"completed?":true</code>）表示结束。<code>error_status</code> 中 <code>"status":true</code> 表示烧录失败。</li>
+</ol>
+<p>每个按钮旁的圆形指示灯显示结果：黑色 = 未执行，琥珀色 = 进行中，绿色 = 完成，红色 = 失败或无回复。底部的消息区域列出每个步骤和回复；Backend 选项卡中有完整的请求和回复。</p>
+<blockquote>
+<p><strong>注意：</strong> 路径会发送给后端，由后端打开文件，因此必须是后端 PC 上的路径。在网页模式下，浏览器无法提供文件路径：请输入完整路径。路径会被记住以便下次使用。在固件烧录过程中关闭窗口会先询问；后端会继续烧录。</p>
+</blockquote>
+<h1 id="h42"><span class="num">13</span>键盘快捷键</h1>
+<p>在 macOS 上使用 <strong>Cmd</strong> 代替 <strong>Ctrl</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>按键</th>
+<th>操作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ctrl+N（在浏览器中：Alt+Ctrl+N）</td>
+<td>新建项目</td>
+</tr>
+<tr>
+<td>Ctrl+O</td>
+<td>打开项目或测试台配置</td>
+</tr>
+<tr>
+<td>Ctrl+S</td>
+<td>保存</td>
+</tr>
+<tr>
+<td>Ctrl+Z / Ctrl+Y</td>
+<td>撤销 / 重做</td>
+</tr>
+<tr>
+<td>F5 或 Ctrl+Enter</td>
+<td>验证</td>
+</tr>
+<tr>
+<td>右键单击、Shift+F10 或 Insert</td>
+<td>节点菜单：添加、复制、删除</td>
+</tr>
+<tr>
+<td>Ctrl+D</td>
+<td>复制相机型号、虚拟通道或通道</td>
+</tr>
+<tr>
+<td>Del（配置树获得焦点时）</td>
+<td>删除节点</td>
+</tr>
+<tr>
+<td>↑ ↓ ← →</td>
+<td>在配置树中移动</td>
+</tr>
+<tr>
+<td>F1</td>
+<td>显示或隐藏详细信息窗格</td>
+</tr>
+<tr>
+<td>Ctrl+,</td>
+<td>设置</td>
+</tr>
+</tbody>
+</table>
+<h1 id="h43"><span class="num">14</span>故障排除</h1>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>处理方法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Save</strong> 下载了文件而不是写入文件</td>
+<td>您正在另一台电脑上使用网页模式。请在运行 <span data-vs="app">Vision Studio</span> 的电脑上保存。</td>
+</tr>
+<tr>
+<td>状态栏显示 <em>No folder access</em></td>
+<td>页面背后没有运行 <span data-vs="app">Vision Studio</span> 程序。请启动程序并打开其地址。</td>
+</tr>
+<tr>
+<td><strong>Start</strong> 不可用</td>
+<td>请打开测试台配置。项目配置不支持 Start。</td>
+</tr>
+<tr>
+<td>警告 <em>… the values saved in this file are used</em>（项目、FPGA 板默认值、去马赛克配置）</td>
+<td>测试器文件包含项目的值、FPGA 板默认值和去马赛克配置。如果本 PC 上缺少项目文件或其引用的 Settings 条目，<span data-vs="app">Vision Studio</span> 会发出警告并使用已保存的值；<strong>Start</strong> 仍可正常使用。添加该项目或 Settings 条目后即可再次编辑这些值。</td>
+</tr>
+<tr>
+<td>按下 <strong>Start</strong> 后显示 <em>Nothing is listening</em> 或超时</td>
+<td>视觉后端未运行，或 <code>[nats] url</code> 指向了错误的服务器。请检查 INI 文件。</td>
+</tr>
+<tr>
+<td>位文件产生警告</td>
+<td>该位文件是为其他采集卡或 IO 密度构建的。请选择匹配的文件。</td>
+</tr>
+<tr>
+<td>下拉列表中的值显示为警告</td>
+<td>该值不在 Settings 列表中。请在 <strong>Settings</strong> 中添加该值，或选择其他值。</td>
+</tr>
+<tr>
+<td>启动时网页端口被占用</td>
+<td>修改 INI 文件中的 <code>[web] port</code>，或关闭占用该端口的程序。</td>
+</tr>
+<tr>
+<td><strong>Streaming status</strong> 一直为空</td>
+<td>请先按 <strong>Connect All</strong>。如果没有显示 <strong>Live</strong>，请检查 <code>[nats] url</code>，并确认 Camera Model Name 不含空格或点。</td>
+</tr>
+</tbody>
+</table></div><script>
+(function () {
+  var b = null;
+  try { b = JSON.parse(document.getElementById("vs-branding").textContent); } catch (e) { return; }
+  if (!b || typeof b !== "object") return;
+  function set(kind, v) { if (typeof v !== "string") return; document.querySelectorAll('[data-vs="' + kind + '"]').forEach(function (e) { e.textContent = v; }); }
+  set("app", b.name); set("exe", b.exe); set("topic", b.topic); set("subtitle", b.subtitle);
+  if (b.icon) document.querySelectorAll("img.vs-logo").forEach(function (i) { i.src = b.icon; });
+  if (b.subtitle === "") document.querySelectorAll(".vs-hdr i").forEach(function (e) { e.style.display = "none"; });
+  if (b.branded) document.documentElement.classList.add("vs-branded");
+  if (b.name) document.title = document.title.split("Vision Studio").join(b.name);
+})();
+</script></body></html>

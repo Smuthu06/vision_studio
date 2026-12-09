@@ -1,0 +1,1063 @@
+<!DOCTYPE html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vision Studio – Manual de Usuario</title><style>/* inter-latin-ext-400-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/inter-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* inter-latin-400-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/inter-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* inter-latin-ext-400-italic */
+@font-face {
+  font-family: 'Inter';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/inter-latin-ext-400-italic.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* inter-latin-400-italic */
+@font-face {
+  font-family: 'Inter';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/inter-latin-400-italic.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* inter-latin-ext-600-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/inter-latin-ext-600-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* inter-latin-600-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/inter-latin-600-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* inter-latin-ext-700-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/inter-latin-ext-700-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* inter-latin-700-normal */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/inter-latin-700-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/* jetbrains-mono-latin-ext-400-normal */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/jetbrains-mono-latin-ext-400-normal.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+/* jetbrains-mono-latin-400-normal */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@page { size: A4; margin: 18mm 18mm 20mm 18mm; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Inter", "Noto Sans SC", sans-serif, "Microsoft YaHei", "PingFang SC"; font-size: 10.5pt; line-height: 1.55;
+       color: #1d2433; margin: 0; }
+body:lang(zh) { line-height: 1.75; }
+h1, h2, h3 { color: #0f2747; line-height: 1.25; break-after: avoid; position: relative; }
+h1 { font-size: 20pt; margin: 0 0 6mm; padding-bottom: 3mm; border-bottom: 2px solid #1f6feb;
+     break-before: page; }
+h2 { font-size: 13.5pt; margin: 7mm 0 2.5mm; }
+h3 { font-size: 11.5pt; margin: 5mm 0 2mm; }
+.num { color: #1f6feb; margin-right: 0.6em; }
+p, li { orphans: 3; widows: 3; }
+ul, ol { padding-left: 6mm; margin: 2mm 0 3mm; }
+li { margin: 1mm 0; }
+li > p { margin: 1mm 0; }
+code { font-family: "JetBrains Mono", "Noto Sans SC", monospace; font-size: 0.86em; background: #eef2f8;
+       border-radius: 3px; padding: 0.05em 0.3em; color: #12345a; }
+table { border-collapse: collapse; width: 100%; margin: 3mm 0 4mm; font-size: 9.3pt; break-inside: auto; }
+tr { break-inside: avoid; }
+th { background: #0f2747; color: #fff; text-align: left; font-weight: 600; }
+th, td { padding: 1.6mm 2.4mm; border: 0.6pt solid #c9d3e3; vertical-align: top; }
+tbody tr:nth-child(even) td { background: #f4f7fb; }
+figure { margin: 4mm 0 5mm; break-inside: avoid; text-align: center; }
+figure img { max-width: 100%; max-height: 98mm; border: 0.6pt solid #c9d3e3; border-radius: 2px; }
+figcaption { font-size: 9pt; color: #4a5670; margin-top: 1.8mm; }
+figcaption b { color: #1d2433; }
+blockquote { margin: 4mm 0; padding: 2.5mm 4mm; background: #eef5ff; border-left: 3px solid #1f6feb;
+             border-radius: 2px; break-inside: avoid; }
+blockquote p { margin: 0; }
+.marker { position: absolute; left: 0; top: 0; font-size: 2px; color: #fff; white-space: nowrap; }
+/* contents */
+.toc h1 { break-before: avoid; }
+.toc ol { list-style: none; padding: 0; margin: 0; }
+.toc li { margin: 0; line-height: 1.45; }
+.toc a { display: flex; align-items: baseline; color: inherit; text-decoration: none; }
+.toc .t1 > a { font-weight: 600; margin-top: 2.6mm; font-size: 11pt; }
+.toc .t2 > a { padding-left: 8mm; font-size: 10pt; margin-top: 0.8mm; color: #3b4660; }
+.toc .n { min-width: 8mm; color: #1f6feb; }
+.toc .t2 .n { min-width: 10mm; }
+.toc .dots { flex: 1; border-bottom: 0.8pt dotted #9aa6bd; margin: 0 2mm; transform: translateY(-1mm); }
+.toc .pg { min-width: 7mm; text-align: right; font-variant-numeric: tabular-nums; }
+
+* { box-sizing: border-box; }
+.cover { height: 297mm; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+         background: linear-gradient(160deg, #0f2747 0%, #163a6b 55%, #1f6feb 100%); color: #fff;
+         padding: 30mm 22mm 24mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.cover img { width: 30mm; height: 30mm; }
+.cover h1 { font-size: 40pt; margin: 14mm 0 2mm; letter-spacing: -0.5pt; }
+.cover h2 { font-size: 20pt; font-weight: 400; margin: 0; color: #cfe0ff; }
+.cover .rule { width: 40mm; height: 3px; background: #7fb0ff; margin: 10mm 0; }
+.cover .desc { font-size: 12pt; color: #dbe7ff; max-width: 140mm; line-height: 1.6; }
+.cover .foot { font-size: 10.5pt; color: #b9cff5; }
+
+:root { --ink: #1d2433; }
+body { background: #e9edf3; }
+.page { max-width: 210mm; margin: 0 auto; background: #fff; padding: 16mm 18mm 20mm; box-shadow: 0 1px 8px rgba(15,39,71,.12); }
+.cover { min-height: auto !important; height: auto !important; padding: 26mm 22mm 18mm !important; max-width: 210mm; margin: 0 auto; }
+.cover .foot { margin-top: 14mm; }
+.toc .dots, .toc .pg { display: none; }
+.toc a:hover span { text-decoration: underline; }
+.vs-print { position: fixed; top: 12px; right: 12px; z-index: 5; font: 600 13px "Inter", "Noto Sans SC", sans-serif, "Microsoft YaHei", "PingFang SC"; padding: 8px 14px; border-radius: 8px;
+            border: 0; background: #1f6feb; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.shot { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
+.shot > img { display: block; }
+/* full-window screenshots: a fixed box (as large as the PDF's), so the overlays can be sized from it */
+.shot.full { display: block; margin: 0 auto; width: min(100%, 156.8mm); container-type: inline-size; }
+.shot.full > img { width: 100%; height: auto; max-height: none; }
+.vs-hdr, .vs-start { display: none; position: absolute; align-items: center; overflow: hidden; line-height: 1.15; font-family: "Inter", "Noto Sans SC", sans-serif, "Microsoft YaHei", "PingFang SC"; }
+html.vs-branded .vs-hdr, html.vs-branded .vs-start { display: flex; }
+.vs-hdr { left: 0; top: 0; width: 14.1cqw; height: 3.35cqw; background: #fff; padding-left: 0.7cqw; gap: 0.6cqw; }
+.shot .vs-hdr img { max-height: none; border: 0; border-radius: 0; width: 1.9cqw; height: 1.9cqw; object-fit: contain; border: 0; }
+.vs-hdr div { text-align: left; }
+.vs-hdr b { display: block; font-size: 1.0cqw; font-weight: 600; color: #111827; white-space: nowrap; }
+.vs-hdr i { display: block; font-style: normal; font-size: 0.74cqw; color: #6b7280; white-space: nowrap; margin-top: 0.15cqw; }
+.vs-start { left: 23.4cqw; top: 7.2cqw; width: 30cqw; height: 3.2cqw; background: rgb(243,245,248); padding-left: 0.5cqw; }
+.vs-start b { font-size: 1.95cqw; font-weight: 700; color: #111827; white-space: nowrap; }
+.vs-start-logo { display: none; position: absolute; left: 19.4cqw; top: 8.3cqw; width: 3.9cqw; height: 2.7cqw; background: rgb(243,245,248);
+                 align-items: center; justify-content: center; }
+html.vs-branded .vs-start-logo { display: flex; }
+.shot .vs-start-logo img { max-height: none; border: 0; border-radius: 0; width: 2.5cqw; height: 2.5cqw; object-fit: contain; }
+/* the cover in the HTML manual: the chapter heading rules must not apply */
+.cover h1 { color: #fff; border-bottom: 0; padding-bottom: 0; break-before: auto; }
+.cover h2 { border: 0; }
+@media print {
+  body { background: #fff; }
+  .page { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+  .vs-print { display: none; }
+  .cover { height: 297mm !important; break-after: page; }
+}
+</style><script id="vs-branding" type="application/json">/*VS_BRANDING*/null</script></head><body><button class="vs-print" onclick="window.print()">Imprimir / Guardar como PDF</button><div class="cover"><div><img class="vs-logo" src="images/logo.png" alt=""><h1><span data-vs="app">Vision Studio</span></h1><h2>Manual de Usuario</h2><div class="rule"></div><div class="desc">Creación de configuraciones de proyecto y de tester para la plataforma de prueba de cámaras, y su ejecución en el banco de pruebas.</div></div><div class="foot">Edición 1.0 · Diciembre de 2026</div></div><div class="page"><section class="toc"><h1 style="break-before:avoid">Contenido</h1><ol><li class="t1"><a href="#h0"><span class="n">1</span><span>Acerca de este manual</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h1"><span class="n">2</span><span>Instalación e inicio</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h2"><span class="n">2.1</span><span>Modo de escritorio y modo web</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h3"><span class="n">2.2</span><span>El archivo INI</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h4"><span class="n">3</span><span>La pantalla de inicio</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h5"><span class="n">4</span><span>La ventana principal</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h6"><span class="n">4.1</span><span>Convertir hoja en proyecto</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h7"><span class="n">4.2</span><span>Config Manager (repositorio compartido de configuraciones)</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h8"><span class="n">4.3</span><span>Marca: nombre e ícono</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h9"><span class="n">4.4</span><span>Trabajar con el árbol</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h10"><span class="n">4.5</span><span>Deshacer, temas y vista previa JSON</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h11"><span class="n">5</span><span>Crear una configuración de proyecto</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h12"><span class="n">5.1</span><span>Parámetros EMC</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h13"><span class="n">5.2</span><span>Hardware</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h14"><span class="n">5.3</span><span>Información de frames</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h15"><span class="n">5.4</span><span>Inyección de fallas</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h16"><span class="n">5.5</span><span>Monitoreo I2C</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h17"><span class="n">5.6</span><span>Duplicar</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h18"><span class="n">6</span><span>Validación y el panel Problems</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h19"><span class="n">7</span><span>Guardar y abrir</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h20"><span class="n">8</span><span>Configuración</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h21"><span class="n">8.1</span><span>Valores predeterminados de la tarjeta FPGA</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h22"><span class="n">8.2</span><span>Configuraciones de debayer</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h23"><span class="n">9</span><span>Crear una configuración de tester</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h24"><span class="n">9.1</span><span>Duplicar canales</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h25"><span class="n">9.2</span><span>El I2C worker</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h26"><span class="n">9.3</span><span>Canales virtuales</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h27"><span class="n">9.4</span><span>Lo que agrega Save</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h28"><span class="n">10</span><span>Iniciar una ejecución de prueba</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h29"><span class="n">11</span><span>Modo Run</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h30"><span class="n">11.1</span><span>Modelo de cámara: Status</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h31"><span class="n">11.2</span><span>Modelo de cámara: Pulse</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h32"><span class="n">11.3</span><span>Modelo de cámara: Reaction FuSa</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h33"><span class="n">11.4</span><span>Modelo de cámara: Fault Injection (PassthroughMode)</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h34"><span class="n">11.5</span><span>Modelo de cámara: Frame Analysis Worker</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h35"><span class="n">11.6</span><span>Canal: Status</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h36"><span class="n">11.7</span><span>Canal: I2C Transaction</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h37"><span class="n">11.8</span><span>I2C worker: registro de mediciones</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h38"><span class="n">11.9</span><span>Canal virtual: Image Display</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h39"><span class="n">11.10</span><span>Canal virtual: Embedded Line Info</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h40"><span class="n">11.11</span><span>Canal virtual: Frame Analysis</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h41"><span class="n">12</span><span>Camera Flashing</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h42"><span class="n">13</span><span>Atajos de teclado</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h43"><span class="n">14</span><span>Solución de problemas</span><span class="dots"></span><span class="pg">00</span></a></li></ol></section><h1 id="h0"><span class="num">1</span>Acerca de este manual</h1>
+<p><span data-vs="app">Vision Studio</span> es el editor de configuraciones de la plataforma de prueba de cámaras. Con él
+creas dos tipos de archivo:</p>
+<ul>
+<li>una <strong>configuración de proyecto</strong> (project configuration), que describe un proyecto de
+  cámara: sus modos, modelos de cámara, hardware, información de frames, inyección de fallas y
+  monitoreo I2C;</li>
+<li>una <strong>configuración de tester</strong> (tester configuration), que describe el banco de pruebas de
+  un proyecto: los modos, modelos de cámara, canales y canales virtuales que usa el banco, en el
+  formato de la Camera Test Platform (CTP).</li>
+</ul>
+<p>Cuando una configuración de tester está completa, <span data-vs="app">Vision Studio</span> la envía al backend de visión y
+cambia al <strong>modo Run</strong>, en el que controlas y observas el banco en ejecución.</p>
+<p>Este manual está dirigido a los ingenieros de pruebas que crean y ejecutan estas
+configuraciones. Los nombres de botones, menús y campos aparecen en <strong>negritas</strong>, tal como los
+muestra el software. El software está en inglés, por lo que estos nombres son iguales en todas
+las ediciones de este manual.</p>
+<h1 id="h1"><span class="num">2</span>Instalación e inicio</h1>
+<h2 id="h2"><span class="num">2.1</span>Modo de escritorio y modo web</h2>
+<p><span data-vs="app">Vision Studio</span> es un solo programa que funciona de dos formas:</p>
+<ul>
+<li><strong>Modo de escritorio (desktop):</strong> el editor se abre en su propia ventana.</li>
+<li><strong>Modo web:</strong> el programa ofrece el editor a un navegador
+  (de forma predeterminada en <code>http://127.0.0.1:8080/</code>) y abre el navegador. Un ícono en la
+  bandeja del sistema ofrece <strong>Open <span data-vs="app">Vision Studio</span> in browser</strong> y <strong>Quit</strong>.</li>
+</ul>
+<p>El modo, las carpetas y la configuración de red provienen del archivo INI que está junto al
+programa (<code><span data-vs="exe">VisionStudio</span>.ini</code> en Windows, <code>vision-studio.ini</code> en Linux). Las opciones de línea de
+comandos tienen prioridad: <code>--mode web|desktop</code>, <code>--port N</code>, <code>--host H</code>, <code>--no-browser</code> y
+<code>--config &lt;path&gt;</code>.</p>
+<h2 id="h3"><span class="num">2.2</span>El archivo INI</h2>
+<table>
+<thead>
+<tr>
+<th>Sección y clave</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>[app] mode</code></td>
+<td><code>desktop</code> o <code>web</code></td>
+</tr>
+<tr>
+<td><code>[app] ui_config</code></td>
+<td>Archivo con las listas desplegables de <strong>Settings</strong> (puede estar en una carpeta compartida de red)</td>
+</tr>
+<tr>
+<td><code>[app] project_dir</code></td>
+<td>Carpeta donde se guardan las configuraciones de proyecto</td>
+</tr>
+<tr>
+<td><code>[app] tester_dir</code></td>
+<td>Carpeta donde se guardan las configuraciones de tester</td>
+</tr>
+<tr>
+<td><code>[app] bitfile_dir</code></td>
+<td>Archivos de bits de la FPGA (<code>*.lvbitx</code>) que se ofrecen como <strong>Bit File</strong></td>
+</tr>
+<tr>
+<td><code>[app] datalogger_dir</code></td>
+<td>Archivos del datalogger (<code>*.json</code>) que se ofrecen como <strong>Datalogger Configuration</strong></td>
+</tr>
+<tr>
+<td><code>[app] i2c_dir</code></td>
+<td>Archivos de comandos I2C (<code>*.txt</code>) que se ofrecen como <strong>I2C Commands File</strong></td>
+</tr>
+<tr>
+<td><code>[app] manual_dir</code></td>
+<td>Los manuales en PDF de <strong>Help › User manual</strong> (predeterminado <code>manual</code>)</td>
+</tr>
+<tr>
+<td><code>[desktop] width</code>, <code>height</code>, <code>maximized</code></td>
+<td>Tamaño de la ventana en modo de escritorio</td>
+</tr>
+<tr>
+<td><code>[web] host</code>, <code>port</code>, <code>open_browser</code></td>
+<td>Dirección del modo web. <code>host = 0.0.0.0</code> permite que se conecten otras PC</td>
+</tr>
+<tr>
+<td><code>[nats] url</code></td>
+<td>Servidor NATS del backend de visión, por ejemplo <code>nats://127.0.0.1:4222</code></td>
+</tr>
+<tr>
+<td><code>[nats] timeout_ms</code></td>
+<td>Cuánto tiempo espera <strong>Start</strong> la respuesta del backend</td>
+</tr>
+<tr>
+<td><code>[Topic Name] topic</code></td>
+<td>Primera palabra de cada tema NATS (predeterminada <code>vision</code>): con <code>topic = xyz</code> los comandos van a <code>xyz.channel.connect</code>, <code>xyz.loadTesterConfig</code>, …</td>
+</tr>
+<tr>
+<td><code>[image] shared_memory</code></td>
+<td>Memoria compartida de la imagen en vivo (predeterminada <code>Local\SharedImageMemory</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>De forma predeterminada, todas las carpetas están dentro de la carpeta del programa, así que la
+carpeta portátil puede ir en cualquier lugar: para <code>C:\AutomationTools\<span data-vs="exe">VisionStudio</span>-portable\<span data-vs="exe">VisionStudio</span>.exe</code>
+las configuraciones están en <code>C:\AutomationTools\<span data-vs="exe">VisionStudio</span>-portable\configurations\project_configuration</code>,
+<code>…\tester_configuration</code> y <code>…\i2c_configuration</code>, los archivos de bits en
+<code>C:\AutomationTools\<span data-vs="exe">VisionStudio</span>-portable\configurations\fpga_bitfile</code> y los archivos de datalogger en
+<code>…\datalogger_configuration</code>.</p>
+<p>Las rutas son relativas a la carpeta del archivo INI. Si un valor no es válido, <span data-vs="app">Vision Studio</span>
+indica las líneas ignoradas en un cuadro de diálogo y usa el valor predeterminado para ellas.</p>
+<blockquote>
+<p><strong>Nota:</strong> Solo la PC que ejecuta <span data-vs="app">Vision Studio</span> puede guardar archivos. Los compañeros que
+abren el editor por la red en modo web pueden ver las configuraciones, y su <strong>Save</strong> descarga
+el archivo.</p>
+</blockquote>
+<h1 id="h4"><span class="num">3</span>La pantalla de inicio</h1>
+<p><span data-vs="app">Vision Studio</span> inicia sin ningún archivo abierto. La pantalla de inicio ofrece:</p>
+<ul>
+<li><strong>New Project</strong> y <strong>Open Project…</strong> para configuraciones de proyecto;</li>
+<li><strong>New Tester</strong> y <strong>Open Tester…</strong> para configuraciones de tester;</li>
+<li>los archivos más recientes de las carpetas de proyectos y de testers (haz clic en uno para
+  abrirlo);</li>
+<li><strong>Open the sample project</strong>, un ejemplo completo para explorar.</li>
+</ul>
+<figure><div class="shot full"><img src="images/01_start_screen.jpg" alt="La pantalla de inicio" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div><div class="vs-start-logo"><img class="vs-logo" src="images/logo.png" alt=""></div><div class="vs-start"><b data-vs="app">Vision Studio</b></div></div><figcaption><b>Figura 1</b> · La pantalla de inicio</figcaption></figure>
+<p><strong>File › Close</strong> regresa a la pantalla de inicio. <strong>Save</strong>, <strong>Validate</strong> y <strong>Undo</strong> permanecen
+desactivados hasta que se abre una configuración.</p>
+<h1 id="h5"><span class="num">4</span>La ventana principal</h1>
+<figure><div class="shot full"><img src="images/02_main_window.jpg" alt="La ventana principal con una configuración de proyecto" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 2</b> · La ventana principal con una configuración de proyecto</figcaption></figure>
+<p>La ventana tiene seis áreas:</p>
+<ol>
+<li><strong>Barra de herramientas</strong> en la parte superior: el menú <strong>File</strong>, <strong>Save</strong>, <strong>Undo</strong> /
+   <strong>Redo</strong>, <strong>Camera Flashing</strong> y <strong>Start</strong>. A la derecha están el nombre del archivo de la
+   configuración abierta, el cambio de tema, el botón <strong>Details</strong> y el botón <strong>Help</strong>
+   (<strong>User manual</strong>: este manual en cinco idiomas, abierto en el navegador).</li>
+<li><strong>Árbol de configuración</strong> a la izquierda. Cada parte de la configuración es un nodo. La
+   <strong>Build guide</strong> debajo del árbol muestra lo que todavía falta.</li>
+<li><strong>Editor</strong> en el centro. Muestra los campos del nodo seleccionado. La ruta de navegación de
+   arriba muestra dónde está el nodo.</li>
+<li><strong>Panel de detalles</strong> a la derecha (<strong>F1</strong>). Explica el nodo seleccionado y el campo en el
+   que estás: significado, tipo, valores permitidos, ejemplo y la clave en el archivo JSON
+   guardado.</li>
+<li><strong>Panel inferior</strong> con las pestañas <strong>Problems</strong>, <strong>JSON Preview</strong> y, para testers,
+   <strong>Backend</strong>.</li>
+<li><strong>Barra de estado</strong> en la parte inferior: la carpeta de guardado, el número de errores y
+   advertencias, y el estado de la ejecución.</li>
+</ol>
+<h2 id="h6"><span class="num">4.1</span>Convertir hoja en proyecto</h2>
+<p><strong>Archivo › Convert Sheet to Project…</strong> convierte la <strong>Camera Config Sheet</strong> de los arquitectos en un proyecto nuevo.</p>
+<ul>
+<li><strong>Excel file (.xlsx)</strong>: suelte el archivo o elíjalo (Google Sheets: Archivo › Descargar › Microsoft Excel).</li>
+<li><strong>Google Sheets link</strong>: pegue el enlace y presione <strong>Convert</strong>. La hoja se lee con la cuenta de servicio
+  del Config Manager (compártala con su correo como Lector); una hoja compartida como "Cualquier persona con
+  el enlace puede ver" funciona sin eso. Requiere el programa (escritorio o modo web en su PC).</li>
+</ul>
+<p>El informe muestra los modelos de cámara y filas leídos, <strong>errores</strong> (por pestaña y celda, p. ej. un
+modelo de cámara que falta en la pestaña Camera, un valor hex inválido, una fila de Embedded Lines sin
+salida en Frame Outputs) y <strong>advertencias</strong>. Sin errores, <strong>Open as new project</strong> lo abre en el editor,
+sin guardar, como <code>&lt;proyecto&gt;_v&lt;versión&gt;.json</code>; se valida como cualquier proyecto.</p>
+<p>Diferencias con la especificación (schema 1.0.0), para que abra sin cambios aquí: las reglas de Reaction
+Analysis van a Fault Injection › Reaction Analysis de la cámara, el Frame Analysis Worker se guarda como
+<code>FM Worker</code> y una tarjeta PassthroughMode bajo <code>passthroughMode</code>.</p>
+<h2 id="h7"><span class="num">4.2</span>Config Manager (repositorio compartido de configuraciones)</h2>
+<p><strong>Archivo › Config Manager…</strong> guarda configuraciones versionadas en un repositorio compartido en
+Google Drive, para que todos los sitios usen la misma configuración controlada. El repositorio es una
+carpeta en una unidad compartida:
+<code>&lt;Project Code&gt; / &lt;Project Name&gt; / &lt;Host Name&gt; / &lt;Version&gt; / &lt;Description&gt;</code> contiene los archivos de
+proyecto, tester, I2C y (opcional) bit file de la FPGA, un <code>Readme.txt</code> y un <code>manifest.json</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Rol</th>
+<th>Contraseña abajo</th>
+<th>Puede</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>User</td>
+<td>ninguna</td>
+<td>explorar, leer el Readme, importar</td>
+</tr>
+<tr>
+<td>Super user</td>
+<td>contraseña de Super user</td>
+<td>+ subir</td>
+</tr>
+<tr>
+<td>Admin</td>
+<td>contraseña de Admin</td>
+<td>+ eliminar, cambiar contraseñas</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Import</strong>: abra el árbol hasta una versión, lea su Readme y presione <strong>Import</strong>. Los archivos se
+  copian a las carpetas definidas en el INI (<code>[app] project_dir</code>, <code>tester_dir</code>, <code>i2c_dir</code>, <code>bitfile_dir</code>) – la tabla de archivos muestra antes el tipo y la carpeta de destino de cada uno; los archivos que ya
+  existen se listan y solo se reemplazan tras confirmar.</li>
+<li><strong>Upload</strong>: complete Project Code, Project Name, Host Name, Description y Version (<code>1.0.0</code>; <strong>Next</strong>
+  propone la siguiente libre), elija al menos un archivo de proyecto, tester e I2C (<strong>Add file</strong> para
+  más; el bit file es opcional), escriba el Readme y presione <strong>Upload</strong>. Una versión existente no se
+  puede sobrescribir. Si algo falla a la mitad, no se conserva nada.</li>
+<li><strong>Delete</strong> (Admin) mueve el elemento a la papelera de Drive (recuperable durante 30 días).</li>
+<li><strong>Passwords</strong>: la primera vez cualquiera define las contraseñas de Admin y Super user; después solo un
+  Admin puede cambiarlas. Se guardan como hashes con sal en la carpeta <code>Users</code>, iguales para todos los sitios.</li>
+<li>Cada subida agrega una fila a la hoja de Google <strong>Configuration Index</strong> (para Looker Studio);
+  eliminar la quita.</li>
+</ul>
+<p>Configuración (una vez por PC de banco): una cuenta de servicio de Google Cloud con la Drive API
+habilitada, agregada a la unidad compartida como Content manager; su clave JSON junto al programa; en el INI:</p>
+<pre><code class="language-ini">[config_manager]
+credentials    = service-account.json
+root_folder_id = &lt;ID del enlace de la carpeta …/folders/&lt;ID&gt;&gt;
+</code></pre>
+<p>La contraseña protege los botones; quién llega al repositorio lo decide quién tiene el archivo de clave.
+El Config Manager funciona en la PC que ejecuta el programa (también en modo web).</p>
+<h2 id="h8"><span class="num">4.3</span>Marca: nombre e ícono</h2>
+<p><code>branding.ini</code> junto al programa (o <code>--branding &lt;ruta&gt;</code>) define el nombre de la aplicación, la
+segunda línea del encabezado y el logotipo. Reinicie el programa después de cambiarlo.</p>
+<pre><code class="language-ini">[branding]
+name     = ACME Camera Lab
+subtitle = Bench Setup
+icon     = branding/logo.png
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Clave</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Título de la ventana, encabezado, pantalla de inicio, pestaña del navegador, ícono de la bandeja y mensajes (predeterminado <em><span data-vs="app">Vision Studio</span></em>)</td>
+</tr>
+<tr>
+<td><code>subtitle</code></td>
+<td>Segunda línea del encabezado; vacío para ninguna (predeterminado <em>Camera Configuration Editor</em>)</td>
+</tr>
+<tr>
+<td><code>icon</code></td>
+<td>Archivo del logotipo: <code>.png</code>, <code>.ico</code>, <code>.svg</code>, <code>.jpg</code>, <code>.gif</code> o <code>.webp</code>, máximo 2 MB, relativo a <code>branding.ini</code>. El ícono de la ventana, la barra de tareas y la bandeja necesita <code>.png</code> o <code>.ico</code>; los demás formatos se muestran solo en la aplicación. Vacío: el ícono integrado</td>
+</tr>
+</tbody>
+</table>
+<p>El ícono del propio <code><span data-vs="exe">VisionStudio</span>.exe</code> (en el Explorador) es parte del programa y no cambia.</p>
+<h2 id="h9"><span class="num">4.4</span>Trabajar con el árbol</h2>
+<p>Los nodos se agregan, duplican y eliminan únicamente desde el menú del nodo. Ábrelo con un
+<strong>clic derecho</strong> sobre un nodo o, cuando el árbol tiene el foco del teclado, con <strong>Shift+F10</strong>,
+la tecla de menú o <strong>Insert</strong>. El menú solo ofrece lo que está permitido en ese punto.</p>
+<figure><div class="shot"><img src="images/03_context_menu.jpg" alt="El menú del nodo de un modelo de cámara" loading="lazy"></div><figcaption><b>Figura 3</b> · El menú del nodo de un modelo de cámara</figcaption></figure>
+<ul>
+<li>Usa las flechas para moverte por el árbol; <strong>→</strong> y <strong>←</strong> expanden y contraen los nodos.</li>
+<li>Un nodo vacío muestra una sugerencia de una línea con lo que su menú puede agregar.</li>
+<li>Los elementos que ya existen aparecen como <em>already present</em> y no se pueden agregar dos
+  veces.</li>
+</ul>
+<h2 id="h10"><span class="num">4.5</span>Deshacer, temas y vista previa JSON</h2>
+<ul>
+<li><strong>Undo</strong> (<strong>Ctrl+Z</strong>) y <strong>Redo</strong> (<strong>Ctrl+Y</strong>) aplican a todos los cambios. Escribir en un
+  mismo campo cuenta como un solo paso.</li>
+<li>Los botones de sol y luna cambian entre el tema claro y el oscuro.</li>
+<li><strong>JSON Preview</strong> en el panel inferior muestra el JSON del nodo seleccionado o del archivo
+  completo, exactamente como lo escribirá <strong>Save</strong>.</li>
+</ul>
+<h1 id="h11"><span class="num">5</span>Crear una configuración de proyecto</h1>
+<p>Elige <strong>New Project</strong> en la pantalla de inicio o <strong>File › New › Project</strong>. Un proyecto nuevo
+contiene solo la información del proyecto.</p>
+<ol>
+<li><strong>Información del proyecto.</strong> Llena <strong>Project Name</strong>, <strong>Version</strong> (con el formato
+   <code>V.x.y.z</code>, por ejemplo <code>V.1.0.0</code>), <strong>Author</strong>, <strong>Email Address</strong> y <strong>Date</strong>.</li>
+<li><strong>Modos del proyecto.</strong> Haz clic derecho en el proyecto y elige <strong>Add Project Modes</strong>.
+   Luego haz clic derecho en <strong>Project Modes</strong> y agrega <strong>CaptureMode</strong> y/o <strong>PassthroughMode</strong>.
+   Cada modo tiene una lista de <strong>Features</strong>, por ejemplo <em>DataLogger</em>, <em>FaultInjection</em> o
+   <em>EMCfeature</em>.</li>
+<li><strong>Modelos de cámara.</strong> Haz clic derecho en el proyecto y elige <strong>Add Camera Models</strong>, luego
+   <strong>Add Camera Model</strong>. Llena sus parámetros: modelo, sensor de imagen, formato de paquete, CI
+   serializador y voltaje de operación.</li>
+<li><strong>Hardware e información de frames.</strong> Cada modelo de cámara nuevo ya contiene los nodos
+   <strong>Hardware</strong> y <strong>Frame Information</strong>.</li>
+<li><strong>Opcional:</strong> agrega <strong>Fault Injection</strong> e <strong>I2C Monitoring</strong> al modelo de cámara.</li>
+<li>Presiona <strong>F5</strong> para validar y <strong>Ctrl+S</strong> para guardar.</li>
+</ol>
+<figure><div class="shot full"><img src="images/04_mode_features.jpg" alt="Un modo y sus features" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 4</b> · Un modo y sus features</figcaption></figure>
+<h2 id="h12"><span class="num">5.1</span>Parámetros EMC</h2>
+<p>Los cinco parámetros EMC de un modelo de cámara (<strong>Imager I2C Address</strong>, <strong>EEPROM Length</strong>,
+<strong>EEPROM Address(es)</strong>, <strong>Hash Register Address</strong> y <strong>Hash Length (bytes)</strong>) solo se usan cuando
+un modo del proyecto activa <strong>EMCfeature</strong>. Sin ella, la sección aparece en gris y sus valores se
+conservan en el archivo, pero no se verifican.</p>
+<h2 id="h13"><span class="num">5.2</span>Hardware</h2>
+<p>Haz clic derecho en <strong>Hardware</strong> para agregar una tarjeta para cada modo:</p>
+<ul>
+<li><strong>Capture Hardware</strong> (CaptureMode) tiene un fabricante, un modelo de tarjeta y un CI
+  <strong>deserializador</strong> (deserializer).</li>
+<li><strong>Passthrough Hardware</strong> (PassthroughMode) necesita un CI <strong>deserializador</strong> y uno
+  <strong>serializador</strong> (serializer). Su tabla <strong>GPIO Routing</strong> conecta las líneas GPIO entre ellos;
+  <strong>Auto 1:1</strong> la llena por ti.</li>
+</ul>
+<figure><div class="shot full"><img src="images/05_passthrough_hardware.jpg" alt="Hardware de passthrough con enrutamiento GPIO" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 5</b> · Hardware de passthrough con enrutamiento GPIO</figcaption></figure>
+<p>El fabricante limita la lista de modelos y el modelo limita la lista de CI.</p>
+<h2 id="h14"><span class="num">5.3</span>Información de frames</h2>
+<p><strong>Frame Information</strong> contiene los canales virtuales de la cámara. Haz clic derecho en ella y
+elige <strong>Add Virtual Channel</strong>. Para cada canal virtual escribe el número de canal, un nombre y
+los límites de la tasa de cuadros, y llena sus tablas:</p>
+<ul>
+<li><strong>Frame Outputs:</strong> una fila por salida, con <strong>Data ID</strong>, <strong>Format</strong>, <strong>Width</strong> y <strong>Height</strong>.</li>
+<li><strong>Embedded Lines:</strong> líneas de metadatos opcionales, por ejemplo un encabezado.</li>
+<li><strong>Line 0 Fields:</strong> los campos dentro de la línea 0, con desplazamiento y longitud.</li>
+</ul>
+<figure><div class="shot full"><img src="images/06_virtual_channel.jpg" alt="Un canal virtual con salidas de frame y líneas embebidas" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 6</b> · Un canal virtual con salidas de frame y líneas embebidas</figcaption></figure>
+<h2 id="h15"><span class="num">5.4</span>Inyección de fallas</h2>
+<p><strong>Fault Injection</strong> tiene un subnodo por cada modo del proyecto.</p>
+<p><strong>Reaction Analysis</strong> (CaptureMode) contiene reglas. Haz clic derecho en él para agregar una
+regla. Cada regla tiene un nombre, una descripción, un <strong>Trigger</strong> (disparador) y una
+<strong>Expectation</strong> (resultado esperado):</p>
+<ul>
+<li><strong>Trigger:</strong> el worker de origen (<strong>I2C Worker</strong>, <strong>FM Worker</strong> o <strong>GPIO Worker</strong>), el nombre
+  del parámetro, un operador (<strong>Equal to</strong>, <strong>Less than</strong>, <strong>Greater than</strong>), un valor de
+  comparación y los datos del disparador, una transacción I2C por línea.</li>
+<li><strong>Expectation:</strong> el worker de origen, el nombre del parámetro, el operador, el valor de
+  comparación y un tiempo límite en milisegundos.</li>
+</ul>
+<figure><div class="shot full"><img src="images/07_reaction_rule.jpg" alt="Una regla de análisis de reacción" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 7</b> · Una regla de análisis de reacción</figcaption></figure>
+<p>Los valores I2C se escriben como dirección del esclavo, dirección del registro y datos, por
+ejemplo <code>0x90,0x2E,0x0E</code> para un registro de 8 bits o <code>0x6C,0x4D,0x25,0x0A</code> para un registro de
+16 bits. Otros formatos generan una advertencia.</p>
+<p><strong>Passthrough Faults</strong> (PassthroughMode) contiene las fallas <strong>Embedded Line Injection</strong> e
+<strong>I2C Injection</strong>. Selecciona una fila para editar el resto de su configuración en el panel
+lateral junto a la tabla.</p>
+<figure><div class="shot full"><img src="images/08_passthrough_faults.jpg" alt="Fallas de passthrough" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 8</b> · Fallas de passthrough</figcaption></figure>
+<p>Un modelo de cámara sin fallas se guarda con un <code>"faultInjection": {}</code> vacío.</p>
+<h2 id="h16"><span class="num">5.5</span>Monitoreo I2C</h2>
+<p><strong>I2C Monitoring</strong> describe qué registros lee y verifica el banco durante una prueba. Sus tablas
+son <strong>Register Monitor</strong>, <strong>Error Counters</strong> y <strong>Temperature Monitor</strong>. Cada monitor de registro
+tiene dirección del esclavo, registro(s), máscara, valor esperado, <strong>Link</strong> (<strong>Link A</strong>,
+<strong>Link B</strong> o <strong>None</strong>) y modo de bits.</p>
+<figure><div class="shot full"><img src="images/09_i2c_monitoring.jpg" alt="Monitoreo I2C" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 9</b> · Monitoreo I2C</figcaption></figure>
+<h2 id="h17"><span class="num">5.6</span>Duplicar</h2>
+<p><strong>Duplicate</strong> (<strong>Ctrl+D</strong>) copia un modelo de cámara o un canal virtual con todos sus nodos
+hijos.</p>
+<h1 id="h18"><span class="num">6</span>Validación y el panel Problems</h1>
+<p>Cada cambio se verifica de inmediato, pero <span data-vs="app">Vision Studio</span> solo muestra un mensaje cuando es
+útil:</p>
+<ul>
+<li>Un campo muestra su error después de que lo editaste o saliste de él.</li>
+<li><strong>Validate</strong> (<strong>F5</strong>), <strong>Save</strong> y abrir un archivo muestran todos los problemas restantes.</li>
+<li>La barra de estado siempre muestra el número real de errores y advertencias.</li>
+</ul>
+<figure><div class="shot full"><img src="images/10_validation_problems.jpg" alt="Un error en el campo y en el panel Problems" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 10</b> · Un error en el campo y en el panel Problems</figcaption></figure>
+<p>Los problemas aparecen junto al campo, en rojo en el árbol y en el panel <strong>Problems</strong>. Haz clic
+en un problema para ir directamente al campo o a la celda de la tabla. El panel <strong>Details</strong>
+explica el formato esperado y sugiere una corrección.</p>
+<p>Los <strong>errores</strong> (rojo) deben corregirse. Las <strong>advertencias</strong> (ámbar) señalan valores
+permitidos pero poco comunes, por ejemplo un valor que no está en la lista de Settings.</p>
+<h1 id="h19"><span class="num">7</span>Guardar y abrir</h1>
+<p><strong>Save</strong> (<strong>Ctrl+S</strong>) nunca pide un nombre de archivo. Escribe
+<code>&lt;Project Name&gt;_v&lt;version&gt;.json</code> en la carpeta de proyectos. Un proyecto <code>sample</code> con versión
+<code>V.1.0.0</code> se guarda como <code>sample_v1.0.0.json</code>.</p>
+<ul>
+<li>Guardar de nuevo reemplaza el archivo abierto sin preguntar.</li>
+<li>Si cambias el nombre o la versión, el siguiente Save escribe un archivo <strong>nuevo</strong> y conserva
+  el anterior. Mientras tanto, el nombre del archivo en la barra de herramientas muestra
+  <code>anterior → nuevo</code>.</li>
+<li>Si la carpeta ya contiene otro archivo con el mismo nombre, <span data-vs="app">Vision Studio</span> pregunta antes de
+  reemplazarlo.</li>
+<li><strong>File › Open</strong> muestra las configuraciones de la carpeta, de la más reciente a la más
+  antigua, con un filtro. <strong>Browse…</strong> abre un archivo de cualquier otra ubicación.</li>
+<li>También puedes arrastrar un archivo <code>.json</code> a la ventana para abrirlo.</li>
+<li>El trabajo sin guardar se conserva como borrador de recuperación. La próxima vez que inicies,
+  <span data-vs="app">Vision Studio</span> ofrecerá restaurarlo.</li>
+</ul>
+<h1 id="h20"><span class="num">8</span>Configuración</h1>
+<p><strong>File › Settings…</strong> (<strong>Ctrl+,</strong>) administra las listas que alimentan las listas desplegables
+del editor:</p>
+<table>
+<thead>
+<tr>
+<th>Sección</th>
+<th>La usa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mode features</td>
+<td>Project Modes › Features</td>
+</tr>
+<tr>
+<td>Imagers</td>
+<td>Camera Model › Imager</td>
+</tr>
+<tr>
+<td>Camera serializers</td>
+<td>Camera Model › Serializer IC</td>
+</tr>
+<tr>
+<td>Hardware</td>
+<td>Capture y Passthrough Hardware: fabricante, modelo, CI serializador y deserializador</td>
+</tr>
+<tr>
+<td>Image formats</td>
+<td>Camera Model › Packet Format y Frame Outputs › Format</td>
+</tr>
+<tr>
+<td>Data types</td>
+<td>Frame Outputs › Data ID</td>
+</tr>
+<tr>
+<td>Device modes</td>
+<td>Modelo de cámara del tester › Device Mode</td>
+</tr>
+<tr>
+<td>FPGA board defaults</td>
+<td>Modelo de cámara del tester › FPGA Board Defaults</td>
+</tr>
+<tr>
+<td>Debayer configurations</td>
+<td>Canal virtual del tester › Debayer Configuration</td>
+</tr>
+</tbody>
+</table>
+<p>Los cambios se aplican al presionar <strong>Apply</strong>. Cada lista desplegable termina con
+<strong>Edit list in Settings…</strong>, que abre la sección correspondiente. Si cambias el nombre de un
+valor que usa la configuración abierta, <span data-vs="app">Vision Studio</span> ofrece actualizar todos sus usos en un
+solo paso.</p>
+<h2 id="h21"><span class="num">8.1</span>Valores predeterminados de la tarjeta FPGA</h2>
+<p>Una entrada por tarjeta: <strong>Board Name</strong>, frecuencia del reloj de referencia SI y SO (Hz), número
+de frames en DMA, ventana de sincronización de frames, tolerancia de sincronización (µs),
+profundidad de la FIFO LLP y las <strong>Routing Signals</strong> (origen → destino, por ejemplo
+<code>PXI_Trig1 → Start_Trig</code>).</p>
+<figure><div class="shot full"><img src="images/11_settings_fpga.jpg" alt="Configuración: valores predeterminados de la tarjeta FPGA" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 11</b> · Configuración: valores predeterminados de la tarjeta FPGA</figcaption></figure>
+<h2 id="h22"><span class="num">8.2</span>Configuraciones de debayer</h2>
+<p>Cada configuración tiene un nombre, el ancho y el alto de la imagen, un <strong>Input Format</strong> y un
+<strong>Output Format</strong> (formato de imagen, parámetro del formato, tamaño de datos, profundidad de
+bits por canal, big endian), un parámetro de conversión, el dispositivo preferido y el
+alternativo (GPU o CPU) y el tipo de imagen.</p>
+<figure><div class="shot full"><img src="images/12_settings_debayer.jpg" alt="Configuración: configuraciones de debayer" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 12</b> · Configuración: configuraciones de debayer</figcaption></figure>
+<p>Las listas se guardan en <code>ui_config.json</code>. <strong>Export</strong> e <strong>Import</strong> las copian entre
+instalaciones, y <strong>Reset to defaults</strong> restaura las listas originales. En modo web, solo la PC
+que ejecuta <span data-vs="app">Vision Studio</span> puede modificarlas; las demás PC las ven en modo de solo lectura.</p>
+<h1 id="h23"><span class="num">9</span>Crear una configuración de tester</h1>
+<ol>
+<li>Elige <strong>New Tester</strong> en la pantalla de inicio o <strong>File › New › Tester</strong>. Primero,
+   <span data-vs="app">Vision Studio</span> pide la <strong>configuración de proyecto</strong> a la que corresponde el tester.
+   Selecciónala en la lista y presiona <strong>Create tester</strong>.</li>
+</ol>
+<figure><div class="shot full"><img src="images/13_new_tester_pick_project.jpg" alt="Elegir el proyecto de un tester nuevo" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 13</b> · Elegir el proyecto de un tester nuevo</figcaption></figure>
+<ol start="2">
+<li>Llena el nodo del tester: <strong>Application Name</strong>, <strong>Version</strong>, <strong>Author</strong>, <strong>Email Address</strong> y
+   <strong>Date</strong>.</li>
+<li>Haz clic derecho en el tester y elige <strong>Add Mode</strong>. La lista ofrece los modos del proyecto.
+   Cada modo se puede agregar una vez. <strong>Multiple Display</strong> aparece solo cuando el proyecto habilita
+   la función EMC, y solo en CaptureMode; se guarda como <code>multiple_display</code> (false si no se activa).
+   Si está activado, el backend muestra las imágenes en sus propias ventanas: en modo Run, elegir un
+   canal virtual no envía Show Image ni Refresh Image, e Image Display no muestra imagen en vivo.</li>
+<li>Haz clic derecho en el modo y elige <strong>Add Camera Model</strong>. Selecciona el modelo de cámara del
+   proyecto y llena los datos del banco: <strong>Device Manufacturer</strong>, <strong>Device Model</strong>,
+   <strong>Device Resource</strong> (por ejemplo <code>PXI1Slot2</code>), <strong>Bit File</strong>, <strong>Datalogger Configuration</strong> y
+   <strong>FPGA Board Defaults</strong>. El <strong>Device Mode</strong> se obtiene del nombre del archivo de bits.</li>
+</ol>
+<figure><div class="shot full"><img src="images/14_tester_camera.jpg" alt="Un modelo de cámara del tester" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 14</b> · Un modelo de cámara del tester</figcaption></figure>
+<ol start="5">
+<li>Haz clic derecho en el modelo de cámara y elige <strong>Add Channel</strong>. En PassthroughMode la opción
+   es <strong>Add Channel Pair</strong>: un canal de entrada (SI) y el canal de salida (SO) al que se
+   transfiere. Cada canal incluye un <strong>I2C Worker</strong>.</li>
+</ol>
+<figure><div class="shot full"><img src="images/15_tester_channel_pair.jpg" alt="Un par de canales en PassthroughMode" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 15</b> · Un par de canales en PassthroughMode</figcaption></figure>
+<ol start="6">
+<li>Haz clic derecho en el canal y elige <strong>Add Virtual Channel</strong>. Cada canal virtual incluye un
+   <strong>Frame Analysis Worker</strong>.</li>
+<li>Presiona <strong>F5</strong> para validar y <strong>Ctrl+S</strong> para guardar. El archivo se llama
+   <code>&lt;Application Name&gt;_v&lt;version&gt;.json</code> y se escribe en la carpeta de testers.</li>
+</ol>
+<h2 id="h24"><span class="num">9.1</span>Duplicar canales</h2>
+<p><strong>Duplicate</strong> (<strong>Ctrl+D</strong>) sobre un canal crea una copia con los mismos valores, el mismo I2C
+worker y los mismos canales virtuales. La copia recibe el siguiente canal libre
+(SI0 → SI1 → SI2 …) y un nombre numerado (CH0 → CH0 (1) → CH0 (2) …). En PassthroughMode, la
+salida también recibe el siguiente canal SO libre. Cuando todos los canales están ocupados,
+<span data-vs="app">Vision Studio</span> lo rechaza con un mensaje.</p>
+<figure><div class="shot"><img src="images/16_channel_menu_duplicate.jpg" alt="Duplicar un canal" loading="lazy"></div><figcaption><b>Figura 16</b> · Duplicar un canal</figcaption></figure>
+<h2 id="h25"><span class="num">9.2</span>El I2C worker</h2>
+<p>El <strong>I2C Worker Mode</strong> es <strong>Monitoring</strong> o <strong>Monitoring &amp; Checking</strong>. Con
+<strong>Monitoring &amp; Checking</strong>, el editor muestra la <strong>I2C Checking Config</strong>: los <strong>Register Monitor</strong>,
+<strong>Error Counters</strong> y <strong>Temperature Monitor</strong> que el worker verifica. Empiezan como una copia del
+I2C Monitoring del modelo de cámara del proyecto y puedes editarlos aquí para este tester: la
+primera edición crea la copia propia del tester, que se guarda en el archivo del tester. El
+proyecto nunca cambia. <strong>Reset to project</strong> vuelve al I2C Monitoring del proyecto.</p>
+<figure><div class="shot full"><img src="images/17_i2c_worker_checking.jpg" alt="El I2C worker con Monitoring &amp; Checking" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 17</b> · El I2C worker con Monitoring &amp; Checking</figcaption></figure>
+<h2 id="h26"><span class="num">9.3</span>Canales virtuales</h2>
+<p>Un canal virtual del tester selecciona un canal virtual del modelo de cámara del proyecto y una
+<strong>Debayer Configuration</strong> de la configuración.</p>
+<figure><div class="shot full"><img src="images/18_tester_vc.jpg" alt="Un canal virtual del tester" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 18</b> · Un canal virtual del tester</figcaption></figure>
+<h2 id="h27"><span class="num">9.4</span>Lo que agrega Save</h2>
+<p>Un archivo de tester es autónomo. Al guardar, <span data-vs="app">Vision Studio</span> también escribe los valores que ya
+existen en otros lugares: el hardware, el sensor de imagen y la información de frames del
+proyecto; los valores predeterminados de la tarjeta FPGA y las configuraciones de debayer de la
+configuración; y las rutas completas del archivo de bits, del datalogger y de los archivos I2C.
+Las claves de un archivo abierto que <span data-vs="app">Vision Studio</span> no edita se escriben de vuelta sin cambios.</p>
+<h1 id="h28"><span class="num">10</span>Iniciar una ejecución de prueba</h1>
+<p><strong>Start</strong> está junto a <strong>Camera Flashing</strong>. <strong>Validate</strong> (<strong>F5</strong>) está en el menú <strong>File</strong>. Solo está activo mientras hay una configuración de tester
+abierta.</p>
+<p>Cuando presionas <strong>Start</strong>, <span data-vs="app">Vision Studio</span>:</p>
+<ol>
+<li>espera a que se carguen el proyecto y las carpetas del banco del tester;</li>
+<li>se niega a iniciar si no puede leer el proyecto o si la configuración tiene errores (en ese
+   caso no se envía nada);</li>
+<li>envía la configuración completa del tester al backend como una solicitud NATS en el asunto
+   (subject) <code><span data-vs="topic">vision</span>.loadTesterConfig</code>. El contenido es exactamente el JSON que escribe Save.</li>
+</ol>
+<p>La respuesta aparece en la pestaña <strong>Backend</strong> del panel inferior, con la hora, el asunto y el
+tiempo de ida y vuelta, y también como una notificación breve.</p>
+<figure><div class="shot full"><img src="images/19_started_backend_tab.jpg" alt="La respuesta del backend después de Start" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 19</b> · La respuesta del backend después de Start</figcaption></figure>
+<ul>
+<li>Una respuesta JSON con <code>"status": "error"</code>, <code>"failed"</code> o <code>"nok"</code>, o con <code>"ok": false</code> o
+  <code>"success": false</code>, significa que el backend la rechazó. Se muestra su <code>message</code> y el editor
+  permanece en modo de edición.</li>
+<li>Cualquier otra respuesta significa que la ejecución inició. <strong>Start</strong> cambia a <strong>Stop</strong> y la
+  barra de estado muestra <strong>Running</strong>.</li>
+<li>Si ningún backend responde (sin receptor, tiempo agotado o servidor inaccesible),
+  <span data-vs="app">Vision Studio</span> lo indica y <strong>Start</strong> sigue disponible.</li>
+</ul>
+<p><strong>Stop</strong> envía <code><span data-vs="topic">vision</span>.stop</code> con contenido vacío <code>{}</code> al backend (respuesta
+<code>{"status":200,"data":{"status":"stopped"}}</code>) y termina la ejecución. Si el backend no lo
+confirma, la ejecución termina de todos modos en <span data-vs="app">Vision Studio</span> y la pestaña Backend lo indica.
+Abrir otra configuración también termina la ejecución (sin mensaje al backend).</p>
+<p><strong>Al cerrar <span data-vs="app">Vision Studio</span></strong> (la ventana, o <strong>Quit</strong> en la bandeja en modo web) se envía
+<code><span data-vs="topic">vision</span>.close</code> <code>{}</code>, que también cierra el backend. <span data-vs="app">Vision Studio</span> espera la respuesta como
+máximo 3 segundos.</p>
+<p><strong>Estado del backend.</strong> La barra de estado muestra el estado del backend. <span data-vs="app">Vision Studio</span> pregunta
+en <code><span data-vs="topic">vision</span>.healthCheck</code> (contenido <code>{}</code>) al iniciar, 20 segundos después de enviar <strong>Start</strong> y cada 5 minutos; haga clic en el elemento
+para preguntar ahora. La respuesta <code>{"application_active":…,"timestamp":…,"healthy":…}</code> se
+muestra así:</p>
+<table>
+<thead>
+<tr>
+<th>Barra de estado</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Backend healthy (verde)</td>
+<td><code>application_active</code> y <code>healthy</code> son true: el backend está en ejecución y sus workers están activos (tarjeta FPGA inicializada)</td>
+</tr>
+<tr>
+<td>Backend running · workers not active (ámbar)</td>
+<td>el backend está en ejecución, <code>healthy</code> es false</td>
+</tr>
+<tr>
+<td>Backend: not running (rojo)</td>
+<td><code>application_active</code> es false</td>
+</tr>
+<tr>
+<td>Backend: no reply (rojo)</td>
+<td>no hay respuesta del servidor NATS ni del backend</td>
+</tr>
+</tbody>
+</table>
+<p>La información emergente muestra ambos valores y la marca de tiempo del backend. La pestaña
+Backend lista las consultas manuales y cada cambio de estado, no cada consulta de 5 minutos.</p>
+<h1 id="h29"><span class="num">11</span>Modo Run</h1>
+<p>Mientras hay una ejecución activa, la configuración está bloqueada:</p>
+<ul>
+<li>El tester, el modo y todos los demás nodos aparecen en gris. No se puede agregar, duplicar,
+  eliminar, deshacer ni editar nada. El menú del nodo muestra <em>Locked while running</em>.</li>
+</ul>
+<figure><div class="shot full"><img src="images/20_run_locked_root.jpg" alt="El nodo del tester bloqueado en modo Run" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 20</b> · El nodo del tester bloqueado en modo Run</figcaption></figure>
+<p>Los modelos de cámara y los canales tienen páginas adicionales. Sus comandos van al backend de
+visión como solicitudes NATS. La pestaña <strong>Backend</strong> muestra cada comando con su solicitud y la
+respuesta del backend. Si el backend rechaza un comando o no responde, una notificación explica
+el motivo y el estado no cambia.</p>
+<blockquote>
+<p><strong>Nota:</strong> El <strong>Camera Model Name</strong> y el <strong>Channel Name</strong> se envían como <code>cameraModel</code> y
+<code>channel</code> y forman parte de los asuntos NATS. El Camera Model Name no puede contener espacios,
+puntos, <code>*</code> ni <code>&gt;</code>.</p>
+</blockquote>
+<h2 id="h30"><span class="num">11.1</span>Modelo de cámara: Status</h2>
+<ul>
+<li><strong>Connect All</strong> conecta todos los canales del modelo de cámara (<code><span data-vs="topic">vision</span>.channel.connect</code>). La
+  respuesta también incluye el tiempo del primer frame de cada canal.</li>
+<li><strong>Start Logging</strong> / <strong>Stop Logging</strong> (<code><span data-vs="topic">vision</span>.logging.startStop</code>) y, mientras se registra,
+  <strong>Pause Logging</strong> / <strong>Resume Logging</strong> (<code><span data-vs="topic">vision</span>.logging.pauseResume</code>).</li>
+<li><strong>Start Continuous Monitoring</strong> / <strong>Stop Continuous Monitoring</strong> activan o desactivan la
+  verificación I2C de cada canal (<code><span data-vs="topic">vision</span>.channel.i2cCheck</code>, una solicitud por canal).</li>
+<li>Los indicadores muestran el estado de conexión, registro y monitoreo.</li>
+<li><strong>Streaming status</strong> es un árbol en vivo: tarjeta › canal › VC › BitRate_Gbps, FPS,
+  Frame_Counter, Height, Width y Frame_Drop_Counter. <span data-vs="app">Vision Studio</span> escucha
+  <code><span data-vs="topic">vision</span>.frameInfo.&lt;Camera Model Name&gt;.*</code> y actualiza los valores hasta diez veces por segundo.
+  <strong>Live</strong> junto al título indica que está escuchando. Un canal sin frames nuevos durante dos
+  segundos aparece en gris.</li>
+</ul>
+<figure><div class="shot full"><img src="images/21_run_camera_status.jpg" alt="La página Status de un modelo de cámara con información de frames en vivo" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 21</b> · La página Status de un modelo de cámara con información de frames en vivo</figcaption></figure>
+<h2 id="h31"><span class="num">11.2</span>Modelo de cámara: Pulse</h2>
+<p>La página <strong>Pulse</strong> (solo modelos de cámara en CaptureMode) configura la generación de pulsos de un canal del modelo de cámara:</p>
+<ul>
+<li><strong>Channel</strong>, <strong>Pulse Mode</strong>, <strong>T High</strong> y <strong>T Low</strong> en unidades de 0.1 µs (10000 = 1 ms; el
+  valor en µs aparece junto al campo), <strong>SerDes ID</strong>, <strong>GPIO</strong> y las doce casillas
+  <strong>Output Enable</strong> de 0 a 11.</li>
+<li><strong>Update</strong> envía la configuración (<code><span data-vs="topic">vision</span>.set.pulse.configuration</code>). El indicador muestra si
+  el backend la aceptó como válida.</li>
+<li><strong>Start</strong> y <strong>Stop</strong> inician y detienen el pulso (<code><span data-vs="topic">vision</span>.start.pulse</code>, <code><span data-vs="topic">vision</span>.stop.pulse</code>).</li>
+</ul>
+<figure><div class="shot full"><img src="images/23_run_camera_pulse.jpg" alt="La página Pulse de un modelo de cámara" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 22</b> · La página Pulse de un modelo de cámara</figcaption></figure>
+<h2 id="h32"><span class="num">11.3</span>Modelo de cámara: Reaction FuSa</h2>
+<p>Cuando el modelo de cámara del proyecto tiene reglas de análisis de reacción (<strong>Fault Injection ›
+Reaction Analysis</strong>, CaptureMode), el modelo de cámara del tester obtiene un nodo <strong>Reaction FuSa</strong> y
+las reglas se guardan en el archivo del tester como <code>reactionAnalysis</code>. En el tester las reglas son de
+solo lectura: edítalas en el proyecto. Sin el archivo del proyecto se usan las reglas guardadas en el
+tester.</p>
+<p>En modo Run, la página <strong>Reaction FuSa</strong> del nodo permite elegir una regla (<strong>Reaction Rules
+(FuSa)</strong>) y un <strong>Channel</strong>, muestra la regla (nombre, descripción, trigger y expectativa) y la
+verifica con <strong>Check FuSa</strong>: <code><span data-vs="topic">vision</span>.channel.fusaCheck</code>
+<code>{"reaction_analyzer_config":&lt;regla&gt;,"channelName":"CH0","cameraModel":"Renault"}</code>. La respuesta
+<code>{"fusa_time":22,"status":"passed","data":"DEBA","code":200}</code> llena <strong>Time taken for Reaction
+(FuSa Time ms)</strong>, <strong>Status</strong> (con los datos como bytes, p. ej. <code>0xDE, 0xBA</code>) y la luz <strong>Pass_Fail</strong> (verde aprobado, rojo reprobado). Cada
+verificación aparece en la pestaña Backend.</p>
+<h2 id="h33"><span class="num">11.4</span>Modelo de cámara: Fault Injection (PassthroughMode)</h2>
+<p>Cuando el modelo de cámara del proyecto tiene fallas de PassthroughMode (<strong>Fault Injection ›
+Passthrough Faults</strong>), un modelo de cámara del tester en PassthroughMode obtiene un nodo <strong>Fault
+Injection</strong> con <strong>Embedded Line Injection</strong> e <strong>I2C Injection</strong>. Las fallas son de solo lectura en el
+tester (edítelas en el proyecto) y no se guardan en el archivo del tester. Los números se muestran
+como en el banco: direcciones, data identifier, posición y posición del CRC en hexadecimal; el canal
+virtual <code>0xFF</code> significa todos los canales virtuales.</p>
+<p>En modo Run:</p>
+<ul>
+<li><strong>Embedded Line Injection</strong>: elija una falla y presione <strong>Enable Fault</strong>:
+  <code><span data-vs="topic">vision</span>.faultInjection.setEmbeddedLineFault</code>
+  <code>{"cameraModel":"SVS","fault":{&lt;falla&gt;},"enableFault":true}</code>. La respuesta <code>{}</code> la marca como activa.</li>
+<li><strong>I2C Injection</strong>: marque una o más fallas (<strong>Select all</strong> marca todas); las fallas marcadas se
+  muestran abajo y <strong>Enable</strong> las envía como una lista: <code><span data-vs="topic">vision</span>.faultInjection.setI2CFault</code>
+  <code>{"cameraModel":"SVS","fault":[&lt;falla&gt;, …],"enableFault":true}</code>.</li>
+<li><strong>Disable</strong> envía de nuevo las fallas activas con <code>"enableFault":false</code>.</li>
+</ul>
+<p>Cada solicitud y su respuesta aparecen en la pestaña Backend; una solicitud rechazada deja el estado
+como estaba y muestra el mensaje del backend.</p>
+<h2 id="h34"><span class="num">11.5</span>Modelo de cámara: Frame Analysis Worker</h2>
+<p>La pestaña <strong>Frame Analysis Worker</strong> lista los errores de frame que encontró el worker de análisis
+de frames del backend. <strong>Fetch</strong> consulta cada canal del modelo de cámara
+(<code><span data-vs="topic">vision</span>.errorInfo.frameErrorMonitoring</code> <code>{"cameraModel":"sample","channel":"front","option":"500"}</code>,
+una solicitud por canal) y muestra los errores de todos los canales juntos, los más recientes
+primero: <strong>Timestamp</strong> (hora de esta PC), <strong>Error</strong> (error y mensaje, p. ej. <em>CRC Error: 26
+ocurrencies in the last second</em>) y <strong>Channel</strong>. <strong>Enable Auto Fetch?</strong> repite la consulta cada
+<strong>Interval (Sec)</strong> segundos (20 por omisión) mientras se muestra la pestaña; <strong>Clear</strong> vacía la
+tabla. Las consultas manuales aparecen en la pestaña Backend.</p>
+<p>El nodo <strong>Frame Analysis Worker</strong> de un canal virtual tiene la misma página (junto a su
+Configuration), solo para su propio canal.</p>
+<h2 id="h35"><span class="num">11.6</span>Canal: Status</h2>
+<ul>
+<li><strong>First valid frame:</strong> el <strong>First Frame time (ms)</strong> del canal, que llenan <strong>Connect</strong> y
+  <strong>Connect All</strong>.</li>
+<li><strong>Camera power:</strong> <strong>State</strong> (Enable o Disable), <strong>Execute</strong> y la <strong>Response</strong> del backend.</li>
+<li><strong>Send file:</strong> elige un archivo de texto I2C de la carpeta I2C (se muestra la ruta completa) y
+  presiona <strong>Execute</strong>. <strong>Completed?</strong> se enciende cuando el archivo se envió; <strong>Response</strong>
+  muestra los bytes de respuesta del backend en hexadecimal y decimal, p. ej. <code>0x2C (44)</code>.</li>
+<li><strong>Power measurements:</strong> <strong>Get Voltage</strong> y <strong>Get Current</strong>.</li>
+<li><strong>Connect</strong> conecta este canal. <strong>Streaming status</strong> muestra su información de frames en vivo.</li>
+</ul>
+<figure><div class="shot full"><img src="images/22_run_channel_status.jpg" alt="La página Status de un canal" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 23</b> · La página Status de un canal</figcaption></figure>
+<h2 id="h36"><span class="num">11.7</span>Canal: I2C Transaction</h2>
+<p>Una lectura o escritura I2C en el canal: <strong>Slave Address</strong> (hex), <strong>Mode</strong> (dirección de
+registro de 8 Bit o 16 Bit), <strong>Operation</strong> (Read o Write), <strong>Number of Bytes to Read</strong>,
+<strong>Input Data</strong> (bytes en hex) y <strong>Execute</strong>. La respuesta del backend aparece en <strong>Response</strong>.</p>
+<figure><div class="shot full"><img src="images/24_run_channel_i2c.jpg" alt="La página I2C Transaction de un canal" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 24</b> · La página I2C Transaction de un canal</figcaption></figure>
+<blockquote>
+<p><strong>Nota:</strong> Los comandos del canal usan estos asuntos NATS: <code><span data-vs="topic">vision</span>.channel.getFirstFrame</code>,
+<code><span data-vs="topic">vision</span>.channel.powerEnable</code> / <code><span data-vs="topic">vision</span>.channel.powerDisable</code> (según el <strong>State</strong>),
+<code><span data-vs="topic">vision</span>.channel.sendI2CFile</code> (con la ruta completa del archivo), <code><span data-vs="topic">vision</span>.channel.getVoltage</code>,
+<code><span data-vs="topic">vision</span>.channel.getCurrent</code> y <code><span data-vs="topic">vision</span>.channel.sendI2C</code>. La respuesta I2C se muestra en
+hexadecimal y decimal, por ejemplo <code>0x37 (55)</code>.</p>
+</blockquote>
+<h2 id="h37"><span class="num">11.8</span>I2C worker: registro de mediciones</h2>
+<p>En modo Run, el <strong>I2C Worker</strong> de un canal tiene las páginas <strong>Configuration</strong>,
+<strong>I2C Transactions</strong>, <strong>Register Monitoring</strong>, <strong>Error Count</strong> y <strong>Temperature</strong>. Muestran lo que
+el backend registra para este canal en su base de datos de mediciones:</p>
+<ul>
+<li><strong>Fetch Options</strong> (<strong>Latest 500</strong>, <strong>Latest 5000</strong>, <strong>Latest 10000</strong> o <strong>All</strong>), <strong>Enable Auto Fetch?</strong> con
+  <strong>Interval (Sec)</strong> y <strong>Fetch</strong>. Cada página envía una consulta en
+  <code><span data-vs="topic">vision</span>.measurements.query_measurements</code> por las filas de este canal (el <strong>Channel Name</strong>) y las
+  muestra de la más reciente a la más antigua. La obtención automática funciona mientras la página
+  está abierta.</li>
+<li><strong>I2C Transactions:</strong> fecha y hora, comando (dirección del esclavo y registros), operación y
+  salida del esclavo.</li>
+<li><strong>Register Monitoring:</strong> fecha y hora, comando, salida del esclavo, texto del error y estado.
+  Las filas con falla aparecen en rojo y la línea sobre la tabla las cuenta.</li>
+<li><strong>Error Count:</strong> las mismas columnas más el valor del contador.</li>
+<li><strong>Temperature:</strong> una gráfica de cada sensor en el tiempo, con los límites mínimo y máximo como
+  líneas punteadas (pasa el cursor para ver los valores), y una tabla con la temperatura real,
+  mínima y máxima, error y estado. Los límites vienen de la fila registrada o, si no, de la fila
+  del <strong>Temperature Monitor</strong> cuya <strong>Description</strong> coincide con el sensor.</li>
+</ul>
+<figure><div class="shot full"><img src="images/25_run_worker_temperature.jpg" alt="La página Temperature de un I2C worker" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 25</b> · La página Temperature de un I2C worker</figcaption></figure>
+<h2 id="h38"><span class="num">11.9</span>Canal virtual: Image Display</h2>
+<p>En el modo Run, un <strong>canal virtual</strong> tiene las páginas <strong>Configuration</strong>, <strong>Image Display</strong>,
+<strong>Embedded Line Info</strong> y <strong>Frame Analysis</strong>.</p>
+<ul>
+<li><strong>Save Image</strong> guarda el cuadro actual como mapa de bits, <strong>Save Raw</strong> como datos sin procesar
+  (big endian, <code>.bin</code>). El backend guarda ambos en la carpeta de <strong>Save to</strong>, una carpeta en la PC
+  del backend (predeterminada <code>C:\log</code>; <span data-vs="app">Vision Studio</span> recuerda la última).</li>
+<li>Al seleccionar un canal virtual en el modo Run, <span data-vs="app">Vision Studio</span> cambia la visualización de imagen
+  del backend a ese canal. <strong>Show Image</strong> lo hace de nuevo manualmente. Cuando el <strong>Streaming Mode</strong>
+  del canal es <strong>Single</strong>, se envía enseguida un <strong>Refresh Image</strong> para mostrar el cuadro del nuevo canal.</li>
+<li>Con <strong>Live</strong> activado, el visor muestra la imagen en vivo del backend, redibujada cada 33 ms
+  desde su memoria compartida en esta PC. El ancho y el alto vienen del canal virtual en la
+  configuración del probador. Desactive <strong>Live</strong> para ver la última imagen guardada.</li>
+<li><strong>Refresh Image</strong> muestra el cuadro más reciente sin guardarlo. Solo está disponible cuando el
+  <strong>Streaming Mode</strong> del canal es <strong>Single</strong>; en <strong>Continuous</strong> está desactivado.</li>
+<li><strong>Save Multiple</strong> guarda <strong># of Images</strong> cuadros uno tras otro, en el <strong>Format</strong> BMP, RAW o
+  BMP + RAW. Se detiene en el primer error.</li>
+<li>Los archivos guardados aparecen debajo de los botones. La última imagen se muestra en el visor
+  cuando <span data-vs="app">Vision Studio</span> puede leer el archivo (en la misma PC o mediante una carpeta compartida).</li>
+<li>Herramientas a la izquierda: <strong>Zoom</strong> (clic o rueda del mouse; Mayús-clic aleja), <strong>Puntero</strong>
+  (posición del píxel y valor RGB en la línea bajo la imagen), <strong>Desplazar</strong>, <strong>Retícula</strong>,
+  <strong>Ajustar</strong> y <strong>1:1</strong>.</li>
+</ul>
+<figure><div class="shot full"><img src="images/26_run_vc_image.jpg" alt="La página Image Display de un canal virtual" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 26</b> · La página Image Display de un canal virtual</figcaption></figure>
+<p><strong>Separar la imagen.</strong> En modo Run, haz clic derecho en un canal virtual y elige <strong>Pop out image</strong>
+para ver su imagen en vivo en una ventana propia (con las mismas herramientas de zoom, puntero,
+desplazamiento y retícula). En el modo de streaming Single la ventana tiene <strong>Refresh Image</strong>; en
+Continuous no. La solicitud pasa por la ventana principal y aparece en la pestaña Backend. Elegir
+otro canal o canal virtual en la ventana principal cierra la ventana; elegir su modelo de cámara o
+su propio canal la deja abierta. Stop también la cierra.</p>
+<h2 id="h39"><span class="num">11.10</span>Canal virtual: Embedded Line Info</h2>
+<ul>
+<li><strong>Get EL Info</strong> lee la embedded line del cuadro actual. <strong>Response</strong> muestra cuántos elementos
+  llegaron. La tabla tiene dos páginas: <strong>EL Information</strong> (nombre, datos en hex, valor calculado)
+  y <strong>Bitwise Monitoring</strong> (nombre, hex, binario, errores). Las filas con errores aparecen en rojo.
+  Los valores sin procesar están en <strong>EL Raw</strong>, debajo de la tabla.</li>
+<li><strong>Save to CSV</strong> guarda la página mostrada como archivo CSV.</li>
+<li><strong>Save Lines</strong> hace que el backend guarde <strong># of Lines</strong> embedded lines a partir de
+  <strong>Position</strong> y muestra su respuesta en la tabla.</li>
+</ul>
+<figure><div class="shot full"><img src="images/27_run_vc_el.jpg" alt="La tabla Bitwise Monitoring de un canal virtual" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 27</b> · La tabla Bitwise Monitoring de un canal virtual</figcaption></figure>
+<h2 id="h40"><span class="num">11.11</span>Canal virtual: Frame Analysis</h2>
+<p><strong>Frame Analysis</strong> muestra <strong>FPS</strong>, <strong>Frame Counter</strong>, <strong>Width</strong> y <strong>Height</strong> de este canal virtual
+a partir del registro de mediciones del backend: los últimos 500 valores de cada uno, obtenidos
+cada 30 segundos mientras la página está abierta (<strong>Every 30 s</strong>) y con <strong>Refresh</strong>. Cada señal
+tiene su propia gráfica sobre un eje de tiempo común. Pase el mouse sobre una gráfica para leer los
+cuatro valores en ese instante. Desmarque la casilla de una señal para ocultar su gráfica.</p>
+<figure><div class="shot full"><img src="images/28_run_vc_frames.jpg" alt="La página Frame Analysis de un canal virtual" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 28</b> · La página Frame Analysis de un canal virtual</figcaption></figure>
+<blockquote>
+<p><strong>Nota:</strong> Los comandos del canal virtual usan estos temas NATS: <code><span data-vs="topic">vision</span>.channel.frameGrab</code>
+(Save Image, Save Raw, Save Multiple), <code><span data-vs="topic">vision</span>.show.imageDisplay</code>, <code><span data-vs="topic">vision</span>.image.refresh</code>, <code><span data-vs="topic">vision</span>.image.getELInfo</code> y
+<code><span data-vs="topic">vision</span>.image.saveEL</code>. Frame Analysis consulta <code><span data-vs="topic">vision</span>.measurements.query_measurements</code> por el
+record <code>Frame_Measurement</code>.</p>
+</blockquote>
+<h1 id="h41"><span class="num">12</span>Camera Flashing</h1>
+<p>El botón <strong>Camera Flashing</strong> de la barra de herramientas (junto a <strong>Start</strong>) abre la ventana de
+programación (flashing). Solo está disponible durante una ejecución (después de <strong>Start</strong>). La
+ventana es modal: el editor de atrás no se puede usar hasta cerrarla (<strong>×</strong> o <strong>Esc</strong>).</p>
+<ol>
+<li><strong>SERDES Initialization.</strong> <em>Select Camera Model (Board Name)</em> lista los modelos de cámara del
+   tester abierto; <em>Select Input Channel</em> lista después los canales de ese modelo. <strong>Initialize
+   SERDES</strong> envía <code><span data-vs="topic">vision</span>.channel.connect</code> <code>{"cameraModels":"&lt;modelo&gt;","channelNames":["&lt;canal&gt;"]}</code>.</li>
+<li><strong>Boot Loader Configurations.</strong> Elija el script del boot loader (<strong>…</strong>, solo <code>.txt</code>) y
+   presione <strong>Flash Boot Loader</strong>: <code><span data-vs="topic">vision</span>.channel.sendI2CFile</code>
+   <code>{"cameraModel","channelName","filepath":"&lt;ruta completa&gt;"}</code>, respuesta <code>{"completed":true,"Response":[44]}</code>.</li>
+<li><strong>Erase Flash memory.</strong> Lo mismo con el script de borrado (<code>.txt</code>) y <strong>Erase Flash</strong>.</li>
+<li><strong>Flash Firmware.</strong> Elija el firmware (<code>.bin</code>) y presione <strong>Flash Firmware</strong>:
+   <code><span data-vs="topic">vision</span>.channel.flashFW</code> <code>{"cameraModel","channelName","filepath"}</code>. Cuando el backend
+   responde <em>flashing started</em>, la barra <strong>Progress</strong> sigue <code>number_of_bytes_written</code> /
+   <code>total_byte</code> de <code><span data-vs="topic">vision</span>.cameraflash.progress</code>; <code><span data-vs="topic">vision</span>.cameraflash.complete</code>
+   (<code>"completed?":true</code>) la termina. Un <code>error_status</code> con <code>"status":true</code> marca la programación
+   como fallida.</li>
+</ol>
+<p>La luz redonda junto a cada botón muestra el resultado: negro = no ejecutado, ámbar = en curso,
+verde = listo, rojo = falló o sin respuesta. El área de mensajes de abajo lista cada paso y respuesta;
+la pestaña Backend tiene las solicitudes y respuestas completas.</p>
+<blockquote>
+<p><strong>Nota:</strong> Las rutas se envían al backend, que abre los archivos, así que deben ser rutas en la
+PC del backend. En modo web un navegador no puede dar la ruta de un archivo: escriba la ruta
+completa. Las rutas se recuerdan para la próxima vez. Cerrar la ventana durante la programación
+del firmware pide confirmación; el backend sigue programando.</p>
+</blockquote>
+<h1 id="h42"><span class="num">13</span>Atajos de teclado</h1>
+<p>En macOS usa <strong>Cmd</strong> en lugar de <strong>Ctrl</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Teclas</th>
+<th>Acción</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ctrl+N (en el navegador: Alt+Ctrl+N)</td>
+<td>Nuevo proyecto</td>
+</tr>
+<tr>
+<td>Ctrl+O</td>
+<td>Abrir un proyecto o tester</td>
+</tr>
+<tr>
+<td>Ctrl+S</td>
+<td>Guardar</td>
+</tr>
+<tr>
+<td>Ctrl+Z / Ctrl+Y</td>
+<td>Deshacer / Rehacer</td>
+</tr>
+<tr>
+<td>F5 o Ctrl+Enter</td>
+<td>Validar</td>
+</tr>
+<tr>
+<td>Clic derecho, Shift+F10 o Insert</td>
+<td>Menú del nodo: agregar, duplicar, eliminar</td>
+</tr>
+<tr>
+<td>Ctrl+D</td>
+<td>Duplicar modelo de cámara, canal virtual o canal</td>
+</tr>
+<tr>
+<td>Del (con el foco en el árbol)</td>
+<td>Eliminar nodo</td>
+</tr>
+<tr>
+<td>↑ ↓ ← →</td>
+<td>Moverse por el árbol</td>
+</tr>
+<tr>
+<td>F1</td>
+<td>Mostrar u ocultar el panel de detalles</td>
+</tr>
+<tr>
+<td>Ctrl+,</td>
+<td>Configuración</td>
+</tr>
+</tbody>
+</table>
+<h1 id="h43"><span class="num">14</span>Solución de problemas</h1>
+<table>
+<thead>
+<tr>
+<th>Síntoma</th>
+<th>Qué hacer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Save</strong> descarga el archivo en lugar de escribirlo</td>
+<td>Estás usando el modo web desde otra PC. Guarda en la PC que ejecuta <span data-vs="app">Vision Studio</span>.</td>
+</tr>
+<tr>
+<td>La barra de estado muestra <em>No folder access</em></td>
+<td>La página no tiene un programa <span data-vs="app">Vision Studio</span> detrás. Inicia el programa y abre su dirección.</td>
+</tr>
+<tr>
+<td><strong>Start</strong> está desactivado</td>
+<td>Abre una configuración de tester. Start no está disponible para proyectos.</td>
+</tr>
+<tr>
+<td>Advertencia <em>… the values saved in this file are used</em> (proyecto, valores predeterminados de la tarjeta FPGA, configuración de debayer)</td>
+<td>Un archivo de probador contiene los valores del proyecto, los valores predeterminados de la tarjeta FPGA y las configuraciones de debayer. Si en esta PC falta el archivo del proyecto o la entrada de Settings indicada, <span data-vs="app">Vision Studio</span> advierte y usa los valores guardados; <strong>Start</strong> sigue funcionando. Agrega el proyecto o la entrada de Settings para volver a editar esos valores.</td>
+</tr>
+<tr>
+<td><em>Nothing is listening</em> o tiempo agotado después de <strong>Start</strong></td>
+<td>El backend de visión no está en ejecución o <code>[nats] url</code> apunta al servidor equivocado. Revisa el archivo INI.</td>
+</tr>
+<tr>
+<td>Un archivo de bits genera una advertencia</td>
+<td>El archivo de bits se generó para otra tarjeta de captura u otra densidad de IO. Elige el archivo que corresponda.</td>
+</tr>
+<tr>
+<td>Un valor de una lista desplegable aparece como advertencia</td>
+<td>El valor no está en la lista de Settings. Agrégalo en <strong>Settings</strong> o elige otro valor.</td>
+</tr>
+<tr>
+<td>El puerto web está ocupado al iniciar</td>
+<td>Cambia <code>[web] port</code> en el archivo INI o cierra el programa que usa el puerto.</td>
+</tr>
+<tr>
+<td><strong>Streaming status</strong> sigue vacío</td>
+<td>Presiona primero <strong>Connect All</strong>. Si no aparece <strong>Live</strong>, revisa <code>[nats] url</code> y que el Camera Model Name no tenga espacios ni puntos.</td>
+</tr>
+</tbody>
+</table></div><script>
+(function () {
+  var b = null;
+  try { b = JSON.parse(document.getElementById("vs-branding").textContent); } catch (e) { return; }
+  if (!b || typeof b !== "object") return;
+  function set(kind, v) { if (typeof v !== "string") return; document.querySelectorAll('[data-vs="' + kind + '"]').forEach(function (e) { e.textContent = v; }); }
+  set("app", b.name); set("exe", b.exe); set("topic", b.topic); set("subtitle", b.subtitle);
+  if (b.icon) document.querySelectorAll("img.vs-logo").forEach(function (i) { i.src = b.icon; });
+  if (b.subtitle === "") document.querySelectorAll(".vs-hdr i").forEach(function (e) { e.style.display = "none"; });
+  if (b.branded) document.documentElement.classList.add("vs-branded");
+  if (b.name) document.title = document.title.split("Vision Studio").join(b.name);
+})();
+</script></body></html>
