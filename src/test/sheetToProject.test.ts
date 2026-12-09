@@ -11,7 +11,8 @@ describe("Camera Config Sheet → project JSON", () => {
   it("converts the sheet as specified (key order included)", () => {
     const r = convertWorkbook(fixture("Camera_Config_Sheet.xlsx"));
     expect(r.errors).toEqual([]);
-    const expected = readFileSync("e2e/fixtures/sheet/expected_project.json", "utf8");
+    // a Windows checkout may turn the fixture's line endings into CRLF
+    const expected = readFileSync("e2e/fixtures/sheet/expected_project.json", "utf8").replace(/\r\n/g, "\n");
     expect(JSON.stringify(r.json, null, 2) + "\n").toBe(expected);
     const p = r.json!.project;
     expect(p.date).toBe("07-12-2026");                    // an Excel date cell → DD-MM-YYYY

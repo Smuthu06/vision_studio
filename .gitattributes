@@ -3,3 +3,5 @@
 *.cmd text eol=crlf
 *.ini text eol=crlf
 config/README-portable.txt text eol=crlf
+e2e/fixtures/sheet/*.json text eol=lf
+*.xlsx binary
