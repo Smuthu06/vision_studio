@@ -34,6 +34,12 @@ with sync_playwright() as p:
     page.wait_for_selector(".open-dialog")
     page.locator(".open-row", has_text="PERF_BENCH").first.dblclick()
     page.wait_for_function("() => +document.querySelector('.tree')?.dataset.rows > 1000", timeout=30000)
+    # the project's nodes (Fault Injection › …) are added once it has loaded: wait for a stable row count
+    page.wait_for_function("""() => {
+        const n = +document.querySelector('.tree').dataset.rows, w = window;
+        if (w.__rows !== n) { w.__rows = n; w.__since = performance.now(); }
+        return performance.now() - w.__since > 800;
+    }""", timeout=30000, polling=100)
     total = int(page.locator(".tree").get_attribute("data-rows"))
     in_dom = page.locator(".tree-row").count()
     assert in_dom < 80, f"virtualized: {in_dom} rows in the DOM for {total}"
