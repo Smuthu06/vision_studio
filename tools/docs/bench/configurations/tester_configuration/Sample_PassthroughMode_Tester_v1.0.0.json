@@ -1,0 +1,382 @@
+{
+  "cameraTester": {
+    "author": "engineer",
+    "emailAddress": "engineer@company.com",
+    "date": "30/11/2026",
+    "applicationName": "Sample_PassthroughMode_Tester",
+    "version": "V.1.0.0",
+    "serviceName": "Sample_PassthroughMode_Tester",
+    "project": {
+      "name": "Sample_PassthroughMode",
+      "version": "V.1.0.0"
+    },
+    "testModes": [
+      {
+        "mode": "PassthroughMode",
+        "features": [
+          "DataLogger",
+          "FaultInjection"
+        ],
+        "hardwareInfo": [
+          {
+            "manufacture": "NationalInstruments",
+            "model": "NI1487",
+            "serializer": "SER_IC_PART_A",
+            "deserializer": "DES_IC_PART_B",
+            "gpioRouting": [
+              {
+                "direction": "SO to SI",
+                "serialChannel": 0,
+                "source": "GPIO 0",
+                "destination": "GPIO 0"
+              },
+              {
+                "direction": "SO to SI",
+                "serialChannel": 0,
+                "source": "GPIO 1",
+                "destination": "GPIO 1"
+              }
+            ]
+          }
+        ],
+        "cameraModels": [
+          {
+            "name": "Front_Camera",
+            "cameraModel": "ADAS_Camera_Model_A",
+            "deviceResource": "PXI1Slot2",
+            "deviceModel": "NI1487",
+            "manufacturer": "NationalInstruments",
+            "fpgaBoardName": "board1",
+            "deviceMode": "4in/4out",
+            "operatingVoltage": 12,
+            "imager": "SENSOR_MODEL_X",
+            "packetFromat": "raw16",
+            "serializer": "SER_IC_PART_A",
+            "fpgaBitFile": "C:\\Camera_Test_Platform_Tools\\fpga_bitfile\\FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx",
+            "dataloggerCommands": "C:\\Camera_Test_Platform_Tools\\datalogger_configuration\\front_logger.json",
+            "fifoCommands": {},
+            "fpgaDefaults": {
+              "SI_Ref_Clk_Freq_(Hz)": 25000000,
+              "SO_Ref_Clk_Freq_(Hz)": 25000000,
+              "Frames_on_DMA_Buffer": 20,
+              "Frame_Sync_Window_(# of Frames)": 30,
+              "Frame_Sync_Tolerance_(us)": 650,
+              "LLP_FIFO_Depth": 200000000,
+              "Routing_signals": [
+                {
+                  "Source": "PXI_Trig1",
+                  "Destination": "Start_Trig"
+                },
+                {
+                  "Source": "PXI_Trig4",
+                  "Destination": "BackPlane_CAM_Trig"
+                }
+              ]
+            },
+            "channelInfo": [
+              {
+                "inputChannel": "SI0",
+                "outputChannel": "SO0",
+                "name": "CH0_In"
+              },
+              {
+                "inputChannel": "SI1",
+                "outputChannel": "SO1",
+                "name": "CH1_In"
+              }
+            ],
+            "channelConfiguration": [
+              {
+                "input": {
+                  "channel": "SI0",
+                  "channelName": "CH0_In",
+                  "pocMode": "Internal",
+                  "streamingMode": "Continuous",
+                  "i2cCommands": "C:\\Camera_Test_Platform_Tools\\configurations\\i2c_configuration\\front_init.txt",
+                  "vcConfiguration": [
+                    {
+                      "virtualChannel": "VC0",
+                      "name": "CH0_VC0",
+                      "frameInfo": {
+                        "virtualChannelNumber": 0,
+                        "virtualChannelName": "Front",
+                        "fps": {
+                          "max": 30.1,
+                          "min": 29.9
+                        },
+                        "frameOutput": [
+                          {
+                            "name": "Image",
+                            "dataIdentifier": "0x2A",
+                            "dataFormat": "raw16",
+                            "xSize": 1824,
+                            "ySize": 1536
+                          },
+                          {
+                            "name": "Header",
+                            "dataIdentifier": "0x12",
+                            "dataFormat": "raw16",
+                            "xSize": 1824,
+                            "ySize": 2,
+                            "embeddedLine": [
+                              {
+                                "lineNumber": 0,
+                                "tag_included": false,
+                                "byte_order": "Little Indian",
+                                "info": [
+                                  {
+                                    "name": "Frame Counter",
+                                    "offset": 60,
+                                    "length": 8,
+                                    "Formula": ""
+                                  },
+                                  {
+                                    "name": "Sensor Temperature",
+                                    "offset": 6,
+                                    "length": 1,
+                                    "Formula": "x - 50"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "cameraDebayer": "RAW_RGGB_to_RGB",
+                      "debayerConfiguration": {
+                        "imageSize": {
+                          "width": 1632,
+                          "height": 1290
+                        },
+                        "inputFormat": {
+                          "dataSize": 2,
+                          "bitDepthPerChannel": 12,
+                          "useBigEndian": 1,
+                          "ImageFormat": "IMAGE_FORMAT_RAW",
+                          "Image Format Settings": {
+                            "Format_Parameter_1": 3
+                          }
+                        },
+                        "outputFormat": {
+                          "dataSize": 1,
+                          "bitDepthPerChannel": 8,
+                          "useBigEndian": 0,
+                          "ImageFormat": "IMAGE_FORMAT_RGB",
+                          "Image Format Settings": {
+                            "Format_Parameter_1": 3
+                          }
+                        },
+                        "conversionParams": {
+                          "Conv_Param_1": 0
+                        },
+                        "deviceList": {
+                          "preferred": "DEVICE_TYPE_GPU",
+                          "alternative": "DEVICE_TYPE_CPU"
+                        }
+                      },
+                      "frameAnalysisWorker": [
+                        "Frame Verification"
+                      ]
+                    }
+                  ],
+                  "i2cWorker": {
+                    "i2cWorkerMode": "Monitoring & Checking",
+                    "pauseTime": 100,
+                    "i2cCheckingConfig": {
+                      "register_monitor": [
+                        {
+                          "Mode": "Read",
+                          "Slave Address": 81,
+                          "Register(s)": [
+                            0,
+                            19
+                          ],
+                          "Mask": 8,
+                          "Expectation": 8,
+                          "Error String": "DES LINK LOCK STATUS ERR for Link A 0x0013[3]",
+                          "Link Options": "Link A",
+                          "Bit Mode": "16-Bit",
+                          "Read Bytes": 1
+                        }
+                      ],
+                      "error_count": [
+                        {
+                          "Mode": "Read",
+                          "Slave Address": 81,
+                          "Register(s)": [
+                            0,
+                            34
+                          ],
+                          "Mask": 0,
+                          "Error Description": "DES DISPARITY ERRORS detected at Link A 0x22[7-0]",
+                          "Link Options": "Link A"
+                        }
+                      ],
+                      "temperature_monitor": [
+                        {
+                          "Mode": "Read",
+                          "Slave Address": 53,
+                          "Register(s)_IntegerBit": [
+                            31,
+                            64
+                          ],
+                          "Register(s)_FractionBit": [
+                            31,
+                            65
+                          ],
+                          "Min Limit": -40,
+                          "Max Limit": 122,
+                          "Value": 0,
+                          "Description": "IMAGER SENSOR TEMP degC LinkA FAULT",
+                          "Link Options": "Link A"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "output": {
+                  "channel": "SO0",
+                  "channelName": "CH0_Out",
+                  "i2cCommands": "C:\\Camera_Test_Platform_Tools\\configurations\\i2c_configuration\\ser_front_init.txt",
+                  "pocMode": "None",
+                  "soCsiDataLane": "4 Lane",
+                  "SoCsiDatarate": 1300000000
+                },
+                "cybersecurity": {
+                  "enable": true,
+                  "lvClass": "X3F(OVT)"
+                }
+              },
+              {
+                "input": {
+                  "channel": "SI1",
+                  "channelName": "CH1_In",
+                  "pocMode": "Internal",
+                  "streamingMode": "Continuous",
+                  "i2cCommands": "C:\\Camera_Test_Platform_Tools\\configurations\\i2c_configuration\\rear_init.txt",
+                  "vcConfiguration": [
+                    {
+                      "virtualChannel": "VC0",
+                      "name": "CH1_VC0",
+                      "frameInfo": {
+                        "virtualChannelNumber": 0,
+                        "virtualChannelName": "Front",
+                        "fps": {
+                          "max": 30.1,
+                          "min": 29.9
+                        },
+                        "frameOutput": [
+                          {
+                            "name": "Image",
+                            "dataIdentifier": "0x2A",
+                            "dataFormat": "raw16",
+                            "xSize": 1824,
+                            "ySize": 1536
+                          },
+                          {
+                            "name": "Header",
+                            "dataIdentifier": "0x12",
+                            "dataFormat": "raw16",
+                            "xSize": 1824,
+                            "ySize": 2,
+                            "embeddedLine": [
+                              {
+                                "lineNumber": 0,
+                                "tag_included": false,
+                                "byte_order": "Little Indian",
+                                "info": [
+                                  {
+                                    "name": "Frame Counter",
+                                    "offset": 60,
+                                    "length": 8,
+                                    "Formula": ""
+                                  },
+                                  {
+                                    "name": "Sensor Temperature",
+                                    "offset": 6,
+                                    "length": 1,
+                                    "Formula": "x - 50"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "cameraDebayer": "RAW_RGGB_to_RGB",
+                      "debayerConfiguration": {
+                        "imageSize": {
+                          "width": 1632,
+                          "height": 1290
+                        },
+                        "inputFormat": {
+                          "dataSize": 2,
+                          "bitDepthPerChannel": 12,
+                          "useBigEndian": 1,
+                          "ImageFormat": "IMAGE_FORMAT_RAW",
+                          "Image Format Settings": {
+                            "Format_Parameter_1": 3
+                          }
+                        },
+                        "outputFormat": {
+                          "dataSize": 1,
+                          "bitDepthPerChannel": 8,
+                          "useBigEndian": 0,
+                          "ImageFormat": "IMAGE_FORMAT_RGB",
+                          "Image Format Settings": {
+                            "Format_Parameter_1": 3
+                          }
+                        },
+                        "conversionParams": {
+                          "Conv_Param_1": 0
+                        },
+                        "deviceList": {
+                          "preferred": "DEVICE_TYPE_GPU",
+                          "alternative": "DEVICE_TYPE_CPU"
+                        }
+                      },
+                      "frameAnalysisWorker": [
+                        "Frame Verification"
+                      ]
+                    }
+                  ],
+                  "i2cWorker": {
+                    "i2cWorkerMode": "Monitoring",
+                    "pauseTime": 100,
+                    "i2cCheckingConfig": null
+                  }
+                },
+                "output": {
+                  "channel": "SO1",
+                  "channelName": "CH1_Out",
+                  "i2cCommands": "C:\\Camera_Test_Platform_Tools\\configurations\\i2c_configuration\\ser_rear_init.txt",
+                  "pocMode": "None",
+                  "soCsiDataLane": "4 Lane",
+                  "SoCsiDatarate": 1300000000
+                },
+                "cybersecurity": {
+                  "enable": false,
+                  "lvClass": ""
+                }
+              }
+            ],
+            "gpioRouting": [
+              {
+                "direction": "SO to SI",
+                "serialChannel": 0,
+                "source": "GPIO 0",
+                "destination": "GPIO 0"
+              },
+              {
+                "direction": "SO to SI",
+                "serialChannel": 0,
+                "source": "GPIO 1",
+                "destination": "GPIO 1"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

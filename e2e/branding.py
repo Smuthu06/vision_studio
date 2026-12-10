@@ -4,6 +4,7 @@ Usage: python e2e/branding.py <url> <screenshots dir>
 """
 import json
 import sys
+import urllib.error
 import urllib.request
 
 from playwright.sync_api import sync_playwright
@@ -42,6 +43,12 @@ with sync_playwright() as p:
     with urllib.request.urlopen(URL + "api/manual/en") as r:
         raw = r.read().decode()
     assert "/*VS_BRANDING*/null" not in raw and '"name":"ACME Camera Lab"' in raw and '"topic":"acme"' in raw, raw[:300]
+    # Help > Getting started video: not made yet for this build (tools/docs/make_docs.py makes it)
+    try:
+        urllib.request.urlopen(URL + "api/manual/video")
+        raise AssertionError("no video yet: 404 expected")
+    except urllib.error.HTTPError as e:
+        assert e.code == 404 and "make_docs" in e.read().decode(), e
     m = b.new_page(viewport={"width": 1280, "height": 900})
     m.on("console", lambda msg: msg.type == "error" and errors.append("manual: " + msg.text))
     m.goto(URL + "api/manual/en")

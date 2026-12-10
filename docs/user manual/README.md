@@ -21,7 +21,7 @@ this installation's values, so the manual reads like the program the user has:
 | Logo (cover, screenshots' brand block) | `branding.ini` › `icon` |
 | Header subtitle in the screenshots | `branding.ini` › `subtitle` |
 | `VisionStudio.exe`, `VisionStudio.ini` | the program's file name (`[build] exe_name`) |
-| NATS subjects, e.g. `vision.channel.connect` | INI `[nats] topic` |
+| NATS subjects, e.g. `vision.channel.connect` | INI `[Topic Name] topic` |
 
 On the full-window screenshots the program's logo, name and subtitle are laid over the app's
 brand block (and over the start screen's title), so they match too. Other text inside the
@@ -52,7 +52,14 @@ python "docs/user manual/source/build.py"     # all languages
 python "docs/user manual/source/build.py" de  # only German
 ```
 
-The build needs Python with `markdown`, `pypdf`, `Pillow` and `playwright` (with Chromium), and
-`pdftotext` from poppler-utils. It embeds the Inter, Noto Sans SC and JetBrains Mono fonts,
+The build needs Python with `markdown`, `pypdf`, `Pillow` and `playwright` (with Chromium);
+`pdftotext` from poppler-utils is used when installed. It embeds the Inter, Noto Sans SC and JetBrains Mono fonts,
 numbers the chapters and figures, fills in the page numbers of the table of contents and adds
 PDF bookmarks.
+
+## Manuals and video for your own build
+
+`tools\make_docs.bat` (or `python tools/docs/make_docs.py`) runs `screenshots.py` and `build.py`
+against **your** exe and its `branding.ini`, and records the getting-started video
+(`tools/docs/getting_started.py`, 5 subtitle languages). The result goes to the exe's `manual\`
+folder; see "Manuals and getting-started video made from your program" in the main README.

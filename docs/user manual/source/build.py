@@ -27,8 +27,10 @@ from __future__ import annotations
 
 import base64
 import html
+import json
 import io
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -45,7 +47,7 @@ OUT_DIR = HERE.parent
 HTML_DIR = OUT_DIR / "html"
 IMAGES = HERE / "images"
 REPO = HERE.parents[2]
-ICON = REPO / "src-tauri" / "icons" / "128x128@2x.png"
+ICON = REPO / "src-tauri" / "icons" / "128x128@2x.png"   # --icon: a PNG (make_docs.py converts other formats)
 # Static TrueType web fonts (OFL) from the @fontsource dev dependencies. The system's CFF
 # fonts would be embedded by Chromium as Type 3 fonts (blurry in some viewers, poor copy/paste).
 FONT_CSS = [("inter", ["400.css", "400-italic.css", "600.css", "700.css"]),
@@ -142,7 +144,12 @@ def parse(path: Path) -> tuple[dict, str]:
     for key in ("title", "subtitle", "edition", "lang", "figure", "contents", "file", "description"):
         if key not in meta:
             raise SystemExit(f"{path.name}: header needs '{key}'")
-    return meta, text[m.end():]
+    # this installation's name, exe name and topic (see --name, --exe, --topic)
+    meta = {k: brand_md(v) for k, v in meta.items()}
+    if BRAND["name"] != DEFAULT_NAME:
+        safe = re.sub(r"[^A-Za-z0-9._-]+", "_", BRAND["name"]).strip("_") or "Manual"
+        meta["file"] = meta["file"].replace("Vision_Studio", safe)
+    return meta, brand_md(text[m.end():])
 
 
 def image_data(name: str, cache: dict) -> str:
@@ -242,12 +249,16 @@ def print_pdf(page, doc: str, path: Path, meta: dict | None) -> None:
 
 
 def heading_pages(pdf: Path) -> dict[str, int]:
-    """Page (1-based, in the body) of each heading marker. Uses pdftotext (poppler-utils):
-    pypdf skips Chromium's heading text."""
-    text = subprocess.run(["pdftotext", "-enc", "UTF-8", str(pdf), "-"], check=True,
-                          capture_output=True, text=True, encoding="utf-8").stdout
+    """Page (1-based, in the body) of each heading marker: pdftotext (poppler-utils) when installed,
+    else pypdf."""
+    if shutil.which("pdftotext"):
+        text = subprocess.run(["pdftotext", "-enc", "UTF-8", str(pdf), "-"], check=True,
+                              capture_output=True, text=True, encoding="utf-8").stdout
+        pages = text.split("\f")
+    else:  # Windows without poppler: pypdf finds the markers too (they are plain text)
+        pages = [pg.extract_text() or "" for pg in PdfReader(str(pdf)).pages]
     found: dict[str, int] = {}
-    for i, page in enumerate(text.split("\f"), start=1):
+    for i, page in enumerate(pages, start=1):
         for hid in re.findall(r"@@(h\d+)@@", page):
             found.setdefault(hid, i)
     return found
@@ -284,11 +295,12 @@ def build(lang: str, browser, cache: dict) -> Path:
             if level == 1:
                 parent = item
         out.add_metadata({"/Title": f'{meta["title"]} – {meta["subtitle"]}',
-                          "/Author": "Vision Studio", "/Subject": meta["subtitle"],
+                          "/Author": BRAND["name"], "/Subject": meta["subtitle"],
                           })
         out._root_object[NameObject("/Lang")] = TextStringObject(meta["lang"])
         out.page_mode = "/UseOutlines"
         target = OUT_DIR / meta["file"]
+        target.parent.mkdir(parents=True, exist_ok=True)
         with open(target, "wb") as f:
             out.write(f)
     page.close()
@@ -309,8 +321,10 @@ body { background: #e9edf3; }
 .cover .foot { margin-top: 14mm; }
 .toc .dots, .toc .pg { display: none; }
 .toc a:hover span { text-decoration: underline; }
-.vs-print { position: fixed; top: 12px; right: 12px; z-index: 5; font: 600 13px SANS; padding: 8px 14px; border-radius: 8px;
-            border: 0; background: #1f6feb; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.vs-actions { position: fixed; top: 12px; right: 12px; z-index: 5; display: flex; gap: 8px; }
+.vs-print, .vs-video { font: 600 13px SANS; padding: 8px 14px; border-radius: 8px; border: 0; background: #1f6feb; color: #fff;
+            cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.2); text-decoration: none; line-height: 1.3; }
+.vs-video { background: #0f2747; }
 .shot { position: relative; display: inline-block; max-width: 100%; line-height: 0; }
 .shot > img { display: block; }
 /* full-window screenshots: a fixed box (as large as the PDF's), so the overlays can be sized from it */
@@ -335,7 +349,7 @@ html.vs-branded .vs-start-logo { display: flex; }
 @media print {
   body { background: #fff; }
   .page { max-width: none; margin: 0; padding: 0; box-shadow: none; }
-  .vs-print { display: none; }
+  .vs-actions { display: none; }
   .cover { height: 297mm !important; break-after: page; }
 }
 """
@@ -356,6 +370,23 @@ HTML_SCRIPT = """
 """
 
 
+# Set by --name/--subtitle/--exe/--topic (tools/docs/make_docs.py): the manual is written for that
+# installation; its values replace the defaults in the text, and are what the program may update.
+BRAND = {"name": DEFAULT_NAME, "subtitle": DEFAULT_SUBTITLE, "exe": DEFAULT_EXE, "topic": DEFAULT_TOPIC}
+NATIVE_SHOTS = False   # screenshots taken from the branded program: no overlays needed
+VIDEO = False          # a getting-started video sits next to the manuals (video/getting_started.html)
+
+
+def brand_md(text: str) -> str:
+    """The defaults in a manual's text → this installation's name, exe name and NATS topic."""
+    if BRAND == {"name": DEFAULT_NAME, "subtitle": DEFAULT_SUBTITLE, "exe": DEFAULT_EXE, "topic": DEFAULT_TOPIC}:
+        return text
+    t = text.replace(DEFAULT_EXE, BRAND["exe"]).replace(DEFAULT_NAME, BRAND["name"])
+    if BRAND["topic"] != DEFAULT_TOPIC:
+        t = re.sub(r"`[^`\n]+`", lambda m: re.sub(r"(?<![\w-])vision(?=\.[A-Za-z*{])", BRAND["topic"], m.group(0)), t)
+    return t
+
+
 def mark_text(htm: str) -> str:
     """Wrap the defaults the program replaces: the application name, the exe / INI file name
     and the NATS topic prefix (in code: vision.channel.connect → <topic>.channel.connect)."""
@@ -368,10 +399,13 @@ def mark_text(htm: str) -> str:
                 in_code = max(0, in_code - 1)
             out.append(part)
             continue
-        t = part.replace(DEFAULT_EXE, f'<span data-vs="exe">{DEFAULT_EXE}</span>')
-        t = t.replace(DEFAULT_NAME, f'<span data-vs="app">{DEFAULT_NAME}</span>')
+        # one pass, longest first, so e.g. exe "CTP_UI" is never split by name "CTP"
+        alts = [(html.escape(BRAND["exe"]), "exe", ""), (html.escape(BRAND["name"]), "app", "")]
         if in_code:
-            t = re.sub(r"(?<![\w-])vision(?=\.[A-Za-z*{])", f'<span data-vs="topic">{DEFAULT_TOPIC}</span>', t)
+            alts.append((html.escape(BRAND["topic"]), "topic", r"(?=\.[A-Za-z*{])"))
+        alts = sorted((a for a in alts if a[0]), key=lambda a: -len(a[0]))
+        pattern = "|".join(f"(?P<{kind}>(?<![A-Za-z0-9_-]){re.escape(v)}(?![A-Za-z0-9_]){extra})" for v, kind, extra in alts)
+        t = re.sub(pattern, lambda m: f'<span data-vs="{m.lastgroup}">{m.group(0)}</span>', part) if pattern else part
         out.append(t)
     return "".join(out)
 
@@ -427,7 +461,7 @@ def build_html(lang: str, cache: dict, fonts: str) -> Path:
         name = Path(next(names)).name
         src, full = html_image(name, cache)
         over = ""
-        if full:
+        if full and not NATIVE_SHOTS:
             over = (f'<div class="vs-hdr">{logo_tag(icon_uri)}<div><b data-vs="app">{DEFAULT_NAME}</b>'
                     f'<i data-vs="subtitle">{DEFAULT_SUBTITLE}</i></div></div>')
             if name == START_SHOT:
@@ -440,6 +474,11 @@ def build_html(lang: str, cache: dict, fonts: str) -> Path:
     parts.append(htm[pos:])
     body = "".join(p if p.startswith('<figure><div class="shot') else mark_text(p) for p in parts)
     body = re.sub(r'<span class="marker">@@h\d+@@</span>', "", body)
+    video = ""
+    if VIDEO:
+        vlabel = {"en": "Getting started video", "de": "Video: Erste Schritte", "pt-BR": "Vídeo: primeiros passos",
+                  "es-MX": "Video: primeros pasos", "zh-CN": "入门视频"}.get(lang, "Getting started video")
+        video = f'<a class="vs-video" href="video/getting_started.html?lang={lang}">&#9654; {vlabel}</a>'
     cover = (f'<div class="cover"><div>{logo_tag(icon_uri)}'
              f'<h1>{mark_text(html.escape(meta["title"]))}</h1><h2>{mark_text(html.escape(meta["subtitle"]))}</h2>'
              f'<div class="rule"></div><div class="desc">{mark_text(html.escape(meta["description"]))}</div></div>'
@@ -454,9 +493,9 @@ def build_html(lang: str, cache: dict, fonts: str) -> Path:
            f'<title>{html.escape(meta["title"])} – {html.escape(meta["subtitle"])}</title>'
            f'<style>{css}</style>'
            f'<script id="vs-branding" type="application/json">/*VS_BRANDING*/null</script></head><body>'
-           f'<button class="vs-print" onclick="window.print()">{label}</button>'
+           f'<div class="vs-actions">{video}<button class="vs-print" onclick="window.print()">{label}</button></div>'
            f'{cover}<div class="page">{body}</div>'
-           f'<script>{HTML_SCRIPT.replace("%DEFAULT%", repr(DEFAULT_NAME).replace(chr(39), chr(34)))}</script></body></html>')
+           f'<script>{HTML_SCRIPT.replace("%DEFAULT%", json.dumps(BRAND["name"]))}</script></body></html>')
     HTML_DIR.mkdir(parents=True, exist_ok=True)
     target = HTML_DIR / f"{lang}.html"
     target.write_text(doc, encoding="utf-8")
@@ -464,14 +503,43 @@ def build_html(lang: str, cache: dict, fonts: str) -> Path:
 
 
 def main() -> None:
-    global FONTS
-    args = sys.argv[1:]
-    html_only = "--html" in args
-    langs = [a for a in args if a != "--html"] or LANGS
+    global FONTS, IMAGES, OUT_DIR, HTML_DIR, ICON, NATIVE_SHOTS, VIDEO
+    import argparse
+    ap = argparse.ArgumentParser(description="Builds the user manuals (PDF + HTML).")
+    ap.add_argument("langs", nargs="*", help=f"languages (default: all: {' '.join(LANGS)})")
+    ap.add_argument("--html", action="store_true", help="only the HTML manuals (no Chromium needed)")
+    ap.add_argument("--images", type=Path, help="screenshots folder (default: source/images)")
+    ap.add_argument("--out", type=Path, help="output folder for the PDFs; HTML goes to <out>/html (default: docs/user manual)")
+    ap.add_argument("--html-out", type=Path, help="output folder for the HTML manuals (default: <out>/html)")
+    ap.add_argument("--name", help="application name (branding.ini name)")
+    ap.add_argument("--subtitle", help="header subtitle (branding.ini subtitle)")
+    ap.add_argument("--icon", type=Path, help="logo, a PNG (branding.ini icon)")
+    ap.add_argument("--exe", help="program file name without .exe (also the INI's name)")
+    ap.add_argument("--topic", help="NATS topic prefix (INI [Topic Name] topic)")
+    ap.add_argument("--native-shots", action="store_true", help="the screenshots already show this branding: no overlays")
+    ap.add_argument("--video", action="store_true", help="link the getting-started video (video/getting_started.html)")
+    a = ap.parse_args()
+    if a.images:
+        IMAGES = a.images.resolve()
+    if a.out:
+        OUT_DIR = a.out.resolve()
+        HTML_DIR = OUT_DIR / "html"
+    if a.html_out:
+        HTML_DIR = a.html_out.resolve()
+    if a.icon:
+        ICON = a.icon.resolve()
+    for k in ("name", "subtitle", "exe", "topic"):
+        if getattr(a, k) is not None:
+            BRAND[k] = getattr(a, k)
+    NATIVE_SHOTS, VIDEO = a.native_shots, a.video
+    html_only = a.html
+    langs = a.langs or LANGS
+    if unknown := [l for l in langs if l not in LANGS]:
+        raise SystemExit(f"unknown language(s): {', '.join(unknown)} (available: {' '.join(LANGS)})")
     fonts = html_fonts()
     img_cache: dict = {}
     for lang in langs:
-        print("built", build_html(lang, img_cache, fonts).relative_to(OUT_DIR.parents[1]))
+        print("built", build_html(lang, img_cache, fonts))
     if html_only:
         return
     FONTS = font_faces()
@@ -479,7 +547,7 @@ def main() -> None:
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for lang in langs:
-            print("built", build(lang, browser, cache).relative_to(OUT_DIR.parents[1]))
+            print("built", build(lang, browser, cache))
         browser.close()
 
 

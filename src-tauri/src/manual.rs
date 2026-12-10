@@ -30,6 +30,10 @@ pub fn file_name(code: &str) -> Option<&'static str> {
     MANUALS.iter().find(|(c, _)| *c == code).map(|(_, f)| *f)
 }
 
+/// Help › Getting started: the video made by tools/docs/make_docs.py, in `<manual_dir>/video/`.
+pub const VIDEO: &str = "video";
+pub const VIDEO_PAGE: &str = "video/getting_started.html";
+
 /// The token in each HTML manual that the program's values replace (see docs/user manual/source/build.py).
 pub const FILL_TOKEN: &str = "/*VS_BRANDING*/null";
 
@@ -66,6 +70,13 @@ impl Manuals {
 
     /// Path of the manual for `code` (the HTML manual, else the PDF), or a message for the user.
     pub fn path(&self, code: &str) -> Result<PathBuf, String> {
+        if code == VIDEO {
+            let page = self.dir.join(VIDEO_PAGE);
+            return if page.is_file() { Ok(page) } else {
+                Err(format!("The getting-started video is not in {} yet. It is made from your program by tools\\make_docs.bat \
+                    (tools/docs/make_docs.py) – see the README.", self.dir.join(VIDEO).display()))
+            };
+        }
         let name = file_name(code).ok_or_else(|| format!("There is no user manual for the language '{code}'"))?;
         let html = self.dir.join(format!("{code}.html"));
         if html.is_file() {
@@ -83,14 +94,18 @@ impl Manuals {
     /// A file of the HTML manuals: images/<name> or fonts/<name> (plain names only).
     fn asset(&self, rest: &str) -> Option<(PathBuf, &'static str)> {
         let (folder, name) = rest.split_once('/')?;
-        if !matches!(folder, "images" | "fonts") || name.is_empty() || name.starts_with('.')
+        if !matches!(folder, "images" | "fonts" | "video") || name.is_empty() || name.starts_with('.')
             || !name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')) {
             return None;
         }
-        let mime = match name.rsplit('.').next()?.to_ascii_lowercase().as_str() {
-            "jpg" | "jpeg" => "image/jpeg",
-            "png" => "image/png",
-            "woff2" => "font/woff2",
+        let ext = name.rsplit('.').next()?.to_ascii_lowercase();
+        let mime = match (folder, ext.as_str()) {
+            ("images", "jpg" | "jpeg") => "image/jpeg",
+            ("images", "png") => "image/png",
+            ("fonts", "woff2") => "font/woff2",
+            ("video", "mp4") => "video/mp4",
+            ("video", "vtt") => "text/vtt; charset=utf-8",
+            ("video", "html") => "text/html; charset=utf-8",
             _ => return None,
         };
         let path = self.dir.join(folder).join(name);
@@ -107,7 +122,8 @@ impl Manuals {
                 None => *port.insert(self.start_server()?),
             }
         };
-        open::that_detached(format!("http://127.0.0.1:{port}/manual/{code}"))
+        let page = if code == VIDEO { VIDEO_PAGE } else { code };
+        open::that_detached(format!("http://127.0.0.1:{port}/manual/{page}"))
             .map_err(|e| format!("Could not open the default browser: {e}"))
     }
 
@@ -122,7 +138,10 @@ impl Manuals {
                     let path = request.url().split('?').next().unwrap_or("").to_string();
                     let code = path.strip_prefix("/manual/").map(str::to_string); // <code>, images/…, fonts/…
                     let response = match (request.method(), code) {
-                        (Method::Get | Method::Head, Some(code)) => me.response(&code, request.method() == &Method::Head),
+                        (Method::Get | Method::Head, Some(code)) => {
+                            let range = request.headers().iter().find(|h| h.field.equiv("Range")).map(|h| h.value.as_str().to_string());
+                            me.response(&code, request.method() == &Method::Head, range.as_deref())
+                        }
                         _ => text_response(404, "Not found"),
                     };
                     let _ = request.respond(response);
@@ -134,14 +153,35 @@ impl Manuals {
 
     /// `rest` = a language code (the manual, with this installation's values filled in) or an
     /// images/ or fonts/ file of the HTML manuals. A missing manual gives a short HTML page that says so.
-    pub fn response(&self, rest: &str, head_only: bool) -> Response<std::io::Cursor<Vec<u8>>> {
+    /// `range`: the request's Range header (the video player seeks with it).
+    pub fn response(&self, rest: &str, head_only: bool, range: Option<&str>) -> Response<std::io::Cursor<Vec<u8>>> {
         let body = |b: Vec<u8>| if head_only { Vec::new() } else { b };
+        if rest == VIDEO {
+            return match self.path(VIDEO) {
+                // relative to …/manual/video → …/manual/video/getting_started.html (desktop and web alike)
+                Ok(_) => Response::from_data(Vec::new()).with_status_code(StatusCode(302))
+                    .with_header(header("Location", VIDEO_PAGE)),
+                Err(msg) => missing_page(&msg, head_only),
+            };
+        }
         if rest.contains('/') {
             return match self.asset(rest).and_then(|(p, mime)| std::fs::read(p).ok().map(|b| (b, mime))) {
-                Some((bytes, mime)) => Response::from_data(body(bytes))
-                    .with_header(header("Content-Type", mime))
-                    .with_header(header("Cache-Control", "max-age=3600"))
-                    .with_header(header("X-Content-Type-Options", "nosniff")),
+                Some((bytes, mime)) => {
+                    let total = bytes.len();
+                    let (status, part, content_range) = match range.and_then(|r| byte_range(r, total)) {
+                        Some((a, b)) => (206, bytes[a..=b].to_vec(), Some(format!("bytes {a}-{b}/{total}"))),
+                        None => (200, bytes, None),
+                    };
+                    let mut r = Response::from_data(body(part)).with_status_code(StatusCode(status))
+                        .with_header(header("Content-Type", mime))
+                        .with_header(header("Accept-Ranges", "bytes"))
+                        .with_header(header("Cache-Control", "max-age=3600"))
+                        .with_header(header("X-Content-Type-Options", "nosniff"));
+                    if let Some(cr) = content_range {
+                        r = r.with_header(header("Content-Range", &cr));
+                    }
+                    r
+                }
                 None => text_response(404, "Not found"),
             };
         }
@@ -168,20 +208,36 @@ impl Manuals {
                     .with_header(header("Cache-Control", "no-cache"))
                     .with_header(header("X-Content-Type-Options", "nosniff"))
             }
-            Err(message) => {
-                let page = format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>User manual not found</title></head>\
-                    <body style=\"font-family:sans-serif;margin:3em;max-width:44em\"><h2>Vision Studio – user manual not found</h2><p>{}</p></body></html>",
-                    escape(&message));
-                Response::from_data(if head_only { Vec::new() } else { page.into_bytes() })
-                    .with_header(header("Content-Type", "text/html; charset=utf-8"))
-                    .with_status_code(StatusCode(404))
-            }
+            Err(message) => missing_page(&message, head_only),
         }
     }
 }
 
 fn header(name: &str, value: &str) -> Header {
     Header::from_bytes(name.as_bytes(), value.as_bytes()).expect("valid header")
+}
+
+fn missing_page(message: &str, head_only: bool) -> Response<std::io::Cursor<Vec<u8>>> {
+    let page = format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Not found</title></head>\
+        <body style=\"font-family:sans-serif;margin:3em;max-width:44em\"><h2>Not found</h2><p>{}</p></body></html>",
+        escape(message));
+    Response::from_data(if head_only { Vec::new() } else { page.into_bytes() })
+        .with_header(header("Content-Type", "text/html; charset=utf-8"))
+        .with_status_code(StatusCode(404))
+}
+
+/// `bytes=a-b`, `bytes=a-`, `bytes=-n` → inclusive (a, b); None for anything else (then the whole file).
+fn byte_range(spec: &str, total: usize) -> Option<(usize, usize)> {
+    let (a, b) = spec.trim().strip_prefix("bytes=")?.split_once('-')?;
+    if total == 0 || b.contains(',') {
+        return None;
+    }
+    let (start, end) = match (a.trim(), b.trim()) {
+        ("", n) => { let n: usize = n.parse().ok()?; (total.saturating_sub(n), total - 1) }
+        (a, "") => (a.parse().ok()?, total - 1),
+        (a, b) => (a.parse().ok()?, b.parse::<usize>().ok()?.min(total - 1)),
+    };
+    (start <= end && start < total).then_some((start, end))
 }
 
 fn text_response(status: u16, text: &str) -> Response<std::io::Cursor<Vec<u8>>> {
@@ -214,16 +270,44 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&fill.replace("<\\/", "</")).unwrap();
         assert_eq!((v["exe"].as_str(), v["topic"].as_str(), v["branded"].as_bool()), (Some("CTP_UI"), Some("ctp"), Some(true)));
         let m = Manuals::with_fill(dir.clone(), fill.clone());
-        let r = m.response("en", false);
+        let r = m.response("en", false, None);
         assert_eq!(r.status_code(), StatusCode(200));
         let page = String::from_utf8(r.into_reader().into_inner()).unwrap();
         assert!(page.contains(&fill) && !page.contains(FILL_TOKEN), "{page}");
-        assert_eq!(m.response("images/a.jpg", false).status_code(), StatusCode(200));
+        assert_eq!(m.response("images/a.jpg", false, None).status_code(), StatusCode(200));
         for bad in ["images/../en.html", "images/", "other/a.jpg", "images/a.exe", "fonts/.x.woff2"] {
-            assert_eq!(m.response(bad, false).status_code(), StatusCode(404), "{bad}");
+            assert_eq!(m.response(bad, false, None).status_code(), StatusCode(404), "{bad}");
         }
         // the defaults: nothing filled in
         assert!(!fill_json("Vision Studio", "Camera Configuration Editor", None, "VisionStudio", "vision").contains("\"branded\":true"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn serves_the_getting_started_video_with_ranges() {
+        let dir = std::env::temp_dir().join(format!("vs-manual-video-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let m = Manuals::new(dir.clone());
+        let err = m.path(VIDEO).unwrap_err();
+        assert!(err.contains("make_docs"), "{err}");
+        assert_eq!(m.response(VIDEO, false, None).status_code(), StatusCode(404));
+
+        std::fs::create_dir_all(dir.join("video")).unwrap();
+        std::fs::write(dir.join(VIDEO_PAGE), "<video>").unwrap();
+        std::fs::write(dir.join("video").join("getting_started.mp4"), b"0123456789").unwrap();
+        let r = m.response(VIDEO, false, None);
+        assert_eq!(r.status_code(), StatusCode(302));
+        assert_eq!(m.response(VIDEO_PAGE, false, None).status_code(), StatusCode(200));
+        let full = m.response("video/getting_started.mp4", false, None);
+        assert_eq!((full.status_code(), full.data_length()), (StatusCode(200), Some(10)));
+        let part = m.response("video/getting_started.mp4", false, Some("bytes=2-5"));
+        assert_eq!(part.status_code(), StatusCode(206));
+        assert!(part.headers().iter().any(|h| h.field.equiv("Content-Range") && h.value.as_str() == "bytes 2-5/10"));
+        assert_eq!(part.into_reader().into_inner(), b"2345");
+        assert_eq!(byte_range("bytes=-3", 10), Some((7, 9)));
+        assert_eq!(byte_range("bytes=8-", 10), Some((8, 9)));
+        assert_eq!(byte_range("bytes=12-", 10), None);
+        assert_eq!(m.response("video/x.exe", false, None).status_code(), StatusCode(404));
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -234,14 +318,14 @@ mod tests {
         let m = Manuals::new(dir.clone());
         let err = m.path("en").unwrap_err();
         assert!(err.contains("en.html") && err.contains("Vision_Studio_User_Manual_EN.pdf") && err.contains("manual_dir"), "{err}");
-        assert_eq!(m.response("en", false).status_code(), StatusCode(404));
+        assert_eq!(m.response("en", false, None).status_code(), StatusCode(404));
 
         std::fs::write(dir.join("Vision_Studio_User_Manual_EN.pdf"), b"%PDF-1.7 test").unwrap();
         assert_eq!(m.path("en").unwrap(), dir.join("Vision_Studio_User_Manual_EN.pdf"));
-        let r = m.response("en", false);
+        let r = m.response("en", false, None);
         assert_eq!(r.status_code(), StatusCode(200));
         assert_eq!(r.data_length(), Some(13));
-        assert_eq!(m.response("xx", false).status_code(), StatusCode(404));
+        assert_eq!(m.response("xx", false, None).status_code(), StatusCode(404));
         std::fs::remove_dir_all(&dir).ok();
     }
 

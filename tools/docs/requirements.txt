@@ -1,0 +1,6 @@
+# tools/docs/make_docs.py: user manuals + getting-started video from your program
+playwright>=1.40      # then: python -m playwright install chromium
+markdown>=3.5
+pypdf>=4.0
+Pillow>=10.0
+imageio-ffmpeg>=0.4.9 # bundles ffmpeg (H.264 + subtitle tracks)

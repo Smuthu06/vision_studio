@@ -1,0 +1,199 @@
+{
+  "project": {
+    "author": "engineer_user",
+    "emailAddress": "engineer@company.com",
+    "version": "V.1.0.0",
+    "date": "01-01-2026",
+    "project": "Sample_CaptureMode",
+    "projectModes": [
+      {
+        "mode": "CaptureMode",
+        "features": [
+          "DataLogger",
+          "FaultInjection"
+        ]
+      }
+    ],
+    "cameraModels": [
+      {
+        "model": "ADAS_Camera_Model_A",
+        "packetFormat": "raw16",
+        "imager": "SENSOR_MODEL_X",
+        "operatingVoltage": 12,
+        "serializer": "SER_IC_PART_A",
+        "eeprom": {
+          "Lenght": 0,
+          "Address": []
+        },
+        "imagerAddress": 0,
+        "eepromHashRegAddress": 0,
+        "lenghtHash": 0,
+        "hw": [
+          {
+            "CaptureMode": {
+              "manufacture": "NationalInstruments",
+              "model": "NI1487",
+              "deserializer": "DES_IC_PART_B"
+            }
+          }
+        ],
+        "frameInformation": [
+          {
+            "virtualChannelNumber": 0,
+            "virtualChannelName": "Front",
+            "fps": {
+              "max": 30.1,
+              "min": 29.9
+            },
+            "frameOutput": [
+              {
+                "name": "Image",
+                "dataIdentifier": "0x2A",
+                "dataFormat": "raw16",
+                "xSize": 1824,
+                "ySize": 1536
+              },
+              {
+                "name": "Header",
+                "dataIdentifier": "0x12",
+                "dataFormat": "raw16",
+                "xSize": 1824,
+                "ySize": 2,
+                "embeddedLine": [
+                  {
+                    "lineNumber": 0,
+                    "tag_included": false,
+                    "byte_order": "Little Indian",
+                    "info": [
+                      {
+                        "name": "Frame Counter",
+                        "offset": 60,
+                        "length": 8,
+                        "Formula": ""
+                      },
+                      {
+                        "name": "Sensor Temperature",
+                        "offset": 6,
+                        "length": 1,
+                        "Formula": "x - 50"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "faultInjection": {
+          "reaction_analysis": [
+            {
+              "faultName": "I2C_Write_Readback",
+              "description": "A write to the serializer register must be read back unchanged within 100 ms",
+              "trigger": {
+                "source_worker": "I2C Worker",
+                "parameter_name": "Write_Payload",
+                "operator": "Equal to",
+                "value": "0x90,0x2E,0x0E",
+                "trigger_data": "0x90,0x2E,0x0E"
+              },
+              "expectation": {
+                "source_worker": "I2C Worker",
+                "parameter_name": "Read_Payload",
+                "operator": "Equal to",
+                "value": "0x90,0x2E,0x0E",
+                "timeout_ms": 100
+              }
+            },
+            {
+              "faultName": "Reg16_Write_FPS_Drop",
+              "description": "Writing the 16-bit sensor register must not drop the frame rate below 25 fps within 500 ms",
+              "trigger": {
+                "source_worker": "I2C Worker",
+                "parameter_name": "Write_Payload",
+                "operator": "Equal to",
+                "value": "0x6C,0x4D,0x25,0x0A",
+                "trigger_data": "0x6C,0x4D,0x25,0x0A\n0x6C,0x4D,0x26,0x01"
+              },
+              "expectation": {
+                "source_worker": "FM Worker",
+                "parameter_name": "FPS",
+                "operator": "Greater than",
+                "value": "25",
+                "timeout_ms": 500
+              }
+            },
+            {
+              "faultName": "Low_FPS_GPIO_Alarm",
+              "description": "When the frame rate falls below 30.1 fps the camera must raise its GPIO alarm within 200 ms",
+              "trigger": {
+                "source_worker": "FM Worker",
+                "parameter_name": "FPS",
+                "operator": "Less than",
+                "value": "30.1",
+                "trigger_data": ""
+              },
+              "expectation": {
+                "source_worker": "GPIO Worker",
+                "parameter_name": "GPIO_Monitor",
+                "operator": "Equal to",
+                "value": "1",
+                "timeout_ms": 200
+              }
+            }
+          ]
+        },
+        "i2c_monitoring": {
+          "register_monitor": [
+            {
+              "Mode": "Read",
+              "Slave Address": 81,
+              "Register(s)": [
+                0,
+                19
+              ],
+              "Mask": 8,
+              "Expectation": 8,
+              "Error String": "DES LINK LOCK STATUS ERR for Link A 0x0013[3]",
+              "Link Options": "Link A",
+              "Bit Mode": "16-Bit",
+              "Read Bytes": 1
+            }
+          ],
+          "error_count": [
+            {
+              "Mode": "Read",
+              "Slave Address": 81,
+              "Register(s)": [
+                0,
+                34
+              ],
+              "Mask": 0,
+              "Error Description": "DES DISPARITY ERRORS detected at Link A 0x22[7-0]",
+              "Link Options": "Link A"
+            }
+          ],
+          "temperature_monitor": [
+            {
+              "Mode": "Read",
+              "Slave Address": 53,
+              "Register(s)_IntegerBit": [
+                31,
+                64
+              ],
+              "Register(s)_FractionBit": [
+                31,
+                65
+              ],
+              "Min Limit": -40,
+              "Max Limit": 122,
+              "Value": 0,
+              "Description": "IMAGER SENSOR TEMP degC LinkA FAULT",
+              "Link Options": "Link A"
+            }
+          ]
+        }
+      }
+    ],
+    "schemaVersion": "1.0.0"
+  }
+}

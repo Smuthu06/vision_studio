@@ -14,7 +14,8 @@
  *   GET  /api/image?path=<file>             an image the backend saved (bmp/png/jpg/gif/webp), this PC only
  *   GET  /api/shm?sizes=WxH,…               live image (shared memory) as width, height (u32 LE) + RGBA, this PC only;
  *                                           the dev server reads the Linux stand-in file $VS_SHM_DIR or /dev/shm/<name>
- *   GET  /api/manual/<code>                 user manual: <code>.html (+ images/, fonts/), else the PDF
+ *   GET  /api/manual/<code>                 user manual: <code>.html (+ images/, fonts/), else the PDF;
+ *                                           /api/manual/video → video/getting_started.html
  *                                           ([app] manual_dir; falls back to docs/user manual/html)
  *
  * Folders come from the INI ([app] *_dir), resolved against the INI's folder:
@@ -231,11 +232,19 @@ export function benchApi(root: string): Plugin {
       if (p.startsWith("/api/manual/")) {
         if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "Method not allowed", "text/plain");
         const rest = decodeURIComponent(p.slice("/api/manual/".length));
-        const asset = rest.match(/^(images|fonts)\/([A-Za-z0-9_-][A-Za-z0-9._-]*\.(jpg|png|woff2))$/);
+        // Help › Getting started: the video made by tools/docs/make_docs.py
+        if (rest === "video") {
+          if (!fs.existsSync(path.join(cfg.manualDir, "video", "getting_started.html")))
+            return send(res, 404, `<!DOCTYPE html><meta charset="utf-8"><title>Not found</title><p style="font-family:sans-serif">The getting-started video is not in ${cfg.manualDir}/video yet. Make it with tools/docs/make_docs.py.`);
+          res.writeHead(302, { Location: "video/getting_started.html" });
+          return res.end();
+        }
+        const asset = rest.match(/^(images|fonts|video)\/([A-Za-z0-9_-][A-Za-z0-9._-]*\.(jpg|png|woff2|mp4|vtt|html))$/);
         if (asset) {
           const f = path.join(cfg.manualDir, asset[1], asset[2]);
           if (!fs.existsSync(f)) return send(res, 404, "Not found", "text/plain");
-          return send(res, 200, fs.readFileSync(f), { jpg: "image/jpeg", png: "image/png", woff2: "font/woff2" }[asset[3]] as string);
+          const types: Record<string, string> = { jpg: "image/jpeg", png: "image/png", woff2: "font/woff2", mp4: "video/mp4", vtt: "text/vtt; charset=utf-8", html: "text/html; charset=utf-8" };
+          return send(res, 200, fs.readFileSync(f), types[asset[3]]);
         }
         const manual = manualFor(rest);
         // the HTML manual as built (the program fills in its name, logo and topic; the dev server keeps the defaults)

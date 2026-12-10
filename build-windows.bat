@@ -187,10 +187,16 @@ if exist "config\branding\" xcopy /e /i /y /q "config\branding" "%OUT%\branding"
 copy /y "config\README-portable.txt" "%OUT%\README.txt" >nul
 rem User manuals for Help, User manual. INI: [app] manual_dir = manual
 if not exist "%OUT%\manual" mkdir "%OUT%\manual"
+rem A manual made for this program by tools\make_docs.bat (GENERATED.txt) is kept as it is
+if exist "%OUT%\manual\GENERATED.txt" (
+  echo manual\ was made for this program by tools\make_docs.bat: kept ^(delete manual\GENERATED.txt to use the generic manuals^)
+  goto :manual_done
+)
 rem HTML manuals: the program fills in the name, logo, exe/INI name and NATS topic of this build
 xcopy /e /i /y /q "docs\user manual\html" "%OUT%\manual" >nul || goto :fail
 rem older builds shipped PDFs with the default name; they would never be opened again
 if exist "%OUT%\manual\*.pdf" del /q "%OUT%\manual\*.pdf"
+:manual_done
 
 if exist "release\%EXE_NAME%-portable.zip" del /q "release\%EXE_NAME%-portable.zip"
 where powershell >nul 2>nul

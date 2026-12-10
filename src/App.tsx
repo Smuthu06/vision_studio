@@ -1484,13 +1484,13 @@ function Studio() {
           const r = e.currentTarget.getBoundingClientRect();
           const later = "Coming soon";
           setMenu({ x: r.right - 230, y: r.bottom + 4, minWidth: 230, items: [
-            { kind: "submenu", label: "User manual", icon: "book", hint: "PDF, opens in your browser", items: MANUALS.map((m) => ({
+            { kind: "submenu", label: "User manual", icon: "book", hint: "Opens in your browser", items: MANUALS.map((m) => ({
               label: m.label, hint: m.label === m.english ? undefined : m.english, onSelect: () => openUserManual(m.code),
             })) },
             { kind: "separator" },
             { label: "Info", icon: "info", hint: later, disabled: true, onSelect: () => {} },
             { label: "Support", icon: "lifebuoy", hint: later, disabled: true, onSelect: () => {} },
-            { label: "Getting started", icon: "flag", hint: later, disabled: true, onSelect: () => {} },
+            { label: "Getting started video", icon: "flag", hint: "Make a project and a tester, then run", onSelect: () => openUserManual("video") },
           ] });
         }}>
           <Icon name="help" />

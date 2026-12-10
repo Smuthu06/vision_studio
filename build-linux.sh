@@ -74,8 +74,12 @@ cp config/branding.ini "$OUT/branding.ini"
 [ -d config/branding ] && cp -r config/branding "$OUT/"
 # user manuals (Help > User manual); [app] manual_dir = manual
 mkdir -p "$OUT/manual"
-cp -r "docs/user manual/html/." "$OUT/manual/"   # HTML manuals; the program fills in name, logo, topic
-rm -f "$OUT/manual/"*.pdf
+if [ -f "$OUT/manual/GENERATED.txt" ]; then
+  echo "manual/ was made for this program by tools/docs/make_docs.py: kept (delete manual/GENERATED.txt to use the generic manuals)"
+else
+  cp -r "docs/user manual/html/." "$OUT/manual/"   # HTML manuals; the program fills in name, logo, topic
+  rm -f "$OUT/manual/"*.pdf
+fi
 
 cat <<EOF
 

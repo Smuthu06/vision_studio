@@ -6,7 +6,9 @@ Needs a running Vision Studio with a test bench and the fake NATS backend, e.g.:
     VS_INI=<bench>/tools/vision_studio/vision-studio.ini npx vite preview --port 18820
       (the INI's [nats] url = nats://127.0.0.1:14230)
 
-    python "docs/user manual/source/screenshots.py" http://127.0.0.1:18820/ "docs/user manual/source/images"
+    python "docs/user manual/source/screenshots.py" http://127.0.0.1:18820/ "docs/user manual/source/images" [<grab folder>]
+
+tools/docs/make_docs.py runs it against the program you built (with your branding).
 
 The bench needs the e2e fixtures plus Sample_CaptureMode / Sample_PassthroughMode projects and
 testers (see the README of this folder).
@@ -17,6 +19,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 URL, OUT = sys.argv[1], sys.argv[2]
+GRABS = sys.argv[3] if len(sys.argv) > 3 else "/tmp/vs_grabs"   # where the (fake) backend "saves" images
 ERRORS: list = []
 
 
@@ -172,14 +175,6 @@ with sync_playwright() as p:
     page.wait_for_function("() => (document.querySelector('[data-testid=frame-info]')?.innerText ?? '').includes('Frame_Counter')", timeout=10000)
     dismiss_toasts(page)
     shot(page, "21_run_camera_status")
-    page.locator(".run-page", has_text="Pulse").click()
-    page.locator("select[aria-label='Pulse mode']").select_option("Continuous")
-    for bit in ("0", "3"):
-        page.locator("label.oe-bit", has_text=bit).first.click()
-    page.get_by_test_id("pulse-update").click()
-    page.wait_for_selector("[data-testid=badge-pulse-config].on")
-    shot(page, "23_run_camera_pulse")
-    page.locator(".run-page", has_text="Status").click()
     row(page, "SI0 – CH0_In").click()
     page.locator(".run-page", has_text="Status").click()
     page.locator("select[aria-label='I2C text file']").select_option("front_init.txt")
@@ -199,7 +194,7 @@ with sync_playwright() as p:
     # ---- virtual channel: Image Display, Embedded Line Info, Frame Analysis
     row(page, "CH0_VC0").click()
     page.locator(".run-page", has_text="Image Display").click()
-    page.get_by_label("Folder the backend saves the images in").fill("/tmp/vs_grabs")
+    page.get_by_label("Folder the backend saves the images in").fill(GRABS)
     page.get_by_test_id("save-image").click()
     page.wait_for_function("() => /\\d+ × \\d+ px/.test(document.querySelector('[data-testid=viewer-status]').innerText)", timeout=10000)
     page.get_by_role("button", name="Crosshair").click()
@@ -217,6 +212,31 @@ with sync_playwright() as p:
     page.locator(".mini-chart").first.locator("svg").hover(position={"x": 420, "y": 80})
     dismiss_toasts(page)
     shot(page, "28_run_vc_frames")
+    page.locator(".tb", has_text="Stop").click()
+    page.wait_for_selector(".tb:has-text('Start')")
+
+    # ---- Pulse: CaptureMode cameras only (the PassthroughMode sample has none)
+    page.locator(".tb", has_text="File").click()
+    page.locator(".menu .menu-item", has_text="Close").first.click()
+    page.locator(".start-card[data-kind=tester] .start-file", has_text="Sample_CaptureMode_Tester_v1.0.0.json").click()
+    page.wait_for_selector(".tree-row:has-text('Sample_CaptureMode_Tester')")
+    dismiss_toasts(page)
+    page.locator(".tb", has_text="Start").click()
+    page.wait_for_selector(".tb:has-text('Stop')")
+    hide = page.locator(".btn[title='Hide panel']")
+    if hide.count():
+        hide.click()
+    row(page, "Front_Camera").click()
+    page.locator(".btn", has_text="Connect All").click()
+    page.wait_for_selector("[data-testid=badge-connected].on")
+    page.locator(".run-page", has_text="Pulse").click()
+    page.locator("select[aria-label='Pulse mode']").select_option("Continuous")
+    for bit in ("0", "3"):
+        page.locator("label.oe-bit", has_text=bit).first.click()
+    page.get_by_test_id("pulse-update").click()
+    page.wait_for_selector("[data-testid=badge-pulse-config].on")
+    dismiss_toasts(page)
+    shot(page, "23_run_camera_pulse")
     page.locator(".tb", has_text="Stop").click()
     print("page errors:", errors)
     b.close()

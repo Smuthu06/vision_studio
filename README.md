@@ -11,17 +11,44 @@ point. On a leaf node it also offers its parent's additions, for example *Add Vi
 Channel* on `VC0`. Every edit
 is validated live. **Save** writes JSON that follows the camera project schema.
 
-**User manual:** PDFs in English, Simplified Chinese, German, Brazilian Portuguese and Mexican
-Spanish are in [`docs/user manual`](docs/user%20manual/README.md). In the app, the **Help** button
-(next to Details) › **User manual** › language opens one in the default web browser:
-* **Desktop mode:** a loopback-only server, started on first use on a random port, serves the PDF,
-  and the default browser opens it. Opening the file directly would start the default *PDF* program,
-  which isn't necessarily a browser.
+**User manual:** in English, Simplified Chinese, German, Brazilian Portuguese and Mexican
+Spanish, in [`docs/user manual`](docs/user%20manual/README.md) (HTML, with PDFs). In the app, the
+**Help** button (next to Details) › **User manual** › language opens one in the default web browser,
+with this program's name, logo, exe/INI name and NATS topic filled in:
+* **Desktop mode:** a loopback-only server, started on first use on a random port, serves the manual,
+  and the default browser opens it.
 * **Web mode and `npm run dev`:** a new tab on `/api/manual/<language>`.
 
-The PDFs are read from `[app] manual_dir` (default `manual` next to the INI). The build scripts and
-the installer copy them there; the dev server falls back to `docs/user manual`. *Info*, *Support*
-and *Getting started* in the Help menu are placeholders for now.
+The manuals are read from `[app] manual_dir` (default `manual` next to the INI). The build scripts and
+the installer copy them there; the dev server falls back to `docs/user manual/html`. **Help ›
+Getting started video** opens `manual\video\getting_started.html` (see below). *Info* and *Support*
+in the Help menu are placeholders for now.
+
+**Manuals and getting-started video made from your program.** After building (with your
+`branding.ini`), run
+
+```bat
+tools\make_docs.bat                          :: the newest exe in release\
+tools\make_docs.bat --exe D:\CTP\CTP_UI.exe   :: or a given one
+```
+
+(Linux/macOS: `pip install -r tools/docs/requirements.txt`, `python -m playwright install chromium`,
+`python3 tools/docs/make_docs.py`.) It starts your exe in web mode against the fake backend
+(`e2e/fake_nats.py`, on the NATS topic from the exe's INI) on a sample bench, and then:
+
+* takes every screenshot of the manual from your program, so they show your name and logo;
+* builds the manuals (HTML + PDF, 5 languages) with your name, exe name and topic in the text;
+* records the **getting-started video**: create a project (modes, camera model, hardware, virtual
+  channel), save it, create a tester for it (camera model, channel, virtual channel), save, Start,
+  Connect, run, the live image, Stop. One MP4 with **5 subtitle tracks** (English is the default;
+  pick another in the player's CC menu or in VLC), SRT/VTT files, and `getting_started.html`, a
+  player page with a language menu and chapters;
+* writes it all to the exe's `manual\` folder (`--out` for another). `manual\GENERATED.txt` marks
+  it, and a rebuild with `build-windows.bat` / `build-linux.sh` keeps it instead of copying the
+  generic manuals. Options: `--langs en de`, `--skip-video`, `--skip-manual`, `--skip-pdf`, `--keep`.
+
+It takes about 5 minutes. Needs Python 3.10+, Node.js (`npm install` once, for the fonts) and an
+internet connection the first time (packages and Chromium). Nothing is sent to a real backend.
 
 ## Why this stack
 
@@ -184,7 +211,7 @@ tester_dir = configurations/tester_configuration     ; where Save writes tester 
 bitfile_dir = configurations/fpga_bitfile           ; *.lvbitx offered as Bit File (read only)
 datalogger_dir = configurations/datalogger_configuration ; *.json offered as Datalogger Configuration (read only)
 i2c_dir = configurations/i2c_configuration           ; *.txt offered as I2C Initialisation File (read only)
-manual_dir = manual                                        ; user manual PDFs for Help › User manual
+manual_dir = manual                                        ; user manuals (+ video/) for the Help menu
 
 [desktop]
 width = 1440

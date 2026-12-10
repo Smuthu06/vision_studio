@@ -47,7 +47,8 @@ pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<St
                     // read-only documentation: served to every PC that can open the editor
                     let head = request.method() == &Method::Head;
                     let response = if head || request.method() == &Method::Get {
-                        manuals.response(code, head)
+                        let range = request.headers().iter().find(|h| h.field.equiv("Range")).map(|h| h.value.as_str().to_string());
+                        manuals.response(code, head, range.as_deref())
                     } else {
                         Response::from_data(b"Method not allowed".to_vec()).with_status_code(StatusCode(405))
                     };
