@@ -241,7 +241,8 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
             body = json.dumps({"code": 500, "data": {"status": "camera not found"}})
         else:
             for n in names:
-                streaming[(p.get("cameraModels", ""), n)] = {"counter": 0, "vcs": known.get((p.get("cameraModels", ""), n), [0])}
+                streaming[(p.get("cameraModels", ""), n)] = {"counter": 0, "t0": time.monotonic(),
+                                                             "vcs": known.get((p.get("cameraModels", ""), n), [0])}
             data = {"cameraModels": p.get("cameraModels"), "channelNames": names, "status": "connected",
                     "first frame": [round(123.94 + 0.09 * i, 2) for i in range(len(names))]}
             body = '{"code":200,{"data":' + json.dumps(data) + "}}"   # malformed, as in the specification
@@ -497,7 +498,8 @@ async def publish_frames():
     while True:
         await asyncio.sleep(1 / 30)
         for (cam, ch), st in list(streaming.items()):
-            st["counter"] += 1
+            # from the time since connect: 30 frames a second also where the timer is coarse (Windows: ~15.6 ms)
+            st["counter"] = max(st["counter"] + 1, int((time.monotonic() - st.get("t0", time.monotonic())) * 30))
             msg = {"cameraModel": cam, "channel": ch, "FrameInfo": [
                 {"vc": vc, "fps": round(29.9 + (st["counter"] % 5) * 0.03, 2), "frameCounter": st["counter"], "imageWidth": 1920,
                  "imageHeight": 1563, "FrameDropCounter": 0, "BitRate": 1.0789} for vc in st["vcs"]]}
