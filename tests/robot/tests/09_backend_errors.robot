@@ -29,9 +29,20 @@ Refused Requests Fail The Keyword
 
 A Refusal Can Be Checked Instead
     [Setup]    Fake Backend Mode    error
-    ${reply} =    Send Backend Request    vision.channel.getVoltage
+    ${reply} =    Send Backend Request    %s.channel.getVoltage
     ...    {"cameraModel":"${CAMERA}","channelName":"${CHANNEL}"}    expect_success=${FALSE}
     Reply Should Fail    ${reply}    no power supply
+
+Subjects Use The Topic Of The Configuration File
+    [Documentation]    %s is replaced with [Topic Name] topic (or -v TOPIC); vision.… gets its first word replaced.
+    ${topic} =    Get Subject    %s
+    IF    $TOPIC    Should Be Equal    ${topic}    ${TOPIC}
+    ${sent} =    Get Subject    %s.channel.connect
+    Should Be Equal    ${sent}    ${topic}.channel.connect
+    ${same} =    Get Subject    vision.channel.connect
+    Should Be Equal    ${same}    ${sent}
+    ${frame_info} =    Get Subject    %s.frameInfo.${CAMERA}.${CHANNEL}
+    Should Be Equal    ${frame_info}    ${topic}.frameInfo.${CAMERA}.${CHANNEL}
 
 Unhealthy Backend Is Detected
     [Setup]    Fake Backend Mode    error
@@ -41,7 +52,7 @@ No Reply Times Out
     [Setup]    Fake Backend Mode    silent
     Connect To Backend    timeout=1s
     Run Keyword And Expect Error    No reply on *within 1 s    Get Backend Health
-    [Teardown]    Connect To Backend    timeout=${TIMEOUT}
+    [Teardown]    Connect To Bench
 
 
 *** Keywords ***

@@ -4,6 +4,9 @@
     Library    VisionBackend    ini=C:/CTP/CTP_UI.ini        # NATS url, timeout and topic from the program's INI
     Library    VisionBackend    url=nats://10.0.0.5:4222    topic=vision    timeout=10
 
+Every subject is written %s.<name> (%s.channel.connect); %s is the topic from the configuration
+file ([Topic Name] topic), as in Vision Studio.
+
 Needs ``pip install -r tests/robot/requirements.txt`` (robotframework, nats-py).
 """
 from __future__ import annotations
@@ -34,7 +37,7 @@ except ImportError:  # used outside Robot (unit tests, scripts)
 
 __version__ = "1.0.0"
 
-LOGICAL = "vision"   # subjects are written with this first word; it is replaced with the topic
+LOGICAL = "vision"   # the default topic; also accepted as the first word of a subject (vision.channel.connect)
 BAD_WORDS = {"error", "failed", "fail", "nok", "rejected", "invalid", "disconnected", "not connected"}
 
 
@@ -125,14 +128,26 @@ class VisionBackend:
 
     = Connection =
     The library connects on the first keyword that needs the backend, with the ``url``, ``topic``
-    and ``timeout`` given at import, or read from the program's INI (``ini=``):
-    ``[nats] url``, ``[nats] timeout_ms`` and ``[Topic Name] topic``. `Connect To Backend` connects
-    explicitly (e.g. to another bench).
+    and ``timeout`` given at import or read from the configuration file (``ini=``, see below).
+    `Connect To Backend` connects explicitly (e.g. to another bench, or with another file).
 
-    = Subjects =
-    Subjects are written as in the specification, with ``vision`` as the first word:
-    ``vision.channel.connect``. That word is replaced with the topic, as Vision Studio does: with
-    ``topic=xyz`` the request goes to ``xyz.channel.connect``.
+    = Subjects and the configuration file =
+    Subjects are written ``%s.<name>``, e.g. ``%s.channel.connect``; ``%s`` is replaced with the
+    topic, as Vision Studio does with ``[Topic Name] topic``: with ``topic = xyz`` the request goes
+    to ``xyz.channel.connect``. The topic, the NATS server and the timeout come from a configuration
+    file in the format of the program's INI (the program's own INI works too):
+
+    | [nats]
+    | url = nats://127.0.0.1:4222
+    | timeout_ms = 10000
+    |
+    | [Topic Name]
+    | topic = vision
+
+    Give it at import (``ini=``) or to `Connect To Backend` (``ini=``). ``url``, ``topic`` and
+    ``timeout`` given as arguments win over the file. `Send Backend Request` takes any subject
+    written the same way: ``%s.channel.getVoltage``. ``vision.channel.getVoltage`` is accepted
+    too (its first word is replaced).
 
     = Success rules =
     Every request keyword fails when the backend refuses, by Vision Studio's rules: a numeric
@@ -151,10 +166,14 @@ class VisionBackend:
     Malformed replies of the specification (``{"code":200,{"data":{…}}}``) are read too.
     """
 
-    def __init__(self, url: str = "nats://127.0.0.1:4222", topic: str = LOGICAL, timeout: Any = 10, ini: str | None = None):
-        self.url, self.topic, self.timeout = url, topic, _seconds(timeout)
+    def __init__(self, url: str | None = None, topic: str | None = None, timeout: Any = None, ini: str | None = None):
+        self.url, self.topic, self.timeout = "nats://127.0.0.1:4222", LOGICAL, 10.0
         if ini:
-            self._read_ini(ini)
+            self._read_ini(ini)   # the configuration file first; arguments win
+        self.url = url or self.url
+        self.topic = topic or self.topic
+        if timeout not in (None, ""):
+            self.timeout = _seconds(timeout)
         self._check_topic(self.topic)
         self._loop = asyncio.new_event_loop()
         threading.Thread(target=self._loop.run_forever, name="vision-nats", daemon=True).start()
@@ -162,9 +181,9 @@ class VisionBackend:
 
     # ------------------------------------------------------------------------ plumbing
     def _read_ini(self, path: str) -> None:
-        cp = configparser.ConfigParser(inline_comment_prefixes=(";", "#"), strict=False, interpolation=None)
+        cp = configparser.ConfigParser(inline_comment_prefixes=(";", "#"), strict=False, interpolation=None, allow_no_value=True)
         if not cp.read(path, encoding="utf-8-sig"):
-            raise AssertionError(f"INI not found: {path}")
+            raise AssertionError(f"Configuration file not found: {path}")
         sections = {s.lower(): s for s in cp.sections()}
         get = lambda sec, key: cp.get(sections[sec], key, fallback=None) if sec in sections else None  # noqa: E731
         self.url = get("nats", "url") or self.url
@@ -178,7 +197,10 @@ class VisionBackend:
             raise AssertionError(f"Invalid topic '{topic}': one word of letters, digits, - or _ (e.g. vision)")
 
     def _wire(self, subject: str) -> str:
-        """vision.channel.connect → <topic>.channel.connect; channel.connect works as well."""
+        """%s.channel.connect → <topic>.channel.connect. Also accepted: vision.channel.connect (first word
+        replaced, as Vision Studio does) and channel.connect (topic added)."""
+        if "%s" in subject:
+            return subject.replace("%s", self.topic)
         rest = subject[len(LOGICAL) + 1:] if subject.startswith(LOGICAL + ".") else subject
         return f"{self.topic}.{rest}"
 
@@ -237,21 +259,36 @@ class VisionBackend:
 
     # ------------------------------------------------------------------------ connection
     @keyword
-    def connect_to_backend(self, url: str | None = None, topic: str | None = None, timeout: Any = None):
-        """Connects to the NATS server (closing an earlier connection). Arguments left out keep their value.
+    def connect_to_backend(self, url: str | None = None, topic: str | None = None, timeout: Any = None, ini: str | None = None):
+        """Connects to the NATS server (closing an earlier connection to another server).
 
+        ``ini``: a configuration file (``[nats] url``, ``[nats] timeout_ms``, ``[Topic Name] topic``),
+        e.g. the program's INI. ``url``, ``topic`` and ``timeout`` win over the file; what is left
+        out keeps its value.
+
+        | Connect To Backend | ini=D:/CTP/CTP_UI.ini |
         | Connect To Backend | nats://10.0.0.5:4222 | topic=bench2 |
         """
+        old_url = self.url
+        if ini:
+            self._read_ini(ini)
         if topic:
-            self._check_topic(topic)
             self.topic = topic
+        self._check_topic(self.topic)
         if timeout not in (None, ""):
             self.timeout = _seconds(timeout)
-        if url and url != self.url:
-            self.disconnect_from_backend()
+        if url:
             self.url = url
+        if self.url != old_url:
+            self.disconnect_from_backend()
         self._run(self._connect())
-        logger.info(f"Connected to {self.url}, topic '{self.topic}', timeout {self.timeout:g} s")
+        logger.info(f"Connected to {self.url}, topic '{self.topic}' (%s.channel.connect → {self._wire('%s.channel.connect')}), "
+                    f"timeout {self.timeout:g} s")
+
+    @keyword
+    def get_subject(self, subject: str) -> str:
+        """The subject as sent: ``%s.channel.connect`` → ``xyz.channel.connect`` with topic ``xyz``."""
+        return self._wire(subject)
 
     @keyword
     def disconnect_from_backend(self):
@@ -289,7 +326,7 @@ class VisionBackend:
     # ------------------------------------------------------------------------ start / stop / health
     @keyword
     def load_tester_config(self, json_path: str, timeout: Any = None) -> Any:
-        """Loads a tester configuration on the backend (``vision.loadTesterConfig``), as Start does.
+        """Loads a tester configuration on the backend (``%s.loadTesterConfig``), as Start does.
 
         ``json_path`` is the tester JSON file; its content is sent exactly as saved.
 
@@ -307,23 +344,23 @@ class VisionBackend:
             raise AssertionError(f"{path.name} is not a tester configuration (no 'cameraTester')")
         if raw.startswith(b"\xef\xbb\xbf"):
             raw = raw[3:]
-        return self._send("vision.loadTesterConfig", raw=raw, timeout=timeout)
+        return self._send("%s.loadTesterConfig", raw=raw, timeout=timeout)
 
     @keyword
     def stop_tester(self) -> Any:
-        """Stops the running tester (``vision.stop``), as the Stop button does."""
-        return self._send("vision.stop", {})
+        """Stops the running tester (``%s.stop``), as the Stop button does."""
+        return self._send("%s.stop", {})
 
     @keyword
     def close_backend(self) -> Any:
-        """Closes the backend application (``vision.close``), as closing Vision Studio does."""
-        return self._send("vision.close", {})
+        """Closes the backend application (``%s.close``), as closing Vision Studio does."""
+        return self._send("%s.close", {})
 
     @keyword
     def get_backend_health(self) -> dict:
-        """Returns the health check reply (``vision.healthCheck``):
+        """Returns the health check reply (``%s.healthCheck``):
         ``{"application_active": true, "healthy": true, "timestamp": "…"}``."""
-        return self._send("vision.healthCheck", {}, expect_success=False)
+        return self._send("%s.healthCheck", {}, expect_success=False)
 
     @keyword
     def backend_should_be_healthy(self):
@@ -350,14 +387,14 @@ class VisionBackend:
     # ------------------------------------------------------------------------ camera model › status
     @keyword
     def connect_channels(self, camera_model: str, *channels: str) -> dict:
-        """Connects channels of a camera model (``vision.channel.connect``), as Connect / Connect All.
+        """Connects channels of a camera model (``%s.channel.connect``), as Connect / Connect All.
 
         Returns the first frame time (ms) by channel.
         | &{first} = | Connect Channels | Front_Camera | Front | Rear |
         """
         if not channels:
             raise AssertionError("Give at least one channel")
-        reply = self._send("vision.channel.connect", {"cameraModels": camera_model, "channelNames": list(channels)})
+        reply = self._send("%s.channel.connect", {"cameraModels": camera_model, "channelNames": list(channels)})
         d = self._data(reply)
         names = d.get("channelNames") if isinstance(d.get("channelNames"), list) else list(channels)
         times = d.get("first frame", [])
@@ -369,31 +406,31 @@ class VisionBackend:
 
     @keyword
     def start_logging(self, camera_model: str):
-        """``vision.logging.startStop`` with ``Action`` ``start``."""
-        return self._logging(camera_model, "vision.logging.startStop", "start")
+        """``%s.logging.startStop`` with ``Action`` ``start``."""
+        return self._logging(camera_model, "%s.logging.startStop", "start")
 
     @keyword
     def stop_logging(self, camera_model: str):
-        """``vision.logging.startStop`` with ``Action`` ``stop``."""
-        return self._logging(camera_model, "vision.logging.startStop", "stop")
+        """``%s.logging.startStop`` with ``Action`` ``stop``."""
+        return self._logging(camera_model, "%s.logging.startStop", "stop")
 
     @keyword
     def pause_logging(self, camera_model: str):
-        """``vision.logging.pauseResume`` with ``Action`` ``pause``."""
-        return self._logging(camera_model, "vision.logging.pauseResume", "pause")
+        """``%s.logging.pauseResume`` with ``Action`` ``pause``."""
+        return self._logging(camera_model, "%s.logging.pauseResume", "pause")
 
     @keyword
     def resume_logging(self, camera_model: str):
-        """``vision.logging.pauseResume`` with ``Action`` ``resume``."""
-        return self._logging(camera_model, "vision.logging.pauseResume", "resume")
+        """``%s.logging.pauseResume`` with ``Action`` ``resume``."""
+        return self._logging(camera_model, "%s.logging.pauseResume", "resume")
 
     @keyword
     def set_continuous_monitoring(self, camera_model: str, state: bool, *channels: str) -> list:
-        """Starts (``state=True``) or stops continuous I2C monitoring (``vision.channel.i2cCheck``), one request per channel.
+        """Starts (``state=True``) or stops continuous I2C monitoring (``%s.channel.i2cCheck``), one request per channel.
 
         | Set Continuous Monitoring | Front_Camera | ${TRUE} | Front | Rear |
         """
-        return [self._send("vision.channel.i2cCheck", {"cameraModel": camera_model, "channel": ch, "state": bool(state)})
+        return [self._send("%s.channel.i2cCheck", {"cameraModel": camera_model, "channel": ch, "state": bool(state)})
                 for ch in channels]
 
     # ------------------------------------------------------------------------ pulse (CaptureMode)
@@ -401,7 +438,7 @@ class VisionBackend:
     def set_pulse_configuration(self, camera_model: str, channel: str, t_high: int = 10000, t_low: int = 32330,
                                 pulse_mode: str = "Continuous", serdes_id: str = "None", gpio: int = 0,
                                 output_enable: Any = "") -> Any:
-        """Sends the pulse configuration (``vision.set.pulse.configuration``); fails unless ``"Valid Config": true``.
+        """Sends the pulse configuration (``%s.set.pulse.configuration``); fails unless ``"Valid Config": true``.
 
         ``t_high`` / ``t_low`` in 0.1 µs (10000 = 1 ms). ``pulse_mode``: ``Continuous`` or ``Forward_PXI_Trig``.
         ``output_enable``: the enabled outputs 0–11, as a list or text (``0,3``), or 12 booleans.
@@ -424,24 +461,24 @@ class VisionBackend:
                                                    "GPIO_Settings": {"SERDES_ID": serdes_id, "GPIO": int(gpio), "Output_Enable": bits},
                                                    "Pulse_Mode": pulse_mode},
                    "Cluster": {"cameraModel": camera_model, "channelName": channel}}
-        return self._send("vision.set.pulse.configuration", payload)
+        return self._send("%s.set.pulse.configuration", payload)
 
     @keyword
     def start_pulse(self, camera_model: str, channel: str):
-        """``vision.start.pulse``."""
-        return self._send("vision.start.pulse", {"cameraModel": camera_model, "channelName": channel})
+        """``%s.start.pulse``."""
+        return self._send("%s.start.pulse", {"cameraModel": camera_model, "channelName": channel})
 
     @keyword
     def stop_pulse(self, camera_model: str, channel: str):
-        """``vision.stop.pulse``."""
-        return self._send("vision.stop.pulse", {"cameraModel": camera_model, "channelName": channel})
+        """``%s.stop.pulse``."""
+        return self._send("%s.stop.pulse", {"cameraModel": camera_model, "channelName": channel})
 
     # ------------------------------------------------------------------------ frame analysis worker
     @keyword
     def get_frame_errors(self, camera_model: str, channel: str, option: str = "500") -> list:
-        """The frame errors of a channel (``vision.errorInfo.frameErrorMonitoring``): the ``Reply Data`` rows
+        """The frame errors of a channel (``%s.errorInfo.frameErrorMonitoring``): the ``Reply Data`` rows
         ``{"timeStamp", "Error", "Message"}``."""
-        reply = self._send("vision.errorInfo.frameErrorMonitoring", {"cameraModel": camera_model, "channel": channel, "option": str(option)})
+        reply = self._send("%s.errorInfo.frameErrorMonitoring", {"cameraModel": camera_model, "channel": channel, "option": str(option)})
         rows = reply.get("Reply Data") if isinstance(reply, dict) else None
         if not isinstance(rows, list):
             raise AssertionError(f"The reply has no 'Reply Data' list: {_short(reply)}")
@@ -450,7 +487,7 @@ class VisionBackend:
     # ------------------------------------------------------------------------ reaction FuSa
     @keyword
     def check_fusa(self, camera_model: str, channel: str, rule: Any, expected_status: str = "passed") -> dict:
-        """Runs a reaction FuSa check (``vision.channel.fusaCheck``) and checks its status.
+        """Runs a reaction FuSa check (``%s.channel.fusaCheck``) and checks its status.
 
         ``rule``: the reaction analysis rule as saved in the tester (a dictionary, JSON text or a JSON file).
         ``expected_status``: ``passed`` (default), ``failed``, or ``any``. Returns the reply
@@ -459,7 +496,7 @@ class VisionBackend:
         | Should Be True | ${r}[fusa_time] < 30 |
         """
         cfg = _json_arg(rule, "FuSa rule")
-        reply = self._send("vision.channel.fusaCheck", {"reaction_analyzer_config": cfg, "channelName": channel, "cameraModel": camera_model},
+        reply = self._send("%s.channel.fusaCheck", {"reaction_analyzer_config": cfg, "channelName": channel, "cameraModel": camera_model},
                            expect_success=False)
         if not isinstance(reply, dict):
             raise AssertionError(f"Unexpected FuSa reply: {_short(reply)}")
@@ -474,19 +511,19 @@ class VisionBackend:
     # ------------------------------------------------------------------------ fault injection (PassthroughMode)
     @keyword
     def set_embedded_line_fault(self, camera_model: str, fault: Any, enable: bool = True) -> Any:
-        """Enables or disables an embedded line fault (``vision.faultInjection.setEmbeddedLineFault``).
+        """Enables or disables an embedded line fault (``%s.faultInjection.setEmbeddedLineFault``).
 
         ``fault``: the fault as in the project (dictionary, JSON text or JSON file).
         """
-        return self._send("vision.faultInjection.setEmbeddedLineFault",
+        return self._send("%s.faultInjection.setEmbeddedLineFault",
                           {"cameraModel": camera_model, "fault": _json_arg(fault, "fault"), "enableFault": bool(enable)})
 
     @keyword
     def set_i2c_faults(self, camera_model: str, faults: Any, enable: bool = True) -> Any:
-        """Enables or disables I2C faults (``vision.faultInjection.setI2CFault``). ``faults``: a list (or one fault),
+        """Enables or disables I2C faults (``%s.faultInjection.setI2CFault``). ``faults``: a list (or one fault),
         as JSON text or a JSON file."""
         f = _json_arg(faults, "faults")
-        return self._send("vision.faultInjection.setI2CFault",
+        return self._send("%s.faultInjection.setI2CFault",
                           {"cameraModel": camera_model, "fault": f if isinstance(f, list) else [f], "enableFault": bool(enable)})
 
     # ------------------------------------------------------------------------ channel › status
@@ -495,42 +532,42 @@ class VisionBackend:
 
     @keyword
     def get_first_frame_time(self, camera_model: str, channel: str) -> float:
-        """First valid frame time in ms (``vision.channel.getFirstFrame``)."""
-        return self._number(self._send("vision.channel.getFirstFrame", self._cc(camera_model, channel)), "first frame")
+        """First valid frame time in ms (``%s.channel.getFirstFrame``)."""
+        return self._number(self._send("%s.channel.getFirstFrame", self._cc(camera_model, channel)), "first frame")
 
     @keyword
     def enable_camera_power(self, camera_model: str, channel: str) -> str:
-        """``vision.channel.powerEnable``; returns the backend's response text."""
-        return str(self._data(self._send("vision.channel.powerEnable", self._cc(camera_model, channel))).get("response", ""))
+        """``%s.channel.powerEnable``; returns the backend's response text."""
+        return str(self._data(self._send("%s.channel.powerEnable", self._cc(camera_model, channel))).get("response", ""))
 
     @keyword
     def disable_camera_power(self, camera_model: str, channel: str) -> str:
-        """``vision.channel.powerDisable``; returns the backend's response text."""
-        return str(self._data(self._send("vision.channel.powerDisable", self._cc(camera_model, channel))).get("response", ""))
+        """``%s.channel.powerDisable``; returns the backend's response text."""
+        return str(self._data(self._send("%s.channel.powerDisable", self._cc(camera_model, channel))).get("response", ""))
 
     @keyword
     def get_voltage(self, camera_model: str, channel: str) -> float:
-        """Camera supply voltage in V (``vision.channel.getVoltage``)."""
-        return self._number(self._send("vision.channel.getVoltage", self._cc(camera_model, channel)), "voltage")
+        """Camera supply voltage in V (``%s.channel.getVoltage``)."""
+        return self._number(self._send("%s.channel.getVoltage", self._cc(camera_model, channel)), "voltage")
 
     @keyword
     def get_current(self, camera_model: str, channel: str) -> float:
-        """Camera current in A (``vision.channel.getCurrent``)."""
-        return self._number(self._send("vision.channel.getCurrent", self._cc(camera_model, channel)), "current")
+        """Camera current in A (``%s.channel.getCurrent``)."""
+        return self._number(self._send("%s.channel.getCurrent", self._cc(camera_model, channel)), "current")
 
     @keyword
     def send_i2c_file(self, camera_model: str, channel: str, filepath: str, timeout: Any = None) -> list:
-        """Sends an I2C script (``vision.channel.sendI2CFile``); fails unless ``completed``. Returns ``Response`` (bytes).
+        """Sends an I2C script (``%s.channel.sendI2CFile``); fails unless ``completed``. Returns ``Response`` (bytes).
 
         ``filepath`` is the path **on the backend PC**.
         """
-        reply = self._send("vision.channel.sendI2CFile", {**self._cc(camera_model, channel), "filepath": filepath}, timeout=timeout)
+        reply = self._send("%s.channel.sendI2CFile", {**self._cc(camera_model, channel), "filepath": filepath}, timeout=timeout)
         resp = reply.get("Response", []) if isinstance(reply, dict) else []
         return resp if isinstance(resp, list) else [resp]
 
     @keyword
     def send_i2c_transactions(self, camera_model: str, channel: str, *transactions: Any) -> list:
-        """Sends I2C transactions (``vision.channel.sendI2C``) and returns the ``response`` list.
+        """Sends I2C transactions (``%s.channel.sendI2C``) and returns the ``response`` list.
 
         Each transaction is a dictionary (or JSON) with the keys of the specification: ``operation``,
         ``slave``, ``data``, ``number_of_bits_to_read``, ``mode``… Missing keys get Vision Studio's defaults.
@@ -542,7 +579,7 @@ class VisionBackend:
             items.extend(t if isinstance(t, list) else [t])
         base = {"operation": "Read", "slave": "", "bit": "", "data": "", "number_of_bits_to_read": 1, "mode": "8 Bit",
                 "mask": "", "expectation": "", "name": ""}
-        reply = self._send("vision.channel.sendI2C", {"i2c": [{**base, **t} for t in items], **self._cc(camera_model, channel)})
+        reply = self._send("%s.channel.sendI2C", {"i2c": [{**base, **t} for t in items], **self._cc(camera_model, channel)})
         resp = reply.get("response") if isinstance(reply, dict) else None
         if not isinstance(resp, list):
             raise AssertionError(f"The reply has no 'response' list: {_short(reply)}")
@@ -579,7 +616,7 @@ class VisionBackend:
 
     # ------------------------------------------------------------------------ virtual channel › image display
     def _grab(self, camera_model: str, channel: str, kind: str, folder: str) -> str:
-        reply = self._send("vision.channel.frameGrab", {"cameraModels": camera_model, "channelName": channel, "type": kind, "path": folder})
+        reply = self._send("%s.channel.frameGrab", {"cameraModels": camera_model, "channelName": channel, "type": kind, "path": folder})
         files = [v for row in (self._data(reply).get("data") or []) if isinstance(row, dict)
                  for k, v in row.items() if k != "channel" and isinstance(v, str)]
         if not files:
@@ -588,7 +625,7 @@ class VisionBackend:
 
     @keyword
     def save_image(self, camera_model: str, channel: str, folder: str = "C:\\log") -> str:
-        """Saves a frame as an image (``vision.channel.frameGrab``, ``type`` ``Image``); returns the file path on the backend PC."""
+        """Saves a frame as an image (``%s.channel.frameGrab``, ``type`` ``Image``); returns the file path on the backend PC."""
         return self._grab(camera_model, channel, "Image", folder)
 
     @keyword
@@ -598,37 +635,37 @@ class VisionBackend:
 
     @keyword
     def show_image_display(self, camera_model: str, channel: str, virtual_channel: str):
-        """Switches the live image (shared memory) to a virtual channel (``vision.show.imageDisplay``).
+        """Switches the live image (shared memory) to a virtual channel (``%s.show.imageDisplay``).
         ``virtual_channel`` is the VC's *Name* in the tester."""
-        return self._send("vision.show.imageDisplay", {"cameraModel": camera_model, "channelName": channel, "virtualChannel": virtual_channel})
+        return self._send("%s.show.imageDisplay", {"cameraModel": camera_model, "channelName": channel, "virtualChannel": virtual_channel})
 
     @keyword
     def refresh_image(self, camera_model: str, channel: str):
-        """Writes a new frame to the shared memory (``vision.image.refresh``; Single streaming mode)."""
-        return self._send("vision.image.refresh", self._cc(camera_model, channel))
+        """Writes a new frame to the shared memory (``%s.image.refresh``; Single streaming mode)."""
+        return self._send("%s.image.refresh", self._cc(camera_model, channel))
 
     # ------------------------------------------------------------------------ virtual channel › embedded line
     @keyword
     def get_embedded_line_info(self, camera_model: str, channel: str) -> dict:
-        """``vision.image.getELInfo``; returns ``response`` (``EL_Response``, ``EL Raw``, ``Bitwise Monitoring``)."""
-        reply = self._send("vision.image.getELInfo", {"cameraModels": camera_model, "channelName": channel})
+        """``%s.image.getELInfo``; returns ``response`` (``EL_Response``, ``EL Raw``, ``Bitwise Monitoring``)."""
+        reply = self._send("%s.image.getELInfo", {"cameraModels": camera_model, "channelName": channel})
         return reply.get("response", reply) if isinstance(reply, dict) else reply
 
     @keyword
     def save_embedded_lines(self, camera_model: str, channel: str, line_position: int = 1, number_of_lines: int = 1) -> dict:
-        """``vision.image.saveEL``; returns ``response``."""
-        reply = self._send("vision.image.saveEL", {**self._cc(camera_model, channel), "line_position": int(line_position),
+        """``%s.image.saveEL``; returns ``response``."""
+        reply = self._send("%s.image.saveEL", {**self._cc(camera_model, channel), "line_position": int(line_position),
                                                    "number_of _frame": int(number_of_lines)})
         return reply.get("response", reply) if isinstance(reply, dict) else reply
 
     # ------------------------------------------------------------------------ measurement log
     @keyword
     def query_measurements(self, query: str, timeout: Any = None) -> list:
-        """Runs an SQL query on the measurement log (``vision.measurements.query_measurements``); returns the rows.
+        """Runs an SQL query on the measurement log (``%s.measurements.query_measurements``); returns the rows.
 
         | @{rows} = | Query Measurements | SELECT * FROM measurement_data WHERE device = 'Front' AND record = 'I2C_Temperature' LIMIT 10; |
         """
-        reply = self._send("vision.measurements.query_measurements", {"query": query, "return_data": True}, timeout=timeout)
+        reply = self._send("%s.measurements.query_measurements", {"query": query, "return_data": True}, timeout=timeout)
         if reply in ("", None):
             return []
         if not isinstance(reply, list):
@@ -647,32 +684,32 @@ class VisionBackend:
     # ------------------------------------------------------------------------ frame information
     @keyword
     def get_channel_frame_info(self, camera_model: str, channel: str) -> dict:
-        """The frame information of one channel (``vision.channel.frameInfo``):
+        """The frame information of one channel (``%s.channel.frameInfo``):
         ``{"cameraModel", "channel", "FrameInfo": [{"vc", "fps", "frameCounter", "imageWidth", "imageHeight", "FrameDropCounter", "BitRate"}]}``.
 
         | ${info} = | Get Channel Frame Info | Front_Camera | Front |
         | Should Be True | ${info}[FrameInfo][0][fps] > 29 |
         """
-        reply = self._send("vision.channel.frameInfo", self._cc(camera_model, channel))
+        reply = self._send("%s.channel.frameInfo", self._cc(camera_model, channel))
         if not isinstance(reply, dict) or not isinstance(reply.get("FrameInfo"), list):
             raise AssertionError(f"The reply has no 'FrameInfo' list: {_short(reply)}")
         return reply
 
     @keyword
     def get_all_frame_info(self) -> list:
-        """The frame information of every configured camera model and channel (``vision.frameInfoAll``): a list
+        """The frame information of every configured camera model and channel (``%s.frameInfoAll``): a list
         of what `Get Channel Frame Info` returns."""
-        reply = self._send("vision.frameInfoAll", {})
+        reply = self._send("%s.frameInfoAll", {})
         if not isinstance(reply, list):
             raise AssertionError(f"Expected a list, got: {_short(reply)}")
         return reply
 
     @keyword
     def get_all_i2c_monitor_results(self) -> list:
-        """The I2C monitoring results of every camera model and channel (``vision.i2cMonitorAll``):
+        """The I2C monitoring results of every camera model and channel (``%s.i2cMonitorAll``):
         ``[{"i2c_cm": {"I2C Checking": [{"measurement_type", "measurement_value", "status", "metadata"}], "timestamp"},
         "cameraModel", "channelName"}]``."""
-        reply = self._send("vision.i2cMonitorAll", {})
+        reply = self._send("%s.i2cMonitorAll", {})
         if not isinstance(reply, list):
             raise AssertionError(f"Expected a list, got: {_short(reply)}")
         return reply
@@ -680,8 +717,8 @@ class VisionBackend:
     @keyword
     def wait_for_frame_info_message(self, camera_model: str, channel: str, timeout: Any = "5s") -> dict:
         """Waits for the next live frame information message the backend publishes on
-        ``vision.frameInfo.<cameraModel>.<channel>`` (the subscription Vision Studio uses) and returns it."""
-        subject = self._wire(f"vision.frameInfo.{camera_model}.{channel}")
+        ``%s.frameInfo.<cameraModel>.<channel>`` (the subscription Vision Studio uses) and returns it."""
+        subject = self._wire(f"%s.frameInfo.{camera_model}.{channel}")
         t = _seconds(timeout)
 
         async def wait():
@@ -792,19 +829,19 @@ class VisionBackend:
     # ------------------------------------------------------------------------ camera flashing
     @keyword
     def flash_firmware_file(self, camera_model: str, channel: str, filepath: str) -> Any:
-        """Starts flashing (``vision.channel.flashFW``) without waiting; see `Flash Camera` for the whole sequence."""
-        return self._send("vision.channel.flashFW", {**self._cc(camera_model, channel), "filepath": filepath})
+        """Starts flashing (``%s.channel.flashFW``) without waiting; see `Flash Camera` for the whole sequence."""
+        return self._send("%s.channel.flashFW", {**self._cc(camera_model, channel), "filepath": filepath})
 
     @keyword
     def flash_camera(self, camera_model: str, channel: str, boot_loader_script: str | None = None, erase_script: str | None = None,
                      firmware: str | None = None, timeout: Any = "10 min", connect: bool = True) -> dict:
         """Flashes a camera, in the order of the Camera Flashing window, and fails at the first step that fails:
 
-        1. *Initialize SERDES*: ``vision.channel.connect`` (skipped with ``connect=False``)
-        2. *Flash Boot Loader*: ``vision.channel.sendI2CFile`` with ``boot_loader_script`` (``.txt``)
-        3. *Erase Flash*: ``vision.channel.sendI2CFile`` with ``erase_script`` (``.txt``)
-        4. *Flash Firmware*: ``vision.channel.flashFW`` with ``firmware`` (``.bin``), then waits for
-           ``vision.cameraflash.complete``; ``vision.cameraflash.progress`` is logged, and an
+        1. *Initialize SERDES*: ``%s.channel.connect`` (skipped with ``connect=False``)
+        2. *Flash Boot Loader*: ``%s.channel.sendI2CFile`` with ``boot_loader_script`` (``.txt``)
+        3. *Erase Flash*: ``%s.channel.sendI2CFile`` with ``erase_script`` (``.txt``)
+        4. *Flash Firmware*: ``%s.channel.flashFW`` with ``firmware`` (``.bin``), then waits for
+           ``%s.cameraflash.complete``; ``%s.cameraflash.progress`` is logged, and an
            ``error_status`` with ``status: true`` fails.
 
         A script left empty skips its step. Paths are files **on the backend PC**. ``timeout`` is for
@@ -840,7 +877,7 @@ class VisionBackend:
 
     def _flash_and_wait(self, camera_model: str, channel: str, firmware: str, timeout: float) -> dict:
         import queue
-        subject = self._wire("vision.cameraflash.*")
+        subject = self._wire("%s.cameraflash.*")
         messages: queue.Queue = queue.Queue()   # filled by the NATS thread, read here (Robot logs only from this thread)
 
         async def subscribe():

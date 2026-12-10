@@ -1,5 +1,5 @@
 *** Settings ***
-Documentation       I2C: continuous monitoring (vision.i2cMonitorAll), transactions, scripts and the measurement log.
+Documentation       I2C: continuous monitoring (%s.i2cMonitorAll), transactions, scripts and the measurement log.
 Resource            ../resources/vision_bench.resource
 Suite Setup         Start Tester And Connect Channels
 Suite Teardown      Stop Tester Quietly

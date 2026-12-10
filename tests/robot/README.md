@@ -10,7 +10,8 @@ rules as Vision Studio. The keyword documentation is in [`VisionBackend.html`](V
 tests/robot/
   VisionBackend.py            the library
   VisionBackend.html          its keyword documentation (python -m robot.libdoc VisionBackend.py VisionBackend.html)
-  resources/vision_bench.resource   bench variables (URL, topic, camera model, channels, limits, files) + setup keywords
+  vision_backend.ini          connection settings: [nats] url / timeout_ms, [Topic Name] topic (the %s of %s.channel.connect)
+  resources/vision_bench.resource   bench variables (camera model, channels, limits, files) + setup keywords
   tests/01_smoke.robot … 09_backend_errors.robot   sample suites
   testdata/                   sample testers, FuSa rules, faults, flash scripts
   run_against_fake.py         runs the suites against the fake backend (no bench needed)
@@ -33,16 +34,29 @@ python tests\robot\run_against_fake.py --include flashing      :: only the tests
 python tests\robot\run_against_fake.py --topic acme            :: another topic, as [Topic Name] topic
 ```
 
-Against the bench: give the NATS server, the topic and your names on the command line (or change
-`resources/vision_bench.resource`). File paths for flashing and I2C scripts are paths **on the
-backend PC**.
+Against the bench: set the NATS server and the topic in `vision_backend.ini`, which has the format
+of the program's INI, or point the suites at the program's own INI. Give your names and files on
+the command line (or change `resources/vision_bench.resource`). File paths for flashing and I2C
+scripts are paths **on the backend PC**.
+
+```ini
+; tests/robot/vision_backend.ini
+[nats]
+url = nats://10.0.0.5:4222
+timeout_ms = 10000
+
+[Topic Name]
+topic = vision          ; every subject is sent as <topic>.<name>: %s.channel.connect → vision.channel.connect
+```
 
 ```bat
-robot -v NATS_URL:nats://10.0.0.5:4222 -v TOPIC:vision ^
+robot -v CONFIG_INI:D:\CTP\CTP_UI.ini ^
       -v CAPTURE_TESTER:D:\CTP\configurations\tester_configuration\MyTester_v1.0.0.json ^
       -v CAMERA:Front_Camera -v FIRMWARE:C:\flash\fw_2.1.bin ^
       --outputdir results tests\robot\tests
 ```
+
+`-v NATS_URL:…`, `-v TOPIC:…` and `-v TIMEOUT:…` override the file for one run.
 
 In your own suites, take the URL, timeout and topic from the program's INI:
 
@@ -63,42 +77,46 @@ Front Camera Streams At 30 fps
 
 ## Keywords and NATS subjects
 
-Subjects are written with `vision` as the first word; the library replaces it with the topic, as
-Vision Studio does. `camera_model` is the tester camera model's *Camera Model Name*; `channel` is
+Subjects are written `%s.<name>`; `%s` is the topic from the configuration file (`[Topic Name]
+topic`), as in Vision Studio. `Send Backend Request` takes any subject written that way
+(`%s.channel.getVoltage`), and `Get Subject` shows a subject as it is sent. A subject written
+`vision.…` is accepted too; its first word is replaced.
+
+`camera_model` is the tester camera model's *Camera Model Name*; `channel` is
 the channel's *Channel Name*.
 
 | Keyword | Subject | Payload |
 | --- | --- | --- |
-| **Load Tester Config** `json_path` | `vision.loadTesterConfig` | the content of the tester JSON file, as saved |
-| Stop Tester | `vision.stop` | `{}` |
-| Close Backend | `vision.close` | `{}` |
-| Get Backend Health · Backend Should Be Healthy · Wait Until Backend Is Healthy | `vision.healthCheck` | `{}` |
-| Connect Channels `camera_model` `*channels` | `vision.channel.connect` | `{"cameraModels","channelNames":[…]}` |
-| Start / Stop Logging | `vision.logging.startStop` | `{"cameraModel","Action":"start"/"stop"}` |
-| Pause / Resume Logging | `vision.logging.pauseResume` | `{"cameraModel","Action":"pause"/"resume"}` |
-| Set Continuous Monitoring `camera_model` `state` `*channels` | `vision.channel.i2cCheck` (per channel) | `{"cameraModel","channel","state"}` |
-| Set Pulse Configuration | `vision.set.pulse.configuration` | `{"Pulse Configuration Cluster":{…},"Cluster":{…}}` |
-| Start Pulse / Stop Pulse | `vision.start.pulse` / `vision.stop.pulse` | `{"cameraModel","channelName"}` |
-| Get Frame Errors | `vision.errorInfo.frameErrorMonitoring` | `{"cameraModel","channel","option":"500"}` |
-| Check FuSa `rule` | `vision.channel.fusaCheck` | `{"reaction_analyzer_config":rule,"channelName","cameraModel"}` |
-| Set Embedded Line Fault `fault` `enable` | `vision.faultInjection.setEmbeddedLineFault` | `{"cameraModel","fault","enableFault"}` |
-| Set I2C Faults `faults` `enable` | `vision.faultInjection.setI2CFault` | `{"cameraModel","fault":[…],"enableFault"}` |
-| Get First Frame Time | `vision.channel.getFirstFrame` | `{"cameraModel","channelName"}` |
-| Enable / Disable Camera Power | `vision.channel.powerEnable` / `powerDisable` | same |
-| Get Voltage / Get Current | `vision.channel.getVoltage` / `getCurrent` | same |
-| Send I2C File `filepath` | `vision.channel.sendI2CFile` | `{"cameraModel","channelName","filepath"}` |
-| Send I2C Transactions · I2C Read · I2C Write | `vision.channel.sendI2C` | `{"i2c":[…],"cameraModel","channelName"}` |
-| Save Image / Save Raw Frame `folder` | `vision.channel.frameGrab` | `{"cameraModels","channelName","type":"Image"/"Raw_BigEndian","path"}` |
-| Show Image Display `virtual_channel` | `vision.show.imageDisplay` | `{"cameraModel","channelName","virtualChannel"}` |
-| Refresh Image | `vision.image.refresh` | `{"cameraModel","channelName"}` |
-| Get Embedded Line Info | `vision.image.getELInfo` | `{"cameraModels","channelName"}` |
-| Save Embedded Lines | `vision.image.saveEL` | `{"cameraModel","channelName","line_position","number_of _frame"}` |
-| Query Measurements `query` · Get Frame Measurements | `vision.measurements.query_measurements` | `{"query","return_data":true}` |
-| **Get Channel Frame Info** | `vision.channel.frameInfo` | `{"cameraModel","channelName"}` |
-| **Get All Frame Info** | `vision.frameInfoAll` | `{}` |
-| **Get All I2C Monitor Results** | `vision.i2cMonitorAll` | `{}` |
-| Wait For Frame Info Message | subscription `vision.frameInfo.<cameraModel>.<channel>` | |
-| Flash Firmware File | `vision.channel.flashFW` | `{"cameraModel","channelName","filepath"}` |
+| **Load Tester Config** `json_path` | `%s.loadTesterConfig` | the content of the tester JSON file, as saved |
+| Stop Tester | `%s.stop` | `{}` |
+| Close Backend | `%s.close` | `{}` |
+| Get Backend Health · Backend Should Be Healthy · Wait Until Backend Is Healthy | `%s.healthCheck` | `{}` |
+| Connect Channels `camera_model` `*channels` | `%s.channel.connect` | `{"cameraModels","channelNames":[…]}` |
+| Start / Stop Logging | `%s.logging.startStop` | `{"cameraModel","Action":"start"/"stop"}` |
+| Pause / Resume Logging | `%s.logging.pauseResume` | `{"cameraModel","Action":"pause"/"resume"}` |
+| Set Continuous Monitoring `camera_model` `state` `*channels` | `%s.channel.i2cCheck` (per channel) | `{"cameraModel","channel","state"}` |
+| Set Pulse Configuration | `%s.set.pulse.configuration` | `{"Pulse Configuration Cluster":{…},"Cluster":{…}}` |
+| Start Pulse / Stop Pulse | `%s.start.pulse` / `%s.stop.pulse` | `{"cameraModel","channelName"}` |
+| Get Frame Errors | `%s.errorInfo.frameErrorMonitoring` | `{"cameraModel","channel","option":"500"}` |
+| Check FuSa `rule` | `%s.channel.fusaCheck` | `{"reaction_analyzer_config":rule,"channelName","cameraModel"}` |
+| Set Embedded Line Fault `fault` `enable` | `%s.faultInjection.setEmbeddedLineFault` | `{"cameraModel","fault","enableFault"}` |
+| Set I2C Faults `faults` `enable` | `%s.faultInjection.setI2CFault` | `{"cameraModel","fault":[…],"enableFault"}` |
+| Get First Frame Time | `%s.channel.getFirstFrame` | `{"cameraModel","channelName"}` |
+| Enable / Disable Camera Power | `%s.channel.powerEnable` / `powerDisable` | same |
+| Get Voltage / Get Current | `%s.channel.getVoltage` / `getCurrent` | same |
+| Send I2C File `filepath` | `%s.channel.sendI2CFile` | `{"cameraModel","channelName","filepath"}` |
+| Send I2C Transactions · I2C Read · I2C Write | `%s.channel.sendI2C` | `{"i2c":[…],"cameraModel","channelName"}` |
+| Save Image / Save Raw Frame `folder` | `%s.channel.frameGrab` | `{"cameraModels","channelName","type":"Image"/"Raw_BigEndian","path"}` |
+| Show Image Display `virtual_channel` | `%s.show.imageDisplay` | `{"cameraModel","channelName","virtualChannel"}` |
+| Refresh Image | `%s.image.refresh` | `{"cameraModel","channelName"}` |
+| Get Embedded Line Info | `%s.image.getELInfo` | `{"cameraModels","channelName"}` |
+| Save Embedded Lines | `%s.image.saveEL` | `{"cameraModel","channelName","line_position","number_of _frame"}` |
+| Query Measurements `query` · Get Frame Measurements | `%s.measurements.query_measurements` | `{"query","return_data":true}` |
+| **Get Channel Frame Info** | `%s.channel.frameInfo` | `{"cameraModel","channelName"}` |
+| **Get All Frame Info** | `%s.frameInfoAll` | `{}` |
+| **Get All I2C Monitor Results** | `%s.i2cMonitorAll` | `{}` |
+| Wait For Frame Info Message | subscription `%s.frameInfo.<cameraModel>.<channel>` | |
+| Flash Firmware File | `%s.channel.flashFW` | `{"cameraModel","channelName","filepath"}` |
 | **Flash Camera** | the whole flashing sequence, below | |
 | Send Backend Request `subject` `payload` | any subject | any JSON |
 
@@ -110,12 +128,12 @@ Get Frame Info For Channel · I2C Monitoring Should Pass · Get I2C Measurement.
 
 One keyword for the Camera Flashing window's sequence. It stops at the first step that fails:
 
-1. Initialize SERDES: `vision.channel.connect` (skip with `connect=${FALSE}`).
-2. Flash Boot Loader: `vision.channel.sendI2CFile` with the boot loader script (`.txt`). It must reply `completed: true`.
-3. Erase Flash: `vision.channel.sendI2CFile` with the erase script (`.txt`).
-4. Flash Firmware: `vision.channel.flashFW` with the firmware (`.bin`). The keyword subscribes to
-   `vision.cameraflash.*` first, logs the progress every 10 %, fails on `error_status.status: true`
-   and finishes on `vision.cameraflash.complete` (`completed?` must not be false).
+1. Initialize SERDES: `%s.channel.connect` (skip with `connect=${FALSE}`).
+2. Flash Boot Loader: `%s.channel.sendI2CFile` with the boot loader script (`.txt`). It must reply `completed: true`.
+3. Erase Flash: `%s.channel.sendI2CFile` with the erase script (`.txt`).
+4. Flash Firmware: `%s.channel.flashFW` with the firmware (`.bin`). The keyword subscribes to
+   `%s.cameraflash.*` first, logs the progress every 10 %, fails on `error_status.status: true`
+   and finishes on `%s.cameraflash.complete` (`completed?` must not be false).
 
 ```robotframework
 &{result} =    Flash Camera    Front_Camera    Front

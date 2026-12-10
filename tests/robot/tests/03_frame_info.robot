@@ -1,6 +1,6 @@
 *** Settings ***
-Documentation       Frame information: vision.channel.frameInfo (one channel), vision.frameInfoAll (all channels)
-...                 and the live vision.frameInfo.<cameraModel>.<channel> messages.
+Documentation       Frame information: %s.channel.frameInfo (one channel), %s.frameInfoAll (all channels)
+...                 and the live %s.frameInfo.<cameraModel>.<channel> messages.
 Resource            ../resources/vision_bench.resource
 Suite Setup         Start Tester
 Suite Teardown      Stop Tester Quietly
@@ -9,7 +9,7 @@ Test Tags           frame-info
 
 *** Test Cases ***
 All Configured Channels Are Reported
-    [Documentation]    vision.frameInfoAll lists every camera model and channel of the tester.
+    [Documentation]    %s.frameInfoAll lists every camera model and channel of the tester.
     @{all} =    Get All Frame Info
     ${names} =    Evaluate    [f"{i['cameraModel']}/{i['channel']}" for i in $all]
     FOR    ${ch}    IN    @{CHANNELS}
@@ -49,7 +49,7 @@ One Channel From The Full List
     Should Be True    ${rear}[FrameInfo][0][frameCounter] > 0
 
 Live Frame Information Is Published
-    [Documentation]    The subscription Vision Studio uses: vision.frameInfo.<cameraModel>.<channel>.
+    [Documentation]    The subscription Vision Studio uses: %s.frameInfo.<cameraModel>.<channel>.
     ${msg} =    Wait For Frame Info Message    ${CAMERA}    ${CHANNEL}    timeout=3s
     Should Be Equal    ${msg}[cameraModel]    ${CAMERA}
     Frame Rate Should Be Within    ${msg}    ${FPS_MIN}    ${FPS_MAX}

@@ -41,13 +41,32 @@ class Library(unittest.TestCase):
         self.assertEqual(lib._wire("channel.connect"), "acme.channel.connect")
         self.assertEqual(lib._wire("vision.frameInfoAll"), "acme.frameInfoAll")
 
+    def test_percent_s_is_the_topic(self):
+        lib = VisionBackend(topic="xyz")
+        self.assertEqual(lib.get_subject("%s.channel.connect"), "xyz.channel.connect")
+        self.assertEqual(lib.get_subject("%s.frameInfo.cam.front"), "xyz.frameInfo.cam.front")
+        self.assertEqual(lib.get_subject("%s"), "xyz")
+
+    def test_arguments_win_over_the_file(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".ini", delete=False, encoding="utf-8") as f:
+            f.write("[nats]\nurl = nats://10.1.2.3:4222\ntimeout_ms = 2500\n[Topic Name]\ntopic = acme\n")
+        try:
+            lib = VisionBackend(ini=f.name, topic="lab7")
+            self.assertEqual((lib.url, lib.timeout, lib.get_subject("%s.stop")), ("nats://10.1.2.3:4222", 2.5, "lab7.stop"))
+        finally:
+            os.unlink(f.name)
+
+    def test_reads_the_sample_configuration_file(self):
+        lib = VisionBackend(ini=os.path.join(os.path.dirname(__file__), "vision_backend.ini"))
+        self.assertEqual((lib.url, lib.timeout, lib.topic), ("nats://127.0.0.1:4222", 10.0, "vision"))
+
     def test_rejects_an_invalid_topic(self):
         with self.assertRaises(AssertionError):
             VisionBackend(topic="a.b")
 
     def test_reads_the_programs_ini(self):
         with tempfile.NamedTemporaryFile("w", suffix=".ini", delete=False, encoding="utf-8") as f:
-            f.write("[app]\nconfig_dir = configurations\n[NATS]\nurl = nats://10.1.2.3:4222   ; bench\ntimeout_ms = 2500\n"
+            f.write("[app]\nconfig_dir = configurations\nflag_without_value\n[NATS]\nurl = nats://10.1.2.3:4222   ; bench\ntimeout_ms = 2500\n"
                     "[Topic Name]\ntopic = acme\n")
         try:
             lib = VisionBackend(ini=f.name)

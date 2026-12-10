@@ -1,19 +1,23 @@
 *** Settings ***
 Documentation       Shared settings and keywords for the vision backend suites.
 ...
-...                 Every value below can be changed on the command line, e.g.
-...                 ``robot -v NATS_URL:nats://10.0.0.5:4222 -v TOPIC:acme tests``
-...                 or from a variables file: ``robot -V bench_lab2.py tests``.
-Library             ../VisionBackend.py
+...
+...                 The NATS server, timeout and topic (the %s of %s.channel.connect) come from
+...                 ${CONFIG_INI}, in the format of the program's INI; point it at the program's own INI
+...                 with ``robot -v CONFIG_INI:D:/CTP/CTP_UI.ini tests``. NATS_URL, TOPIC and TIMEOUT,
+...                 when given (``-v TOPIC:acme``), win over the file. Every other value below can be
+...                 changed the same way, or from a variables file: ``robot -V bench_lab2.py tests``.
+Library             ../VisionBackend.py    ini=${CONFIG_INI}
 Library             Collections
 Library             OperatingSystem
 
 
 *** Variables ***
-# ---- the bench
-${NATS_URL}             nats://127.0.0.1:4222
-${TOPIC}                vision
-${TIMEOUT}              10s
+# ---- the bench: connection settings from the configuration file; the three below override it when given
+${CONFIG_INI}           ${CURDIR}/../vision_backend.ini
+${NATS_URL}             ${EMPTY}
+${TOPIC}                ${EMPTY}
+${TIMEOUT}              ${EMPTY}
 # ---- CaptureMode tester: camera model "Front_Camera" with channels Front and Rear
 ${CAPTURE_TESTER}       ${CURDIR}/../testdata/Sample_CaptureMode_Tester_v1.0.0.json
 ${CAMERA}               Front_Camera
@@ -46,8 +50,10 @@ ${FAKE_MODE_FILE}       ${EMPTY}
 
 *** Keywords ***
 Connect To Bench
-    [Documentation]    Connects to the NATS server of the bench.
-    Connect To Backend    ${NATS_URL}    topic=${TOPIC}    timeout=${TIMEOUT}
+    [Documentation]    Connects to the NATS server of the bench (${CONFIG_INI}, overridden by NATS_URL / TOPIC / TIMEOUT).
+    Connect To Backend    ${NATS_URL}    topic=${TOPIC}    timeout=${TIMEOUT}    ini=${CONFIG_INI}
+    ${subject} =    Get Subject    %s.channel.connect
+    Log    Subjects are sent as ${subject}
 
 Start Tester
     [Documentation]    Connects, loads the tester (as Start in Vision Studio) and waits until the backend is healthy.

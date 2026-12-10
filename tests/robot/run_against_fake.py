@@ -4,7 +4,8 @@
     python tests/robot/run_against_fake.py --include smoke      any robot option is passed on
     python tests/robot/run_against_fake.py --topic acme         a topic other than vision, as [Topic Name] topic
 
-The fake backend listens on a free port; the suites get -v NATS_URL, -v TOPIC and -v FAKE_MODE_FILE.
+The fake backend listens on a free port; the suites get a configuration file with its port and topic
+(-v CONFIG_INI) and -v FAKE_MODE_FILE.
 """
 from __future__ import annotations
 
@@ -50,8 +51,10 @@ def main() -> int:
                 return 1
             time.sleep(0.1)
         out = HERE / "results"
+        ini = work / "vision_backend.ini"   # like tests/robot/vision_backend.ini, for the fake's port and topic
+        ini.write_text(f"[nats]\nurl = nats://127.0.0.1:{port}\ntimeout_ms = 10000\n\n[Topic Name]\ntopic = {topic}\n")
         cmd = [sys.executable, "-m", "robot", "--outputdir", str(out), "--name", "Vision Backend",
-               "-v", f"NATS_URL:nats://127.0.0.1:{port}", "-v", f"TOPIC:{topic}", "-v", f"FAKE_MODE_FILE:{mode_file}",
+               "-v", f"CONFIG_INI:{ini}", "-v", f"FAKE_MODE_FILE:{mode_file}",
                *argv, str(HERE / "tests")]
         print("fake backend:", f"nats://127.0.0.1:{port}", "topic", topic, "log", work / "fake_nats.log", flush=True)
         return subprocess.call(cmd)
