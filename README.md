@@ -712,6 +712,14 @@ e2e/fixtures/    bench folder used by the tests (project files, bit files, datal
 perf/            benchmarks: perf.ts (core work per edit), ui_perf.py (browser), profile_validate.ts
 ```
 
+### Robot Framework keywords for the backend
+
+[`tests/robot`](tests/robot/README.md) has a Robot Framework library, `VisionBackend.py`, with one
+keyword for every NATS request in this README. *Load Tester Config* takes the path of a tester JSON
+file, and *Flash Camera* runs the whole flashing sequence (SERDES, boot loader, erase, firmware with
+progress). It also covers `vision.channel.frameInfo`, `vision.frameInfoAll` and
+`vision.i2cMonitorAll`. Sample suites and `run_against_fake.py` run without a bench.
+
 ### Testing and performance
 
 `python e2e/run_all.py` runs the whole regression on **Windows and Linux** (`e2e/run_all.sh` is the
@@ -720,6 +728,7 @@ same on Linux). It runs these steps:
 * a fresh build
 * every Playwright suite against the real binary in web mode, each in its own bench folder laid out
   like the test bench (`<bench>/tools/vision_studio/<exe + ini>`, `<bench>/configurations/…`)
+* the Robot Framework suites of [`tests/robot`](tests/robot/README.md) against the fake backend
 
 Options:
 * `--no-build`: use the last build.

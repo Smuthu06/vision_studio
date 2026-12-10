@@ -1,0 +1,16 @@
+{
+  "faultName": "Over-Temperature CH0",
+  "description": "Insert Fault in EL",
+  "virtualChannel": 0,
+  "mode": 0,
+  "faultValues": "80",
+  "dataIdentifier": 13,
+  "position": 6,
+  "length": 1,
+  "lineNumber": 0,
+  "crcAlgorithm": 0,
+  "crcPosition": 0,
+  "enableMipiCrcFault": false,
+  "operation": 0,
+  "frameQuantity": 0
+}

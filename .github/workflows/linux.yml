@@ -45,6 +45,6 @@ jobs:
           echo "saved to $(realpath release/VisionStudio/configurations/project_configuration/sample_v1.0.0.json)"
       - name: Full regression (e2e/run_all.py against the built binary)
         run: |
-          python -m pip install playwright jsonschema cryptography
+          python -m pip install playwright jsonschema cryptography -r tests/robot/requirements.txt
           python -m playwright install --with-deps chromium
           python e2e/run_all.py --bin release/VisionStudio/vision-studio

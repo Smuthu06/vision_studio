@@ -19,3 +19,9 @@ __pycache__/
 # Google service account keys (Config Manager) – never commit them
 *service-account*.json
 keys/
+
+# Robot Framework output (tests/robot)
+tests/robot/results/
+output.xml
+log.html
+report.html

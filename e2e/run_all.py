@@ -271,8 +271,18 @@ def config_manager() -> None:
     py("e2e/config_manager.py", serve(bench("cm-none")), "-", "-", SHOTS)
 
 
+def robot_suites():
+    """The Robot Framework library (tests/robot) against the fake backend: unit tests, then every sample suite
+    (with topic acme, as [Topic Name] topic would set it)."""
+    step("robot framework library")
+    run(sys.executable, "-m", "unittest", "discover", "-s", "tests/robot", "-q")
+    run(sys.executable, "tests/robot/run_against_fake.py", "--topic", "acme", "--outputdir", WORK / "robot",
+        "--consolecolors", "off", "--dotted")
+
+
 SUITES = {"flow": static_web, "project_folder": project_folder, "bench_settings": bench_settings,
-          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic, "branding": branding, "cm": config_manager}
+          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic, "branding": branding, "cm": config_manager,
+          "robot": robot_suites}
 
 
 def main() -> None:

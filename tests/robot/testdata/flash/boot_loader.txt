@@ -1,0 +1,2 @@
+; boot loader script (sample: the fake backend only checks that the file exists)
+0x50 0x0010 0x01

@@ -28,7 +28,8 @@ COMMANDS = {"vision.channel.connect", "vision.logging.startStop", "vision.loggin
             "vision.measurements.query_measurements", "vision.channel.frameGrab", "vision.image.refresh", "vision.show.imageDisplay",
             "vision.image.getELInfo", "vision.image.saveEL", "vision.healthCheck", "vision.stop", "vision.close",
             "vision.channel.flashFW", "vision.errorInfo.frameErrorMonitoring", "vision.channel.fusaCheck",
-            "vision.faultInjection.setEmbeddedLineFault", "vision.faultInjection.setI2CFault"}
+            "vision.faultInjection.setEmbeddedLineFault", "vision.faultInjection.setI2CFault",
+            "vision.channel.frameInfo", "vision.frameInfoAll", "vision.i2cMonitorAll"}
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=14222)
 ap.add_argument("--record", required=True)
@@ -267,6 +268,24 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
         rows = [{"timeStamp": f"2026-07-30T11:34:{33 + i:02d}.465Z", "Error": ["CRC Error:", "Frame Drop:", "Line Count Error"][i % 3],
                  "Message": f"{26 + i} ocurrencies in the last second"} for i in range(n)]
         body = json.dumps({"Reply Data": rows, "channel": ch, "cameraModel": p.get("cameraModel")})
+    elif subject == "vision.channel.frameInfo":
+        key = (p.get("cameraModel", ""), p.get("channelName", ""))
+        if bad:
+            body = json.dumps({"code": 500, "message": "frame worker not running"})
+        elif key not in known:
+            body = json.dumps({"code": 404, "message": f"unknown camera model / channel {key[0]}/{key[1]}"})
+        else:
+            body = json.dumps(frame_info(*key))
+    elif subject == "vision.frameInfoAll":
+        body = json.dumps({"code": 500, "message": "frame worker not running"} if bad else [frame_info(*k) for k in known])
+    elif subject == "vision.i2cMonitorAll":
+        stamp = time.strftime("%d-%m-%Y:%H:%M")
+        body = json.dumps({"code": 500, "message": "I2C worker not running"} if bad else [
+            {"i2c_cm": {"I2C Checking": [
+                {"measurement_type": f"{ch}_Sensor Temperature", "measurement_value": round(35.6 + 0.4 * i, 1), "status": "Passed", "metadata": "{}"},
+                {"measurement_type": f"{ch}_Supply Voltage", "measurement_value": 1.8, "status": "Passed", "metadata": "{}"}],
+                "timestamp": stamp}, "cameraModel": cam, "channelName": ch}
+            for i, (cam, ch) in enumerate(known)])
     elif subject == "vision.healthCheck":
         body = json.dumps({"application_active": not bad, "timestamp": time.strftime("%d-%m-%Y %H:%M:%S"), "healthy": not bad and bool(LOADED)})
     elif subject == "vision.stop":
@@ -459,6 +478,18 @@ def log_rows(device: str, record: str, limit, units: str | None = None):
         counter -= 1
         r["row_counter"] = counter
     return rows[:limit] if limit else rows
+
+
+def frame_info(cam: str, ch: str) -> dict:
+    """The latest frame information of a channel: counting once it is connected, all zero before."""
+    st = streaming.get((cam, ch))
+    vcs = st["vcs"] if st else known.get((cam, ch), [0])
+    n = st["counter"] if st else 0
+    return {"cameraModel": cam, "channel": ch, "FrameInfo": [
+        {"vc": vc, "fps": round(29.9 + (n % 5) * 0.03, 2) if st else 0, "frameCounter": n,
+         "imageWidth": image_sizes.get((cam, ch, vc), (1920, 1563))[0] if st else 0,
+         "imageHeight": image_sizes.get((cam, ch, vc), (1920, 1563))[1] if st else 0,
+         "FrameDropCounter": 0, "BitRate": 1.0789 if st else 0} for vc in vcs]}
 
 
 async def publish_frames():

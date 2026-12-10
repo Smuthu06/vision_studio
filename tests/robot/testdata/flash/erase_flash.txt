@@ -1,0 +1,2 @@
+; erase flash memory script (sample)
+0x50 0x0020 0xFF
