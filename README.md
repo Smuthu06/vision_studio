@@ -48,7 +48,13 @@ tools\make_docs.bat --exe D:\CTP\CTP_UI.exe   :: or a given one
   generic manuals. Options: `--langs en de`, `--skip-video`, `--skip-manual`, `--skip-pdf`, `--keep`.
 
 It takes about 5 minutes. Needs Python 3.10+, Node.js (`npm install` once, for the fonts) and an
-internet connection the first time (packages and Chromium). Nothing is sent to a real backend.
+internet connection the first time (Python packages). Nothing is sent to a real backend.
+
+**Browser:** the screenshots, PDFs and video are made in your installed **Chrome**, else **Edge**
+(every Windows PC has it); Playwright's own Chromium is downloaded only when neither is installed.
+So a company proxy that blocks that download (`SELF_SIGNED_CERT_IN_CHAIN`) doesn't matter. To pick
+one: `set VS_BROWSER=msedge` (or `chrome`, `chromium`, or the full path of a `chrome.exe`) before
+running `tools\make_docs.bat`.
 
 ## Why this stack
 

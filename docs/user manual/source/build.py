@@ -39,6 +39,8 @@ from pathlib import Path
 import markdown
 from PIL import Image
 from playwright.sync_api import sync_playwright
+
+import pw_browser  # Chromium, Chrome or Edge (VS_BROWSER)
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import NameObject, TextStringObject
 
@@ -545,7 +547,7 @@ def main() -> None:
     FONTS = font_faces()
     cache: dict = {}
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = pw_browser.launch(p)
         for lang in langs:
             print("built", build(lang, browser, cache))
         browser.close()

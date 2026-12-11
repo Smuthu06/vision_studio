@@ -18,6 +18,8 @@ import sys
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
+import pw_browser  # Chromium, Chrome or Edge (VS_BROWSER)
+
 URL, OUT = sys.argv[1], sys.argv[2]
 GRABS = sys.argv[3] if len(sys.argv) > 3 else "/tmp/vs_grabs"   # where the (fake) backend "saves" images
 ERRORS: list = []
@@ -59,7 +61,7 @@ def dismiss_toasts(page):
 
 
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    b = pw_browser.launch(p)
     ctx = b.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=2, color_scheme="light")
     page = ctx.new_page()
     errors = ERRORS

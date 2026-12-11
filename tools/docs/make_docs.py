@@ -18,7 +18,8 @@ What it does:
      started video open). A rebuild with build-windows.bat keeps a generated manual folder.
 
 Needs: Python 3.10+, the packages in tools/docs/requirements.txt (+ `python -m playwright install
-chromium`), and `npm install` once (fonts). Windows: tools\\make_docs.bat does all of it.
+chromium` – or none: your installed Chrome or Edge is used, see VS_BROWSER in docs/user manual/source/pw_browser.py), and
+`npm install` once (fonts). Windows: tools\\make_docs.bat does all of it.
 """
 from __future__ import annotations
 
@@ -178,7 +179,7 @@ def check_deps(video: bool) -> None:
             missing.append(pkg)
     if missing:
         raise SystemExit(f"Missing Python packages: {' '.join(missing)}\n  python -m pip install -r tools/docs/requirements.txt\n"
-                         f"  python -m playwright install chromium")
+                         f"  (browser: your Chrome or Edge, or python -m playwright install chromium)")
     if not (ROOT / "node_modules" / "@fontsource" / "inter").is_dir():
         raise SystemExit("The manual's fonts are missing: run `npm install` once in the repository folder.")
 

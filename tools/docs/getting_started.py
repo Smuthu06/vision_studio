@@ -21,6 +21,9 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "docs" / "user manual" / "source"))
+import pw_browser  # noqa: E402  (Chromium, Chrome or Edge; VS_BROWSER)
+
 URL, OUT, APP = sys.argv[1], Path(sys.argv[2]), sys.argv[3]
 LANGS = sys.argv[4:] or ["en", "zh-CN", "de", "pt-BR", "es-MX"]
 W, H = 1440, 900
@@ -476,7 +479,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     raw = OUT / "raw"
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        b = pw_browser.launch(p)
         ctx = b.new_context(viewport={"width": W, "height": H}, record_video_dir=str(raw), record_video_size={"width": W, "height": H},
                             color_scheme="light")
         ctx.add_init_script("localStorage.clear(); " + CURSOR_JS)
