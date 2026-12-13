@@ -67,6 +67,7 @@ install -m 755 src-tauri/target/release/vision-studio "$OUT/$BIN"
 # keep the user's settings on rebuilds
 [ -f "$OUT/vision-studio.ini" ] || cp config/vision-studio.ini "$OUT/vision-studio.ini"
 [ -f "$OUT/ui_config.json" ] || cp config/ui_config.json "$OUT/ui_config.json"
+[ -f "$OUT/assistant_kb.json" ] || cp config/assistant_kb.json "$OUT/assistant_kb.json"   # your team's Assistant answers
 cp config/README-portable.txt "$OUT/README.txt"
 # branding: config/branding.ini is the source; a different old copy is kept as branding.ini.bak
 if [ -f "$OUT/branding.ini" ] && ! cmp -s config/branding.ini "$OUT/branding.ini"; then cp "$OUT/branding.ini" "$OUT/branding.ini.bak"; fi

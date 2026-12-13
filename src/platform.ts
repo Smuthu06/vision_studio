@@ -177,6 +177,25 @@ export const storage = {
 };
 
 // ---------------------------------------------------------------------------
+// assistant_kb.json – the bench's own Assistant entries ([app] assistant_kb), read-only
+// ---------------------------------------------------------------------------
+export interface AssistantKbFile { path: string | null; text: string | null; error: string | null }
+
+export async function loadAssistantKb(): Promise<AssistantKbFile> {
+  try {
+    if (isDesktop) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      return await invoke<AssistantKbFile>("assistant_kb_load");
+    }
+    const r = await fetch("api/assistant-kb", { cache: "no-store" });
+    if (r.ok && (r.headers.get("content-type") ?? "").includes("application/json")) return await r.json();
+  } catch (e) {
+    return { path: null, text: null, error: `Could not read the Assistant file: ${String(e)}` };
+  }
+  return { path: null, text: null, error: null };   // static hosting: built-in answers only
+}
+
+// ---------------------------------------------------------------------------
 // ui_config.json – the Settings lists
 //   desktop: read/written by the native app next to VisionStudio.exe
 //   server:  web mode – the exe serves /api/ui-config; only its own PC may save

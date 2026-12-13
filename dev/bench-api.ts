@@ -4,6 +4,7 @@
  * Same endpoints and rules as the native web mode (src-tauri/src/web.rs, projects.rs, ui_config.rs):
  *
  *   GET  /api/ui-config                     the Settings lists (ui_config.json)
+ *   GET  /api/assistant-kb                  the bench's Assistant entries ([app] assistant_kb): {path, text | null, error}
  *   PUT  /api/ui-config      {text, baseModified}            → 409 when changed meanwhile
  *   GET  /api/files/<kind>                  folder listing  (project, tester, bitfile, datalogger, i2c)
  *   GET  /api/files/<kind>/<name>           file text
@@ -37,6 +38,7 @@ interface Folder { dir: string; ext: string; writable: boolean }
 
 const DEFAULTS: Record<string, string> = {
   ui_config: "ui_config.json",
+  assistant_kb: "assistant_kb.json",
   project_dir: "configurations/project_configuration",
   tester_dir: "configurations/tester_configuration",
   bitfile_dir: "configurations/fpga_bitfile",
@@ -83,7 +85,9 @@ export function benchConfig(root: string) {
     topic: validTopic(topic) ? topic : "vision" };
   const sharedMemory = app["image.shared_memory"] || "Local\\SharedImageMemory";
   return {
-    nats, ini, base, uiConfig: at(app.ui_config), folders, manualDir, sharedMemory };
+    nats, ini, base, uiConfig: at(app.ui_config), folders, manualDir, sharedMemory,
+    // the bench's Assistant entries; without a built app the repository's starter file
+    assistantKb: fs.existsSync(at(app.assistant_kb)) ? at(app.assistant_kb) : path.join(root, "config", app.assistant_kb) };
 }
 
 const validName = (name: string, ext: string) =>
@@ -214,6 +218,13 @@ export function benchApi(root: string): Plugin {
     const local = isLocal(req);
     const marked = !!req.headers["x-vision-studio"];
     try {
+      if (p === "/api/assistant-kb") {
+        const f = cfg.assistantKb;
+        let text: string | null = null, error: string | null = null;
+        try { text = fs.readFileSync(f, "utf8").replace(/^\uFEFF/, ""); }
+        catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") error = `Cannot read ${f}: ${(e as Error).message}`; }
+        return send(res, 200, { path: f, text, error });
+      }
       if (p === "/api/ui-config") {
         if (req.method === "GET" || req.method === "HEAD") return send(res, 200, fileDto(local));
         if (req.method !== "PUT") return send(res, 405, { kind: "invalid", message: "Method not allowed" });

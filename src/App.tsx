@@ -3,14 +3,18 @@ import { computeSteps, type BuildStep } from "./core/guide";
 import {
   canDelete, childOptions, defOf, docKind, documentFromJson, documentFromText, documentToJson, documentToText, LoadError,
   newDocument, newTesterDocument, nextFreeChannel, nodeLabel, nodeToJson, TreeIndex, validateTree, walk, type ChildOption, type CNode, type Issue,
+  DEFS, type NodeType,
 } from "./core/model";
 import { RANK, type Json, type Severity } from "./core/schema";
 import {
   browseFile, downloadJson, guardClose, isDesktop, isProjectHandle, listFolder, loadUiConfig, platformName, ProjectFileError,
   readProject, saveProject, saveUiConfig, setWindowTitle, storage, type FolderKind, type ProjectEntry, type ProjectListing,
   UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, natsInfo, natsRequest, natsSubscribe, type NatsInfo, openManual, loadImageFile, saveCsv,
-  openPopout, closePopout, popoutListen, popoutPost,
+  openPopout, closePopout, popoutListen, popoutPost, loadAssistantKb,
 } from "./platform";
+import { buildKb, type AssistContext, type AssistGo, type Kb, type KbFile } from "./core/assistant";
+import builtinKb from "./core/assistantKb.json";
+import { Assistant, type KbSource } from "./ui/Assistant";
 import { MANUALS } from "./core/manuals";
 import { initialState, useAppStore, type Action, type Recipe } from "./state/store";
 import { StartScreen } from "./ui/StartScreen";
@@ -538,6 +542,25 @@ function Studio() {
 
   // ---- Run mode: pages of camera models and channels, commands to the vision backend -------------
   const runMode = run === "running";
+
+  // ---- Assistant (F2): the built-in answers + the bench's assistant_kb.json ([app] assistant_kb)
+  const [assistOpen, setAssistOpen] = useState(false);
+  const [assist, setAssist] = useState<{ kb: Kb; source: KbSource }>(() => {
+    const kb = buildKb(builtinKb as KbFile, undefined, Object.keys(DEFS));
+    return { kb, source: { path: null, custom: 0, warnings: kb.warnings } };
+  });
+  useEffect(() => {
+    void loadAssistantKb().then((f) => {
+      let custom: unknown;
+      const warnings: string[] = f.error ? [f.error] : [];
+      if (f.text) {
+        try { custom = JSON.parse(f.text); } catch (e) { warnings.push(`${f.path}: not valid JSON (${(e as Error).message})`); }
+      }
+      const kb = buildKb(builtinKb as KbFile, custom, Object.keys(DEFS));
+      const n = custom && Array.isArray((custom as KbFile).entries) ? (custom as KbFile).entries.filter((e) => !(e as { hidden?: boolean }).hidden).length : 0;
+      setAssist({ kb, source: { path: f.path, custom: n, warnings: [...warnings, ...kb.warnings] } });
+    });
+  }, []);
   lockedRef.current = runMode;
   lockedNotice.current = () => toast("The configuration is locked while running – Stop to edit it", "info");
   const [runPages, setRunPages] = useState<Record<PagedType, RunPage>>({ testerCamera: "status", testerChannel: "status", i2cWorker: "registers", testerVc: "image", frameAnalysisWorker: "frameErrors", testerFusa: "fusa", testerElFault: "elFault", testerI2cFault: "i2cFault" });
@@ -1355,6 +1378,7 @@ function Studio() {
     undo: ifDoc(() => dispatch({ type: "undo" })), redo: ifDoc(() => dispatch({ type: "redo" })), validate: ifDoc(validate),
     duplicate: ifDoc(() => duplicate(selected)),
     details: () => setDetailsOpen((o) => !o),
+    assistant: () => setAssistOpen((o) => !o),
     settings: () => setSettingsAt((s) => s ?? "features"),
     menu: ifDoc(() => openMenuFor(selected)),
   };
@@ -1367,6 +1391,7 @@ function Studio() {
       const run = (name: string) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur?.(); h[name](); };
       if (e.key === "F5" || (mod && e.key === "Enter")) return run("validate");
       if (e.key === "F1") { e.preventDefault(); h.details(); return; }
+      if (e.key === "F2") { e.preventDefault(); h.assistant(); return; }
       if (!mod) { if (e.key === "Insert") { e.preventDefault(); h.menu(); } return; }
       if (k === "s") return run("save");
       if (k === "o") return run("open");
@@ -1411,6 +1436,48 @@ function Studio() {
   };
   const sep = projects?.dir.includes("\\") ? "\\" : "/";
 
+  const showShortcuts = () => void confirm({ title: "Keyboard shortcuts", confirmLabel: "Close", cancelLabel: "OK", message: <Shortcuts /> });
+  const assistCtx = useMemo<AssistContext>(() => ({ running: runMode, doc: hasDoc ? kind : null, node: hasDoc ? selected.type : undefined }),
+    [runMode, hasDoc, kind, selected.type]);
+  /** The Assistant's "Show me": selects the node, opens the page or window; says why not when it can't. */
+  const assistGo = (go: AssistGo): string | null => {
+    if (go.open) {
+      switch (go.open) {
+        case "flash": if (run !== "running") return "Camera Flashing is available after Start (open a tester and press Start)."; setFlashOpen(true); return null;
+        case "settings": setSettingsAt("features"); return null;
+        case "configManager": setCmOpen(true); return null;
+        case "sheetImport": setSheetOpen(true); return null;
+        case "manual": openUserManual(MANUALS[0].code); return null;
+        case "video": openUserManual("video"); return null;
+        case "shortcuts": showShortcuts(); return null;
+        case "sample": void openSample(); return null;
+        case "details": if (!hasDoc) return "Open a configuration first."; setDetailsOpen(true); return null;
+        case "problems": case "json": if (!hasDoc) return "Open a configuration first."; setBottomTab(go.open); return null;
+        case "backend": if (kind !== "tester" || !hasDoc) return "The Backend tab belongs to tester configurations: open a tester first."; setBottomTab("backend"); return null;
+        case "fileMenu": document.getElementById("file-menu-btn")?.click(); return null;
+      }
+    }
+    if (go.node) {
+      const want = go.node as NodeType;
+      const label = DEFS[want].title;
+      const forTester = ["tester", "testerMode", "testerCamera", "testerChannel", "i2cWorker", "testerVc", "frameAnalysisWorker", "testerFusa",
+        "testerFault", "testerElFault", "testerI2cFault"].includes(want);
+      if (!hasDoc) return `Open a ${forTester ? "tester" : "project"} configuration first.`;
+      if (forTester !== (kind === "tester")) return `This is in ${forTester ? "tester" : "project"} configurations: open one first.`;
+      // the selected node, else the nearest one: above it, below it, then the first in the tree
+      const above = idx.path(selected).reverse().find((n) => n.type === want);
+      const node = selected.type === want ? selected : above ?? [...walk(selected)].find((n) => n.type === want) ?? [...walk(root)].find((n) => n.type === want);
+      if (!node) return `This ${kind} has no ${label} yet${runMode ? "" : " – add one with the right-click menu"}.`;
+      for (const n of idx.path(node)) expand(n.id);
+      select(node.id);
+      if (go.page) {
+        if (!runMode) return `Selected ${nodeLabel(node)}. This page appears in Run mode: press Start first.`;
+        setRunPages((m) => ({ ...m, [want]: go.page }));
+      }
+    }
+    return null;
+  };
+
   return (
     <div className="app" onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragOver(true); } }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDragOver(false); }} onDrop={onDrop}>
@@ -1441,7 +1508,7 @@ function Studio() {
               { kind: "separator" },
               { label: "Settings…", icon: "gear", shortcut: `${MOD},`, onSelect: () => setSettingsAt("features") },
               { kind: "separator" },
-              { label: "Keyboard shortcuts", icon: "keyboard", onSelect: () => void confirm({ title: "Keyboard shortcuts", confirmLabel: "Close", cancelLabel: "OK", message: <Shortcuts /> }) },
+              { label: "Keyboard shortcuts", icon: "keyboard", onSelect: showShortcuts },
             ] });
           }}>
             <Icon name="menu" /><span>File</span><Icon name="chevronDown" size={13} />
@@ -1480,10 +1547,15 @@ function Studio() {
         <button className={`tb tb-icon tb-toggle ${detailsOpen ? "on" : ""}`} onClick={() => setDetailsOpen(!detailsOpen)} title="Show / hide the Details pane (F1)" aria-label="Details" aria-pressed={detailsOpen}>
           <Icon name="info" />
         </button>
+        <button className={`tb tb-icon tb-toggle ${assistOpen ? "on" : ""}`} onClick={() => setAssistOpen(!assistOpen)} title="Assistant: ask how to do something (F2)"
+          aria-label="Assistant" aria-pressed={assistOpen} data-testid="assistant-btn">
+          <Icon name="chat" />
+        </button>
         <button className="tb tb-icon" id="help-menu-btn" aria-haspopup="menu" title="Help" aria-label="Help" onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           const later = "Coming soon";
           setMenu({ x: r.right - 230, y: r.bottom + 4, minWidth: 230, items: [
+            { label: "Assistant", icon: "chat", shortcut: "F2", hint: "Ask how to do something", onSelect: () => setAssistOpen(true) },
             { kind: "submenu", label: "User manual", icon: "book", hint: "Opens in your browser", items: MANUALS.map((m) => ({
               label: m.label, hint: m.label === m.english ? undefined : m.english, onSelect: () => openUserManual(m.code),
             })) },
@@ -1584,6 +1656,8 @@ function Studio() {
         </button>}
       </footer>
 
+      {assistOpen && <Assistant kb={assist.kb} source={assist.source} ctx={assistCtx} topic={nats?.topic ?? "vision"} app={brand.name}
+        onGo={assistGo} onClose={() => setAssistOpen(false)} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
       {sheetOpen && <SheetImportDialog onClose={() => setSheetOpen(false)} onOpen={openConverted} />}
       {cmOpen && <ConfigManagerDialog onClose={() => setCmOpen(false)}
@@ -1620,7 +1694,7 @@ function Shortcuts() {
   const rows: Array<[string, string]> = [
     [`${isDesktop ? MOD : "Alt+" + MOD}N`, "New project"], [`${MOD}O`, "Open (project or tester, like the open file)"], [`${MOD}S`, "Save (<project>_v<version>.json)"],
     [`${MOD}Z / ${MOD}Y`, "Undo / Redo"], ["F5 or " + MOD + "Enter", "Validate"], ["Right-click / Shift+F10 / Insert", "Node menu: add, duplicate, delete"],
-    ["F1", "Show / hide the Details pane"], [`${MOD},`, "Settings (dropdown lists)"], ["↑ ↓ ← →", "Navigate the tree"], ["Del (tree focused)", "Delete node"], [`${MOD}D`, "Duplicate camera model / VC / channel"],
+    ["F1", "Show / hide the Details pane"], ["F2", "Assistant: ask how to do something"], [`${MOD},`, "Settings (dropdown lists)"], ["↑ ↓ ← →", "Navigate the tree"], ["Del (tree focused)", "Delete node"], [`${MOD}D`, "Duplicate camera model / VC / channel"],
   ];
   return <table className="shortcuts"><tbody>{rows.map(([k, v]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{v}</td></tr>)}</tbody></table>;
 }

@@ -224,6 +224,20 @@ def backend() -> None:
         ENV.pop("FAKE_NATS_LOG", None)
 
 
+def assistant() -> None:
+    step("Assistant (F2): answers, Show me, the bench's assistant_kb.json")
+    port = free_port()
+    b = bench("assistant", fixtures=True, ini_edit=lambda ini: ini.replace("url = nats://127.0.0.1:4222", f"url = nats://127.0.0.1:{port}"))
+    tdir = b / "configurations" / "tester_configuration"
+    tdir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "e2e" / "fixtures" / "backend" / "Backend_Bench_v1.0.0.json", tdir)
+    starter = json.loads((ROOT / "config" / "assistant_kb.json").read_text(encoding="utf-8"))
+    starter["entries"] = [starter["_example"], {"id": "pulse", "hidden": True}]
+    (b / "assistant_kb.json").write_text(json.dumps(starter), encoding="utf-8")
+    fake_nats(port, WORK / "nats-assistant", WORK / "fake-nats-assistant.log")
+    py("e2e/assistant.py", serve(b), SHOTS)
+
+
 def branding() -> None:
     step("branding.ini: application name, subtitle and icon")
     # also the NATS topic prefix and the HTML manuals: Help > User manual must read like this installation
@@ -281,7 +295,7 @@ def robot_suites():
 
 
 SUITES = {"flow": static_web, "project_folder": project_folder, "bench_settings": bench_settings,
-          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic, "branding": branding, "cm": config_manager,
+          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic, "branding": branding, "assistant": assistant, "cm": config_manager,
           "robot": robot_suites}
 
 

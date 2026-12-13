@@ -34,7 +34,8 @@
       "../docs/user manual/html/*.html": "manual/",
       "../docs/user manual/html/images/*": "manual/images/",
       "../docs/user manual/html/fonts/*": "manual/fonts/",
-      "../config/ui_config.json": "ui_config.json"
+      "../config/ui_config.json": "ui_config.json",
+      "../config/assistant_kb.json": "assistant_kb.json"
     },
     "windows": {
       "nsis": {

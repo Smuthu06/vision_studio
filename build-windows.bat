@@ -173,6 +173,8 @@ if exist "%OUT%\ui_config.json" (
 ) else (
     copy /y "config\ui_config.json" "%OUT%\ui_config.json" >nul || goto :fail
 )
+rem Keep an existing assistant_kb.json: your team's Assistant answers.
+if not exist "%OUT%\assistant_kb.json" copy /y "config\assistant_kb.json" "%OUT%\assistant_kb.json" >nul
 rem branding.ini: config\branding.ini is the source (name and icon are set there before building),
 rem so it replaces the copy next to the program; a different old copy is kept as branding.ini.bak.
 if exist "%OUT%\branding.ini" (

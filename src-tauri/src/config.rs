@@ -37,6 +37,8 @@ pub struct Config {
     pub i2c_dir: String,
     /// `[app] manual_dir`: folder with the user manual PDFs (Help › User manual).
     pub manual_dir: String,
+    /// `[app] assistant_kb`: the bench's own Assistant entries (JSON; optional file).
+    pub assistant_kb: String,
     /// `[image] shared_memory`: name of the backend's live-image shared memory (Windows file mapping).
     pub shared_memory: String,
     /// `[Topic Name] topic`: first token of every NATS subject (default `vision`).
@@ -87,6 +89,7 @@ impl Default for Config {
             datalogger_dir: DEFAULT_DATALOGGER_DIR.into(),
             i2c_dir: DEFAULT_I2C_DIR.into(),
             manual_dir: DEFAULT_MANUAL_DIR.into(),
+            assistant_kb: "assistant_kb.json".into(),
             shared_memory: DEFAULT_SHARED_MEMORY.into(),
             topic_prefix: crate::nats::LOGICAL_PREFIX.into(),
             nats_url: DEFAULT_NATS_URL.into(),
@@ -169,6 +172,9 @@ impl Config {
             },
             ("app", "ui_config") => {
                 if value.is_empty() { self.warnings.push(bad("ui_config path")); } else { self.ui_config = value.to_string(); }
+            }
+            ("app", "assistant_kb") => {
+                if value.is_empty() { self.warnings.push(bad("assistant_kb path")); } else { self.assistant_kb = value.to_string(); }
             }
             ("app", "project_dir") | ("app", "tester_dir") | ("app", "bitfile_dir") | ("app", "datalogger_dir") | ("app", "i2c_dir") | ("app", "manual_dir") => {
                 if value.is_empty() {
@@ -279,6 +285,11 @@ impl Config {
     /// or to the executable's folder when no INI file was found.
     pub fn ui_config_path(&self) -> PathBuf {
         crate::ui_config::resolve(&self.ui_config, &self.base_dir())
+    }
+
+    /// Absolute path of the Assistant's knowledge base file (same rule as ui_config).
+    pub fn assistant_kb_path(&self) -> PathBuf {
+        crate::ui_config::resolve(&self.assistant_kb, &self.base_dir())
     }
 
     /// Absolute path of the project folder (same rule as ui_config).

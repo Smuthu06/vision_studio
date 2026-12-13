@@ -696,6 +696,61 @@ Other features:
 * Keyboard-only use: arrow keys move through the tree, Shift+F10 opens the context menu,
   Insert opens the add menu.
 
+### Assistant (F2): how-to answers, no AI
+
+**Help › Assistant**, the speech-bubble button in the toolbar, or **F2** opens a panel on the
+right. Type a question ("how do I read a register", "1st frame time", "flash firmware") and press
+Enter. The answer has numbered steps; **Show me** selects the node in the tree, opens the Run page
+or window, and highlights the control. With an empty question it suggests answers for what is
+selected and lists all topics.
+
+It works offline and has no AI: questions are matched against a local knowledge base with
+weighted keywords, synonyms ("1st" = "first", "reg" = "register", "fps" = "frame rate"), simple
+word endings and typo tolerance ("frist frame" finds "first frame"). Nothing leaves the PC.
+
+* **Built-in answers:** `src/core/assistantKb.json` (44 answers: editing, Run mode, I2C, images,
+  pulse, faults, FuSa, flashing, troubleshooting). Unit tests check that every node, page and
+  highlighted control exists and that typical questions find the right answer.
+* **Your team's answers:** `[app] assistant_kb` in the INI (default `assistant_kb.json` next to
+  it; a shared network path gives every PC the same answers). The build scripts ship an empty one
+  and never overwrite an existing one. An entry with a new id is added, an entry with the id of a
+  built-in one replaces it, and `{"id": "pulse", "hidden": true}` removes one. Restart the program
+  after editing. Bad entries are skipped and counted in the panel's footer (hover for the reason).
+
+```json
+{
+  "entries": [
+    {
+      "id": "bench-a-init",
+      "title": "Initialize the cameras on bench A",
+      "category": "Our bench",
+      "summary": "Bench A needs the init script after every power cycle.",
+      "questions": ["bench a camera does not start"],
+      "keywords": ["bench a", "init"],
+      "when": "run", "doc": "tester",
+      "steps": [
+        { "text": "Select the channel and open its **Status** page.", "go": { "node": "testerChannel", "page": "status" } },
+        { "text": "In **Send file**, choose `bench_a_init.txt` and press **Execute**.", "go": { "node": "testerChannel", "page": "status", "highlight": "Send file" } },
+        "Wait for **Completed?** to turn green, then press **Connect**."
+      ],
+      "tips": ["Ask the bench owner if the script fails."],
+      "related": ["send-i2c-file"]
+    }
+  ],
+  "synonyms": [["fw", "firmware"]]
+}
+```
+
+`go` fields: `node` is a node type (`testerCamera`, `testerChannel`, `i2cWorker`, `testerVc`,
+`testerFusa`, `testerElFault`, `testerI2cFault`, `frameAnalysisWorker`, `project`, `tester`, …),
+`page` is a Run page of that node (`status`, `pulse`, `i2c`, `image`, `el`, `frames`,
+`frameErrors`, `registers`, `errorCount`, `temperature`, `transactions`, `fusa`, `elFault`,
+`i2cFault`, `config`), `open` is a window (`flash`, `settings`, `configManager`, `sheetImport`,
+`manual`, `video`, `shortcuts`, `problems`, `backend`, `json`, `fileMenu`, `sample`, `details`),
+and `highlight` is the text or label of the control to flash. In texts, `**bold**` and `` `code` ``
+work, `%s.channel.connect` shows the subject with this installation's topic, and `{app}` is the
+program's name.
+
 ## Project layout
 
 ```

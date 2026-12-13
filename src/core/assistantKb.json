@@ -1,0 +1,2263 @@
+{
+ "version": 1,
+ "entries": [
+  {
+   "id": "what-is",
+   "title": "What {app} does",
+   "category": "Getting started",
+   "summary": "{app} creates and edits the camera test bench configurations (project and tester JSON files) and runs the tester on the vision backend over NATS: connect cameras, read registers, see live images, inject faults.",
+   "steps": [
+    {
+     "text": "A **project configuration** describes the cameras (camera models, virtual channels, hardware, faults, monitoring)."
+    },
+    {
+     "text": "A **tester configuration** describes one bench set-up for a project: which camera models are on which FPGA device and channels."
+    },
+    {
+     "text": "Open a tester and press **Start** to run it on the backend; the Run pages then control the bench."
+    },
+    {
+     "text": "For a walk-through, watch the getting-started video.",
+     "go": {
+      "open": "video"
+     }
+    }
+   ],
+   "questions": [
+    "what is this tool",
+    "what can I do here",
+    "how does it work",
+    "where do I start"
+   ],
+   "keywords": [
+    "overview",
+    "introduction",
+    "beginner",
+    "basics"
+   ],
+   "related": [
+    "new-project",
+    "new-tester",
+    "start-tester"
+   ],
+   "when": "any"
+  },
+  {
+   "id": "new-project",
+   "title": "Create a new project configuration",
+   "category": "Project configuration",
+   "summary": "A project describes the cameras under test. Build it top-down; the Build guide in the left panel shows what is still missing.",
+   "steps": [
+    {
+     "text": "Open **File › New › Project** (Ctrl+N on the desktop, Alt+Ctrl+N in a browser).",
+     "go": {
+      "open": "fileMenu",
+      "highlight": "File"
+     }
+    },
+    {
+     "text": "Fill in the project information: name, version, author, email.",
+     "go": {
+      "node": "project"
+     }
+    },
+    {
+     "text": "Right-click the project and choose **Add Project Modes**, then right-click *Project Modes* and add CaptureMode and/or PassthroughMode.",
+     "go": {
+      "node": "project"
+     }
+    },
+    {
+     "text": "Right-click the project and choose **Add Camera Models**, then **Add Camera Model**; fill in its imager, serializer and packet format."
+    },
+    {
+     "text": "A new camera model comes with **Hardware** and **Frame Information**: add the boards under Hardware and the virtual channels under Frame Information (**Add Virtual Channel**)."
+    },
+    {
+     "text": "Optionally add **Fault Injection** and **I2C Monitoring** to the camera model."
+    },
+    {
+     "text": "Press **F5** to validate and fix the problems listed at the bottom.",
+     "go": {
+      "open": "problems"
+     }
+    },
+    {
+     "text": "Press **Ctrl+S** to save: the file is named <name>_v<version>.json in the project folder."
+    }
+   ],
+   "questions": [
+    "how do I make a project",
+    "create project json",
+    "start a new configuration"
+   ],
+   "keywords": [
+    "project",
+    "new",
+    "create",
+    "camera model",
+    "modes"
+   ],
+   "tips": [
+    "The Build guide (bottom of the left panel) lists the steps and marks the next one; click a step to go there."
+   ],
+   "related": [
+    "new-tester",
+    "save-file",
+    "validate"
+   ],
+   "when": "edit",
+   "doc": "any",
+   "nodes": [
+    "project",
+    "modes",
+    "cameras"
+   ]
+  },
+  {
+   "id": "new-tester",
+   "title": "Create a tester configuration",
+   "category": "Tester configuration",
+   "summary": "A tester tells the backend which camera models are connected to which FPGA device and channels for one project.",
+   "steps": [
+    {
+     "text": "Open **File › New › Tester** and choose the project it is for.",
+     "go": {
+      "open": "fileMenu",
+      "highlight": "File"
+     }
+    },
+    {
+     "text": "Fill in the tester information (name, version, author).",
+     "go": {
+      "node": "tester"
+     }
+    },
+    {
+     "text": "Right-click the tester and choose **Add Mode**, then right-click the mode and choose **Add Camera Model** (choose the project camera model, FPGA device, bit file)."
+    },
+    {
+     "text": "Right-click the camera model and choose **Add Channel** (SI0–SI7 inputs, SO0–SO7 outputs; **Add Channel Pair** in PassthroughMode); every channel gets an I2C worker."
+    },
+    {
+     "text": "Right-click a channel to add its **Virtual Channels** and choose the debayer setting."
+    },
+    {
+     "text": "Press **F5** to validate, then **Ctrl+S** to save."
+    },
+    {
+     "text": "Press **Start** to run it on the backend."
+    }
+   ],
+   "questions": [
+    "how do I make a tester",
+    "create tester json",
+    "new bench configuration",
+    "add camera to tester"
+   ],
+   "keywords": [
+    "tester",
+    "bench",
+    "fpga device",
+    "channel",
+    "bit file"
+   ],
+   "related": [
+    "start-tester",
+    "save-file",
+    "add-channel"
+   ],
+   "when": "edit",
+   "doc": "any",
+   "nodes": [
+    "tester",
+    "testerMode"
+   ]
+  },
+  {
+   "id": "add-channel",
+   "title": "Add a channel or virtual channel to a tester",
+   "category": "Tester configuration",
+   "summary": "Channels and virtual channels are added with the right-click menu of their parent node.",
+   "steps": [
+    {
+     "text": "Select the camera model in the tree.",
+     "go": {
+      "node": "testerCamera"
+     }
+    },
+    {
+     "text": "Right-click it (or press Shift+F10 / Insert) and choose **Add Channel** (**Add Channel Pair** in PassthroughMode); set the channel (SI0–SI7 / SO0–SO7) and the Channel Name."
+    },
+    {
+     "text": "Right-click the channel and add a **Virtual Channel**: choose the project virtual channel and the debayer setting.",
+     "go": {
+      "node": "testerChannel"
+     }
+    },
+    {
+     "text": "Ctrl+D duplicates a selected channel, camera model or virtual channel."
+    }
+   ],
+   "questions": [
+    "how to add channel",
+    "add virtual channel",
+    "add vc to channel",
+    "right click menu"
+   ],
+   "keywords": [
+    "add",
+    "channel",
+    "virtual channel",
+    "duplicate",
+    "right-click"
+   ],
+   "related": [
+    "new-tester"
+   ],
+   "when": "edit",
+   "doc": "tester",
+   "nodes": [
+    "testerCamera",
+    "testerChannel"
+   ]
+  },
+  {
+   "id": "open-sample",
+   "title": "Open the sample project",
+   "category": "Getting started",
+   "summary": "The sample project shows a complete configuration you can look at or start from.",
+   "steps": [
+    {
+     "text": "Open **File › Open sample project**.",
+     "go": {
+      "open": "sample"
+     }
+    },
+    {
+     "text": "Explore the tree; the Details pane (F1) explains every field."
+    },
+    {
+     "text": "Save it under a new name to use it as a starting point."
+    }
+   ],
+   "questions": [
+    "example configuration",
+    "is there a demo",
+    "template project"
+   ],
+   "keywords": [
+    "sample",
+    "example",
+    "demo",
+    "template"
+   ],
+   "related": [
+    "new-project"
+   ],
+   "when": "any"
+  },
+  {
+   "id": "save-file",
+   "title": "Save a configuration",
+   "category": "Files and settings",
+   "summary": "Save writes the file to the project or tester folder of the INI, named <name>_v<version>.json.",
+   "steps": [
+    {
+     "text": "Press **Ctrl+S** or the **Save** button.",
+     "go": {
+      "highlight": "Save"
+     }
+    },
+    {
+     "text": "If the name or version changed, a new file is written and the old one is kept."
+    },
+    {
+     "text": "Problems don't stop saving; Save asks first when there are errors."
+    },
+    {
+     "text": "In a browser without folder access, Save downloads the file instead (shown in the status bar)."
+    }
+   ],
+   "questions": [
+    "where is my file saved",
+    "how do I save",
+    "save as",
+    "file name version"
+   ],
+   "keywords": [
+    "save",
+    "ctrl+s",
+    "folder",
+    "version",
+    "download"
+   ],
+   "related": [
+    "open-file",
+    "validate"
+   ],
+   "when": "edit"
+  },
+  {
+   "id": "open-file",
+   "title": "Open a project or tester",
+   "category": "Files and settings",
+   "summary": "Open lists the files of the project or tester folder configured in the INI.",
+   "steps": [
+    {
+     "text": "Open **File › Open › Project…** or **Tester…** (Ctrl+O opens the kind that is open).",
+     "go": {
+      "open": "fileMenu",
+      "highlight": "File"
+     }
+    },
+    {
+     "text": "Pick a file from the list, or browse for another one."
+    },
+    {
+     "text": "You can also drag a configuration JSON onto the window."
+    }
+   ],
+   "questions": [
+    "how do I open a json",
+    "load configuration",
+    "open existing tester"
+   ],
+   "keywords": [
+    "open",
+    "load",
+    "ctrl+o",
+    "drag",
+    "drop"
+   ],
+   "related": [
+    "save-file"
+   ],
+   "when": "any"
+  },
+  {
+   "id": "validate",
+   "title": "Validate a configuration and fix problems",
+   "category": "Files and settings",
+   "summary": "Validation checks the whole file against the schema and the bench rules.",
+   "steps": [
+    {
+     "text": "Press **F5** (or File › Validate).",
+     "go": {
+      "open": "problems"
+     }
+    },
+    {
+     "text": "The **Problems** tab at the bottom lists errors and warnings; click one to jump to the field."
+    },
+    {
+     "text": "The tree marks nodes with problems; the Details pane (F1) explains the field and its limits."
+    }
+   ],
+   "questions": [
+    "why is my configuration invalid",
+    "red errors in tree",
+    "check configuration",
+    "what is wrong with my file"
+   ],
+   "keywords": [
+    "validate",
+    "f5",
+    "problems",
+    "errors",
+    "warnings",
+    "schema"
+   ],
+   "related": [
+    "details-pane",
+    "json-preview"
+   ],
+   "when": "edit"
+  },
+  {
+   "id": "details-pane",
+   "title": "See what a field means",
+   "category": "Files and settings",
+   "summary": "The Details pane explains the selected node and the field you are editing: meaning, limits, example, JSON key.",
+   "steps": [
+    {
+     "text": "Press **F1** or the (i) button in the toolbar.",
+     "go": {
+      "open": "details"
+     }
+    },
+    {
+     "text": "Click into a field: the pane shows its description, allowed values and example."
+    }
+   ],
+   "questions": [
+    "what does this field mean",
+    "field help",
+    "explain this setting"
+   ],
+   "keywords": [
+    "details",
+    "f1",
+    "help",
+    "field",
+    "description"
+   ],
+   "when": "edit"
+  },
+  {
+   "id": "json-preview",
+   "title": "See the JSON that will be saved",
+   "category": "Files and settings",
+   "summary": "The JSON Preview tab shows the selected node or the whole file exactly as Save writes it.",
+   "steps": [
+    {
+     "text": "Open the **JSON Preview** tab at the bottom.",
+     "go": {
+      "open": "json"
+     }
+    },
+    {
+     "text": "Choose **Selected node** or **Whole file**; **Copy** copies it."
+    }
+   ],
+   "questions": [
+    "show json",
+    "raw json",
+    "what is written to the file"
+   ],
+   "keywords": [
+    "json",
+    "preview",
+    "copy"
+   ],
+   "when": "edit"
+  },
+  {
+   "id": "settings-lists",
+   "title": "Change the dropdown lists (imagers, serializers, boards…)",
+   "category": "Files and settings",
+   "summary": "The lists offered in dropdowns come from ui_config.json and are edited in Settings.",
+   "steps": [
+    {
+     "text": "Open **File › Settings…** (Ctrl+,).",
+     "go": {
+      "open": "settings"
+     }
+    },
+    {
+     "text": "Choose the section (Features, Hardware, Imagers, …), add or edit entries, then Apply."
+    },
+    {
+     "text": "The lists are saved in ui_config.json (INI [app] ui_config) for everyone using this installation."
+    }
+   ],
+   "questions": [
+    "add a new imager",
+    "add serializer to list",
+    "dropdown missing value",
+    "add board model"
+   ],
+   "keywords": [
+    "settings",
+    "dropdown",
+    "list",
+    "imager",
+    "serializer",
+    "deserializer",
+    "board",
+    "ui_config"
+   ],
+   "when": "any"
+  },
+  {
+   "id": "shortcuts",
+   "title": "Keyboard shortcuts",
+   "category": "Files and settings",
+   "summary": "The most used keys: Ctrl+S save, Ctrl+O open, Ctrl+Z / Ctrl+Y undo / redo, F5 validate, F1 details, F2 assistant, Ctrl+D duplicate, Insert or Shift+F10 node menu.",
+   "steps": [
+    {
+     "text": "Open **File › Keyboard shortcuts** for the full list.",
+     "go": {
+      "open": "shortcuts"
+     }
+    }
+   ],
+   "questions": [
+    "what are the hotkeys",
+    "keyboard keys"
+   ],
+   "keywords": [
+    "shortcut",
+    "keyboard",
+    "keys"
+   ],
+   "when": "any"
+  },
+  {
+   "id": "undo",
+   "title": "Undo a change",
+   "category": "Files and settings",
+   "summary": "Every edit can be undone while editing (not in Run mode).",
+   "steps": [
+    {
+     "text": "Press **Ctrl+Z** to undo and **Ctrl+Y** (or Ctrl+Shift+Z) to redo, or use the arrows in the toolbar."
+    },
+    {
+     "text": "If the app closed with unsaved work, it offers to restore it the next time."
+    }
+   ],
+   "questions": [
+    "revert my change",
+    "i deleted a node by mistake",
+    "restore unsaved work"
+   ],
+   "keywords": [
+    "undo",
+    "redo",
+    "restore",
+    "draft"
+   ],
+   "when": "edit"
+  },
+  {
+   "id": "convert-sheet",
+   "title": "Convert a Camera Config Sheet to a project",
+   "category": "Files and settings",
+   "summary": "An .xlsx Camera Config Sheet or a Google Sheets link can be converted into a new project configuration.",
+   "steps": [
+    {
+     "text": "Open **File › Convert Sheet to Project…**.",
+     "go": {
+      "open": "sheetImport"
+     }
+    },
+    {
+     "text": "Choose the .xlsx file or paste the Google Sheets link, check the preview and the warnings."
+    },
+    {
+     "text": "Open the result, review it, then save it."
+    }
+   ],
+   "questions": [
+    "import excel",
+    "excel to json",
+    "google sheet to project"
+   ],
+   "keywords": [
+    "sheet",
+    "excel",
+    "xlsx",
+    "convert",
+    "google"
+   ],
+   "related": [
+    "new-project"
+   ],
+   "when": "any"
+  },
+  {
+   "id": "config-manager",
+   "title": "Share configurations with the Config Manager",
+   "category": "Files and settings",
+   "summary": "The Config Manager imports and uploads configurations (with versions) from the shared store on Google Drive.",
+   "steps": [
+    {
+     "text": "Open **File › Config Manager…**.",
+     "go": {
+      "open": "configManager"
+     }
+    },
+    {
+     "text": "Import copies the chosen files into the folders configured in the INI; Upload stores your files as a new version."
+    }
+   ],
+   "questions": [
+    "download configuration from drive",
+    "upload tester to shared folder",
+    "versions of configuration"
+   ],
+   "keywords": [
+    "config manager",
+    "drive",
+    "share",
+    "upload",
+    "import",
+    "versions"
+   ],
+   "when": "any"
+  },
+  {
+   "id": "user-manual",
+   "title": "Open the user manual or the getting-started video",
+   "category": "Getting started",
+   "summary": "The user manual (5 languages) and the getting-started video open in your browser.",
+   "steps": [
+    {
+     "text": "Help (?) › **User manual** › choose the language.",
+     "go": {
+      "open": "manual"
+     }
+    },
+    {
+     "text": "Help (?) › **Getting started video**: create a project and a tester, then run them.",
+     "go": {
+      "open": "video"
+     }
+    }
+   ],
+   "questions": [
+    "where is the manual",
+    "documentation",
+    "pdf manual",
+    "tutorial video"
+   ],
+   "keywords": [
+    "manual",
+    "video",
+    "documentation",
+    "help"
+   ],
+   "when": "any"
+  },
+  {
+   "id": "start-tester",
+   "title": "Start the tester (Run mode)",
+   "category": "Run mode",
+   "summary": "Start sends the tester configuration to the vision backend; when it accepts, Run mode begins.",
+   "steps": [
+    {
+     "text": "Open the tester configuration and fix errors (F5)."
+    },
+    {
+     "text": "Press **Start** in the toolbar. The tester JSON is sent on %s.loadTesterConfig.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "In Run mode the configuration is locked; the camera models, channels and virtual channels show Run pages (Status, I2C Transaction, Image Display, …)."
+    },
+    {
+     "text": "Press **Stop** to return to editing."
+    }
+   ],
+   "questions": [
+    "how do I run the test",
+    "load tester on backend",
+    "start streaming",
+    "go to run mode"
+   ],
+   "keywords": [
+    "start",
+    "run",
+    "load tester",
+    "backend"
+   ],
+   "subjects": [
+    "%s.loadTesterConfig"
+   ],
+   "related": [
+    "connect-channels",
+    "backend-no-reply",
+    "stop-tester"
+   ],
+   "when": "any",
+   "doc": "tester"
+  },
+  {
+   "id": "stop-tester",
+   "title": "Stop the tester",
+   "category": "Run mode",
+   "summary": "Stop ends Run mode; the editor is unlocked again.",
+   "steps": [
+    {
+     "text": "Press **Stop** in the toolbar (sends %s.stop).",
+     "go": {
+      "highlight": "Stop"
+     }
+    },
+    {
+     "text": "Vision Studio returns to editing also when the backend doesn't confirm (see the Backend tab)."
+    }
+   ],
+   "questions": [
+    "how do I stop",
+    "exit run mode",
+    "edit while running",
+    "configuration is locked"
+   ],
+   "keywords": [
+    "stop",
+    "locked",
+    "edit"
+   ],
+   "subjects": [
+    "%s.stop"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "connect-channels",
+   "title": "Connect the camera (Connect / Connect All)",
+   "category": "Run mode",
+   "summary": "Connect initializes the SerDes link of a channel so the camera streams; Connect All does it for every channel of a camera model.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **camera model** and open its **Status** page.",
+     "go": {
+      "node": "testerCamera",
+      "page": "status"
+     }
+    },
+    {
+     "text": "Press **Connect All** (or on a channel's Status page, **Connect**).",
+     "go": {
+      "node": "testerCamera",
+      "page": "status",
+      "highlight": "Connect All"
+     }
+    },
+    {
+     "text": "The badge turns **Connected** and the Streaming status table shows fps, frame counter, size and bit rate per virtual channel."
+    }
+   ],
+   "questions": [
+    "how do I connect the camera",
+    "camera not streaming",
+    "initialize serdes",
+    "start camera stream"
+   ],
+   "keywords": [
+    "connect",
+    "connect all",
+    "serdes",
+    "streaming",
+    "link"
+   ],
+   "subjects": [
+    "%s.channel.connect"
+   ],
+   "nodes": [
+    "testerCamera",
+    "testerChannel"
+   ],
+   "related": [
+    "first-frame-time",
+    "no-frames",
+    "camera-power"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "first-frame-time",
+   "title": "Get the first frame time (1st valid frame)",
+   "category": "Run mode",
+   "summary": "The first valid frame time is how long, in milliseconds, the channel took to deliver its first valid frame.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **channel** in the tree and open its **Status** page.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status"
+     }
+    },
+    {
+     "text": "In **First valid frame**, press **Execute**.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status",
+      "highlight": "First valid frame"
+     }
+    },
+    {
+     "text": "**First Frame time (ms)** shows the value.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status",
+      "highlight": "First Frame time (ms)"
+     }
+    },
+    {
+     "text": "Connect (or Connect All) also reports the first frame time of each channel."
+    }
+   ],
+   "questions": [
+    "how do I get 1st frame time",
+    "first frame latency",
+    "time to first frame",
+    "startup time of camera"
+   ],
+   "keywords": [
+    "first frame",
+    "1st frame",
+    "time",
+    "ms",
+    "latency"
+   ],
+   "subjects": [
+    "%s.channel.getFirstFrame"
+   ],
+   "nodes": [
+    "testerChannel"
+   ],
+   "related": [
+    "connect-channels",
+    "camera-power"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "camera-power",
+   "title": "Switch the camera power on or off",
+   "category": "Run mode",
+   "summary": "Each channel can power the camera on or off.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **channel** and open its **Status** page.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status"
+     }
+    },
+    {
+     "text": "In **Camera power**, choose **State**: Enable or Disable.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status",
+      "highlight": "Camera power state"
+     }
+    },
+    {
+     "text": "Press **Execute** next to it; **Response** shows the backend's answer.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status",
+      "highlight": "Camera power"
+     }
+    }
+   ],
+   "questions": [
+    "power cycle camera",
+    "turn off camera",
+    "enable camera power",
+    "reset camera"
+   ],
+   "keywords": [
+    "power",
+    "enable",
+    "disable",
+    "on",
+    "off",
+    "cycle"
+   ],
+   "subjects": [
+    "%s.channel.powerEnable",
+    "%s.channel.powerDisable"
+   ],
+   "nodes": [
+    "testerChannel"
+   ],
+   "related": [
+    "voltage-current"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "voltage-current",
+   "title": "Measure camera voltage and current",
+   "category": "Run mode",
+   "summary": "The channel's power measurements read the camera supply voltage (V) and current (A).",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **channel** and open its **Status** page.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status"
+     }
+    },
+    {
+     "text": "In **Power measurements**, press **Get Voltage** and **Get Current**.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status",
+      "highlight": "Get Voltage"
+     }
+    }
+   ],
+   "questions": [
+    "what is the supply voltage",
+    "camera current consumption",
+    "measure power"
+   ],
+   "keywords": [
+    "voltage",
+    "current",
+    "volt",
+    "amp",
+    "power"
+   ],
+   "subjects": [
+    "%s.channel.getVoltage",
+    "%s.channel.getCurrent"
+   ],
+   "nodes": [
+    "testerChannel"
+   ],
+   "related": [
+    "camera-power"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "read-register",
+   "title": "Read a register (I2C read)",
+   "category": "I2C",
+   "summary": "Reads bytes from a register of a device on the channel's I2C bus (sensor, serializer, EEPROM…).",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **channel** and open its **I2C Transaction** page.",
+     "go": {
+      "node": "testerChannel",
+      "page": "i2c"
+     }
+    },
+    {
+     "text": "Enter the **Slave Address** in hex, without 0x (e.g. 5E).",
+     "go": {
+      "node": "testerChannel",
+      "page": "i2c",
+      "highlight": "Slave address (hex)"
+     }
+    },
+    {
+     "text": "Choose **Mode**: 8 Bit or 16 Bit register addresses, and **Operation**: Read.",
+     "go": {
+      "node": "testerChannel",
+      "page": "i2c",
+      "highlight": "Register address mode"
+     }
+    },
+    {
+     "text": "Set **Number of Bytes to Read** (1–256).",
+     "go": {
+      "node": "testerChannel",
+      "page": "i2c",
+      "highlight": "Number of bytes to read"
+     }
+    },
+    {
+     "text": "Type the register address in **Input Data**, e.g. AC03 (also 0xAC 0x03 or AC,03).",
+     "go": {
+      "node": "testerChannel",
+      "page": "i2c",
+      "highlight": "Input data"
+     }
+    },
+    {
+     "text": "Press **Execute**. **Response** shows each byte as hex and decimal, e.g. 0x37 (55).",
+     "go": {
+      "node": "testerChannel",
+      "page": "i2c",
+      "highlight": "Execute"
+     }
+    }
+   ],
+   "questions": [
+    "how do I read a register",
+    "read i2c register value",
+    "read sensor register",
+    "get register value",
+    "read chip id"
+   ],
+   "keywords": [
+    "register",
+    "read",
+    "i2c",
+    "slave",
+    "address",
+    "hex",
+    "byte"
+   ],
+   "subjects": [
+    "%s.channel.sendI2C"
+   ],
+   "nodes": [
+    "testerChannel"
+   ],
+   "tips": [
+    "The slave address is the 7-bit address (0–7F).",
+    "A 16-bit register address is two bytes in Input Data: AC03."
+   ],
+   "related": [
+    "write-register",
+    "send-i2c-file",
+    "register-monitoring"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "write-register",
+   "title": "Write a register (I2C write)",
+   "category": "I2C",
+   "summary": "Writes bytes to a register of a device on the channel's I2C bus.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **channel** and open its **I2C Transaction** page.",
+     "go": {
+      "node": "testerChannel",
+      "page": "i2c"
+     }
+    },
+    {
+     "text": "Enter the **Slave Address** (hex), choose **Mode** (8 / 16 Bit) and **Operation**: Write.",
+     "go": {
+      "node": "testerChannel",
+      "page": "i2c",
+      "highlight": "Operation"
+     }
+    },
+    {
+     "text": "Type the register address followed by the data in **Input Data**, e.g. AC03 0E writes 0x0E to register 0xAC03.",
+     "go": {
+      "node": "testerChannel",
+      "page": "i2c",
+      "highlight": "Input data"
+     }
+    },
+    {
+     "text": "Press **Execute**; the Response shows the backend's answer.",
+     "go": {
+      "node": "testerChannel",
+      "page": "i2c",
+      "highlight": "Execute"
+     }
+    }
+   ],
+   "questions": [
+    "how do I write a register",
+    "set register value",
+    "write i2c",
+    "change sensor register"
+   ],
+   "keywords": [
+    "register",
+    "write",
+    "i2c",
+    "slave",
+    "data",
+    "hex"
+   ],
+   "subjects": [
+    "%s.channel.sendI2C"
+   ],
+   "nodes": [
+    "testerChannel"
+   ],
+   "tips": [
+    "Read the register back afterwards to check the value."
+   ],
+   "related": [
+    "read-register",
+    "send-i2c-file"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "send-i2c-file",
+   "title": "Send an I2C script file",
+   "category": "I2C",
+   "summary": "Sends a .txt I2C script from the I2C folder (INI [app] i2c_dir) to the channel, e.g. an init sequence.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **channel** and open its **Status** page.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status"
+     }
+    },
+    {
+     "text": "In **Send file**, choose the file in **I2C File Path**.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status",
+      "highlight": "I2C text file"
+     }
+    },
+    {
+     "text": "Press **Execute**. **Completed?** lights green when the backend completed it; **Response** shows the returned bytes.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status",
+      "highlight": "Send file"
+     }
+    }
+   ],
+   "questions": [
+    "run i2c script",
+    "send init file",
+    "load i2c txt file",
+    "execute i2c sequence"
+   ],
+   "keywords": [
+    "i2c",
+    "file",
+    "script",
+    "txt",
+    "send",
+    "init"
+   ],
+   "subjects": [
+    "%s.channel.sendI2CFile"
+   ],
+   "nodes": [
+    "testerChannel"
+   ],
+   "tips": [
+    "The list shows the .txt files of the I2C folder; put new scripts there (or import them with the Config Manager)."
+   ],
+   "related": [
+    "read-register",
+    "camera-flashing"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "register-monitoring",
+   "title": "See register monitoring, error counts and temperature",
+   "category": "I2C",
+   "summary": "The I2C worker of each channel logs register checks, error counters and temperatures while the bench runs.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the channel's **I2C worker** in the tree.",
+     "go": {
+      "node": "i2cWorker",
+      "page": "registers"
+     }
+    },
+    {
+     "text": "Open **Register Monitoring**, **Error Count**, **Temperature** or **I2C Transactions**.",
+     "go": {
+      "node": "i2cWorker",
+      "page": "registers"
+     }
+    },
+    {
+     "text": "Choose **Fetch Options** (Latest 500 / 5000 / 10000 / All) and press **Fetch**; tick **Enable Auto Fetch?** to repeat every Interval (Sec).",
+     "go": {
+      "node": "i2cWorker",
+      "page": "registers",
+      "highlight": "Fetch options"
+     }
+    }
+   ],
+   "questions": [
+    "where are the register checks",
+    "i2c monitoring results",
+    "error counter of serdes",
+    "show monitored registers"
+   ],
+   "keywords": [
+    "register",
+    "monitoring",
+    "error count",
+    "i2c worker",
+    "fetch",
+    "log"
+   ],
+   "subjects": [
+    "%s.measurements.query_measurements"
+   ],
+   "nodes": [
+    "i2cWorker"
+   ],
+   "related": [
+    "temperature",
+    "continuous-monitoring"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "temperature",
+   "title": "Read the camera temperature",
+   "category": "I2C",
+   "summary": "Temperatures read by the I2C worker are logged with their limits and drawn as a chart.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the channel's **I2C worker** and open **Temperature**.",
+     "go": {
+      "node": "i2cWorker",
+      "page": "temperature"
+     }
+    },
+    {
+     "text": "Press **Fetch**: the table shows Actual / Min / Max temperature and the chart the history.",
+     "go": {
+      "node": "i2cWorker",
+      "page": "temperature",
+      "highlight": "Fetch options"
+     }
+    },
+    {
+     "text": "If nothing is logged yet, start **Continuous Monitoring** on the camera model's Status page.",
+     "go": {
+      "node": "testerCamera",
+      "page": "status",
+      "highlight": "Start Continuous Monitoring"
+     }
+    }
+   ],
+   "questions": [
+    "what is the sensor temperature",
+    "camera too hot",
+    "temperature chart"
+   ],
+   "keywords": [
+    "temperature",
+    "temp",
+    "thermal",
+    "celsius",
+    "sensor"
+   ],
+   "nodes": [
+    "i2cWorker"
+   ],
+   "related": [
+    "register-monitoring",
+    "continuous-monitoring"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "continuous-monitoring",
+   "title": "Start continuous I2C monitoring",
+   "category": "I2C",
+   "summary": "Continuous monitoring makes the backend check the configured I2C registers of every channel of a camera model.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **camera model** and open its **Status** page.",
+     "go": {
+      "node": "testerCamera",
+      "page": "status"
+     }
+    },
+    {
+     "text": "Press **Start Continuous Monitoring**; the badge shows **Monitoring**. Press **Stop Continuous Monitoring** to end it.",
+     "go": {
+      "node": "testerCamera",
+      "page": "status",
+      "highlight": "Start Continuous Monitoring"
+     }
+    },
+    {
+     "text": "See the results on the I2C worker pages.",
+     "go": {
+      "node": "i2cWorker",
+      "page": "registers"
+     }
+    }
+   ],
+   "questions": [
+    "enable i2c check",
+    "monitor registers continuously"
+   ],
+   "keywords": [
+    "continuous",
+    "monitoring",
+    "i2c",
+    "check"
+   ],
+   "subjects": [
+    "%s.channel.i2cCheck"
+   ],
+   "nodes": [
+    "testerCamera"
+   ],
+   "related": [
+    "register-monitoring"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "logging",
+   "title": "Start, pause and stop data logging",
+   "category": "Run mode",
+   "summary": "Logging records the camera model's measurements on the backend.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **camera model** and open its **Status** page.",
+     "go": {
+      "node": "testerCamera",
+      "page": "status"
+     }
+    },
+    {
+     "text": "Press **Start Logging**; **Pause Logging** / **Resume Logging** pause it; **Stop Logging** ends it.",
+     "go": {
+      "node": "testerCamera",
+      "page": "status",
+      "highlight": "Start Logging"
+     }
+    }
+   ],
+   "questions": [
+    "record data",
+    "datalogger",
+    "pause recording"
+   ],
+   "keywords": [
+    "logging",
+    "log",
+    "record",
+    "pause",
+    "resume",
+    "datalogger"
+   ],
+   "subjects": [
+    "%s.logging.startStop",
+    "%s.logging.pauseResume"
+   ],
+   "nodes": [
+    "testerCamera"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "frame-rate",
+   "title": "See frame rate, frame counter and image size",
+   "category": "Images and frames",
+   "summary": "The Streaming status shows the live frame information the backend publishes for every connected channel.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Connect the channels (camera model › Status › **Connect All**).",
+     "go": {
+      "node": "testerCamera",
+      "page": "status",
+      "highlight": "Connect All"
+     }
+    },
+    {
+     "text": "The **Streaming status** table shows per virtual channel: fps, frame counter, width × height, dropped frames and bit rate (Gbps).",
+     "go": {
+      "node": "testerCamera",
+      "page": "status",
+      "highlight": "Streaming status"
+     }
+    },
+    {
+     "text": "For the history, select a **virtual channel** and open **Frame Analysis**: FPS, Frame Counter, Width and Height over time.",
+     "go": {
+      "node": "testerVc",
+      "page": "frames"
+     }
+    }
+   ],
+   "questions": [
+    "what is the fps",
+    "check frame rate",
+    "frames per second",
+    "frame drop counter",
+    "bit rate of channel"
+   ],
+   "keywords": [
+    "fps",
+    "frame rate",
+    "frame counter",
+    "drop",
+    "bitrate",
+    "width",
+    "height",
+    "streaming"
+   ],
+   "subjects": [
+    "%s.frameInfo.<cameraModel>.<channel>",
+    "%s.measurements.query_measurements"
+   ],
+   "nodes": [
+    "testerCamera",
+    "testerChannel",
+    "testerVc"
+   ],
+   "tips": [
+    "A channel without a message for 2 s is greyed out."
+   ],
+   "related": [
+    "no-frames",
+    "frame-errors"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "live-image",
+   "title": "See the live image",
+   "category": "Images and frames",
+   "summary": "Selecting a virtual channel in Run mode shows its live image from the backend's shared memory.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Connect the channel first (Status › Connect)."
+    },
+    {
+     "text": "Select the **virtual channel** in the tree; **Image Display** opens and the image is requested automatically (Show Image).",
+     "go": {
+      "node": "testerVc",
+      "page": "image"
+     }
+    },
+    {
+     "text": "Use the image tools: zoom (wheel), pointer (pixel value), pan, **Fit** and **Actual size**.",
+     "go": {
+      "node": "testerVc",
+      "page": "image",
+      "highlight": "Image tools"
+     }
+    },
+    {
+     "text": "Right-click the virtual channel › **Pop out image** to show it in its own window."
+    }
+   ],
+   "questions": [
+    "how do I see the camera image",
+    "show live video",
+    "display image of vc",
+    "view stream"
+   ],
+   "keywords": [
+    "image",
+    "live",
+    "display",
+    "video",
+    "show image",
+    "pop out"
+   ],
+   "subjects": [
+    "%s.show.imageDisplay"
+   ],
+   "nodes": [
+    "testerVc"
+   ],
+   "related": [
+    "save-image",
+    "no-image"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "save-image",
+   "title": "Save an image or a raw frame",
+   "category": "Images and frames",
+   "summary": "The backend saves a frame as an image (.bmp) or as raw data (.bin) into a folder on the backend PC.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **virtual channel** and open **Image Display**.",
+     "go": {
+      "node": "testerVc",
+      "page": "image"
+     }
+    },
+    {
+     "text": "Set **Save to (folder on the backend PC)**, default C:\\log.",
+     "go": {
+      "node": "testerVc",
+      "page": "image",
+      "highlight": "Folder the backend saves the images in"
+     }
+    },
+    {
+     "text": "Press **Save Image** (.bmp) or **Save Raw** (.bin). **Save Multiple** saves a series in the chosen Format.",
+     "go": {
+      "node": "testerVc",
+      "page": "image",
+      "highlight": "Save Image"
+     }
+    },
+    {
+     "text": "The saved files are listed under the image ('Saved in this run')."
+    }
+   ],
+   "questions": [
+    "capture a frame",
+    "save bmp",
+    "grab raw frame",
+    "take a snapshot",
+    "where are images saved"
+   ],
+   "keywords": [
+    "save",
+    "image",
+    "raw",
+    "bmp",
+    "bin",
+    "grab",
+    "capture",
+    "multiple"
+   ],
+   "subjects": [
+    "%s.channel.frameGrab"
+   ],
+   "nodes": [
+    "testerVc"
+   ],
+   "tips": [
+    "The image can be shown only when the saved file is readable from this PC (same PC or a shared folder)."
+   ],
+   "related": [
+    "live-image"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "embedded-line",
+   "title": "Read the embedded line (EL info)",
+   "category": "Images and frames",
+   "summary": "The embedded line carries metadata of each frame (counters, temperatures, …), decoded with the project's embedded line definition.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **virtual channel** and open **Embedded Line Info**.",
+     "go": {
+      "node": "testerVc",
+      "page": "el"
+     }
+    },
+    {
+     "text": "Press **Get EL Info**: the EL table shows Name, EL Data and Calculated Value; Bitwise Monitoring marks errors in red.",
+     "go": {
+      "node": "testerVc",
+      "page": "el",
+      "highlight": "Get EL Info"
+     }
+    },
+    {
+     "text": "**Save Lines** reads lines at a Position; **Save to CSV** saves the table shown.",
+     "go": {
+      "node": "testerVc",
+      "page": "el",
+      "highlight": "Save Lines"
+     }
+    }
+   ],
+   "questions": [
+    "read metadata of frame",
+    "embedded data",
+    "frame counter in embedded line",
+    "export el to csv"
+   ],
+   "keywords": [
+    "embedded line",
+    "embedded",
+    "el",
+    "el info",
+    "metadata",
+    "bitwise",
+    "csv"
+   ],
+   "subjects": [
+    "%s.image.getELInfo",
+    "%s.image.saveEL"
+   ],
+   "nodes": [
+    "testerVc"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "frame-errors",
+   "title": "See frame errors (CRC errors …)",
+   "category": "Images and frames",
+   "summary": "The Frame Analysis Worker reports frame errors such as CRC errors per channel.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **camera model** and open **Frame Analysis Worker** (all its channels), or select a Frame Analysis Worker node (one channel).",
+     "go": {
+      "node": "testerCamera",
+      "page": "frameErrors"
+     }
+    },
+    {
+     "text": "Press **Fetch**; tick **Enable Auto Fetch?** to repeat every Interval (Sec) (default 20 s). **Clear** empties the table."
+    }
+   ],
+   "questions": [
+    "crc errors",
+    "corrupted frames",
+    "frame error monitoring"
+   ],
+   "keywords": [
+    "frame",
+    "error",
+    "crc",
+    "worker",
+    "corrupt"
+   ],
+   "subjects": [
+    "%s.errorInfo.frameErrorMonitoring"
+   ],
+   "nodes": [
+    "testerCamera",
+    "frameAnalysisWorker"
+   ],
+   "related": [
+    "frame-rate"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "pulse",
+   "title": "Generate a pulse (trigger)",
+   "category": "Pulse, faults and FuSa",
+   "summary": "CaptureMode camera models can output a pulse on a channel's GPIO outputs.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **camera model** and open **Pulse** (CaptureMode camera models only).",
+     "go": {
+      "node": "testerCamera",
+      "page": "pulse"
+     }
+    },
+    {
+     "text": "Choose the **Channel**, **Pulse Mode** (Continuous or Forward_PXI_Trig), **T High** and **T Low** in 0.1 µs (10000 = 1 ms), SerDes ID, GPIO and the **Output Enable** bits.",
+     "go": {
+      "node": "testerCamera",
+      "page": "pulse",
+      "highlight": "Pulse mode"
+     }
+    },
+    {
+     "text": "Press **Update**: the badge shows **Valid configuration** when the backend accepts it.",
+     "go": {
+      "node": "testerCamera",
+      "page": "pulse",
+      "highlight": "Update"
+     }
+    },
+    {
+     "text": "Press **Start** (and **Stop**) under the configuration.",
+     "go": {
+      "node": "testerCamera",
+      "page": "pulse"
+     }
+    }
+   ],
+   "questions": [
+    "trigger output",
+    "pwm signal",
+    "gpio pulse",
+    "pulse page missing"
+   ],
+   "keywords": [
+    "pulse",
+    "trigger",
+    "gpio",
+    "t high",
+    "t low",
+    "output enable"
+   ],
+   "subjects": [
+    "%s.set.pulse.configuration",
+    "%s.start.pulse",
+    "%s.stop.pulse"
+   ],
+   "nodes": [
+    "testerCamera"
+   ],
+   "tips": [
+    "There is no Pulse page for PassthroughMode camera models."
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "fault-injection",
+   "title": "Inject an embedded line or I2C fault",
+   "category": "Pulse, faults and FuSa",
+   "summary": "PassthroughMode camera models with faults in the project get Fault Injection nodes to enable faults while running.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select **Fault Injection › Embedded Line Injection** under the camera model, choose one fault and press **Enable**; **Disable** turns it off.",
+     "go": {
+      "node": "testerElFault",
+      "page": "elFault"
+     }
+    },
+    {
+     "text": "Or select **I2C Injection**, tick the faults (Select all) and press **Enable**.",
+     "go": {
+      "node": "testerI2cFault",
+      "page": "i2cFault"
+     }
+    },
+    {
+     "text": "The faults themselves are defined in the project: camera model › Fault Injection › Passthrough Faults."
+    }
+   ],
+   "questions": [
+    "corrupt embedded line",
+    "inject i2c error",
+    "enable fault",
+    "fault injection not shown"
+   ],
+   "keywords": [
+    "fault",
+    "inject",
+    "injection",
+    "el fault",
+    "i2c fault",
+    "enable",
+    "disable"
+   ],
+   "subjects": [
+    "%s.faultInjection.setEmbeddedLineFault",
+    "%s.faultInjection.setI2CFault"
+   ],
+   "nodes": [
+    "testerElFault",
+    "testerI2cFault",
+    "testerFault"
+   ],
+   "tips": [
+    "The nodes appear only for PassthroughMode camera models whose project camera model has passthrough faults."
+   ],
+   "related": [
+    "fusa"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "fusa",
+   "title": "Run a reaction FuSa check",
+   "category": "Pulse, faults and FuSa",
+   "summary": "A FuSa check injects a trigger and measures how fast the camera reacts, by a reaction analysis rule of the project.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Select the **Reaction FuSa** node under the camera model (CaptureMode).",
+     "go": {
+      "node": "testerFusa",
+      "page": "fusa"
+     }
+    },
+    {
+     "text": "Choose the rule and the channel."
+    },
+    {
+     "text": "Press **Check FuSa**: **Time taken for Reaction (FuSa Time ms)** and the status (green passed, red failed) are shown.",
+     "go": {
+      "node": "testerFusa",
+      "page": "fusa",
+      "highlight": "Check FuSa"
+     }
+    }
+   ],
+   "questions": [
+    "reaction time test",
+    "safety check",
+    "functional safety",
+    "fusa time"
+   ],
+   "keywords": [
+    "fusa",
+    "reaction",
+    "safety",
+    "rule",
+    "time"
+   ],
+   "subjects": [
+    "%s.channel.fusaCheck"
+   ],
+   "nodes": [
+    "testerFusa"
+   ],
+   "related": [
+    "fault-injection"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "camera-flashing",
+   "title": "Flash the camera firmware",
+   "category": "Camera flashing",
+   "summary": "Camera Flashing initializes the SerDes, flashes the boot loader, erases the flash memory and flashes the firmware, in this order.",
+   "steps": [
+    {
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the Run pages appear.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "Press **Camera Flashing** in the toolbar.",
+     "go": {
+      "open": "flash"
+     }
+    },
+    {
+     "text": "Choose **Select Camera Model (Board Name)** and **Select Input Channel**."
+    },
+    {
+     "text": "Press **Initialize SERDES**."
+    },
+    {
+     "text": "Choose the boot loader script (.txt) and press **Flash Boot Loader**."
+    },
+    {
+     "text": "Choose the erase script (.txt) and press **Erase Flash**."
+    },
+    {
+     "text": "Choose the firmware (.bin) and press **Flash Firmware**; the progress bar fills until the backend reports complete."
+    },
+    {
+     "text": "Each step has a light: amber running, green done, red failed. Requests and replies are in the Backend tab."
+    }
+   ],
+   "questions": [
+    "update camera firmware",
+    "flash bootloader",
+    "program camera",
+    "erase flash memory",
+    "camera flashing button disabled"
+   ],
+   "keywords": [
+    "flash",
+    "firmware",
+    "bootloader",
+    "erase",
+    "bin",
+    "program"
+   ],
+   "subjects": [
+    "%s.channel.connect",
+    "%s.channel.sendI2CFile",
+    "%s.channel.flashFW",
+    "%s.cameraflash.progress"
+   ],
+   "tips": [
+    "The button is enabled only while running (after Start).",
+    "Paths are files on the backend PC; in a browser type the full path."
+   ],
+   "related": [
+    "send-i2c-file"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "backend-no-reply",
+   "title": "Backend: no reply / Start does nothing",
+   "category": "Troubleshooting",
+   "summary": "Vision Studio talks to the backend over NATS; no reply means the backend doesn't answer on the expected server and topic.",
+   "steps": [
+    {
+     "text": "Check that the vision backend (LabVIEW) is running on the bench PC."
+    },
+    {
+     "text": "Check the NATS server in the INI ([nats] url) and that the NATS server runs."
+    },
+    {
+     "text": "Check the topic: [Topic Name] topic in the INI must be the topic the backend listens on (requests go to %s.loadTesterConfig, %s.channel.connect, …)."
+    },
+    {
+     "text": "Open the **Backend** tab: it shows every request, its subject and the reply or error.",
+     "go": {
+      "open": "backend"
+     }
+    },
+    {
+     "text": "Click the health item in the status bar to check the backend now."
+    }
+   ],
+   "questions": [
+    "backend not responding",
+    "start fails",
+    "timeout",
+    "no reply from backend",
+    "nats connection error"
+   ],
+   "keywords": [
+    "backend",
+    "no reply",
+    "timeout",
+    "nats",
+    "topic",
+    "connection",
+    "server"
+   ],
+   "subjects": [
+    "%s.healthCheck"
+   ],
+   "related": [
+    "health-status",
+    "topic-prefix"
+   ],
+   "when": "any",
+   "doc": "tester"
+  },
+  {
+   "id": "health-status",
+   "title": "What the backend status in the status bar means",
+   "category": "Troubleshooting",
+   "summary": "The status bar shows the backend health, checked at start-up, 20 s after Start, every 5 minutes and when you click it.",
+   "steps": [
+    {
+     "text": "**Backend healthy** (green): the backend runs and its workers are active (FPGA board initialized)."
+    },
+    {
+     "text": "**Backend running · workers not active** (amber): the backend runs but the board is not initialized – Start a tester."
+    },
+    {
+     "text": "**Backend: not running** (red): the backend application reports it is not active."
+    },
+    {
+     "text": "**Backend: no reply** (red): no answer – see 'Backend: no reply'."
+    },
+    {
+     "text": "Hover over it for the details; click it to check now."
+    }
+   ],
+   "questions": [
+    "workers not active",
+    "what does backend healthy mean",
+    "red status bar"
+   ],
+   "keywords": [
+    "health",
+    "status bar",
+    "workers",
+    "healthy",
+    "green",
+    "amber",
+    "red"
+   ],
+   "subjects": [
+    "%s.healthCheck"
+   ],
+   "related": [
+    "backend-no-reply"
+   ],
+   "when": "any"
+  },
+  {
+   "id": "no-frames",
+   "title": "The camera doesn't stream (no frames, fps 0)",
+   "category": "Troubleshooting",
+   "summary": "Go through the link step by step.",
+   "steps": [
+    {
+     "text": "These checks are made in Run mode: open the tester and press **Start** first."
+    },
+    {
+     "text": "Check the power: channel Status › Camera power › Enable › Execute.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status",
+      "highlight": "Camera power"
+     }
+    },
+    {
+     "text": "Connect: channel Status › **Connect** (or Connect All on the camera model).",
+     "go": {
+      "node": "testerChannel",
+      "page": "status",
+      "highlight": "Connect"
+     }
+    },
+    {
+     "text": "Get the first frame time: First valid frame › Execute.",
+     "go": {
+      "node": "testerChannel",
+      "page": "status",
+      "highlight": "First valid frame"
+     }
+    },
+    {
+     "text": "Run the init I2C script if the camera needs one (Send file).",
+     "go": {
+      "node": "testerChannel",
+      "page": "status",
+      "highlight": "Send file"
+     }
+    },
+    {
+     "text": "Check the tester: the channel (SI0–SI7), FPGA device and bit file must match the bench wiring."
+    },
+    {
+     "text": "Check frame errors on the camera model's Frame Analysis Worker page.",
+     "go": {
+      "node": "testerCamera",
+      "page": "frameErrors"
+     }
+    }
+   ],
+   "questions": [
+    "no image no frames",
+    "fps is zero",
+    "camera not detected",
+    "not connected",
+    "link not locked"
+   ],
+   "keywords": [
+    "no frames",
+    "fps",
+    "zero",
+    "not connected",
+    "stream",
+    "link",
+    "lock"
+   ],
+   "nodes": [
+    "testerChannel",
+    "testerCamera"
+   ],
+   "related": [
+    "connect-channels",
+    "camera-power",
+    "first-frame-time"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "no-image",
+   "title": "The live image stays empty",
+   "category": "Troubleshooting",
+   "summary": "The live image is read from the backend's shared memory on this PC.",
+   "steps": [
+    {
+     "text": "The channel must be connected and streaming (fps > 0 in Streaming status)."
+    },
+    {
+     "text": "The backend must run on the same PC (same Windows session) and write the shared memory named in the INI ([image] shared_memory)."
+    },
+    {
+     "text": "In **Single** streaming mode press **Refresh Image** to get a new frame."
+    },
+    {
+     "text": "With **Multiple Display** on (tester mode), the backend shows its own image windows and Vision Studio shows no live image."
+    },
+    {
+     "text": "The image size comes from the virtual channel's debayer image size (or the Image frame output); it must match what the backend writes."
+    }
+   ],
+   "questions": [
+    "image is black",
+    "no live image",
+    "image not showing",
+    "waiting for the live image"
+   ],
+   "keywords": [
+    "image",
+    "blank",
+    "black",
+    "empty",
+    "live",
+    "shared memory",
+    "refresh"
+   ],
+   "nodes": [
+    "testerVc"
+   ],
+   "related": [
+    "live-image",
+    "no-frames"
+   ],
+   "when": "run",
+   "doc": "tester"
+  },
+  {
+   "id": "topic-prefix",
+   "title": "Change the NATS topic (vision.…)",
+   "category": "Troubleshooting",
+   "summary": "Every request goes to <topic>.<name>, e.g. vision.channel.connect. The topic comes from the INI next to the program.",
+   "steps": [
+    {
+     "text": "Open the INI next to the program (<exe name>.ini)."
+    },
+    {
+     "text": "In section **[Topic Name]** set **topic = …** (one word: letters, digits, - or _)."
+    },
+    {
+     "text": "Restart the program. The Backend tab and the Status pages show the subjects as sent."
+    },
+    {
+     "text": "The NATS server is **[nats] url** in the same file."
+    }
+   ],
+   "questions": [
+    "change endpoint name",
+    "use different topic",
+    "vision prefix",
+    "nats subject name",
+    "configure nats server"
+   ],
+   "keywords": [
+    "topic",
+    "prefix",
+    "nats",
+    "subject",
+    "endpoint",
+    "ini",
+    "url"
+   ],
+   "when": "any"
+  },
+  {
+   "id": "locked-editing",
+   "title": "Why can't I edit? (locked)",
+   "category": "Troubleshooting",
+   "summary": "While the tester runs, its configuration is locked so it matches what the backend loaded.",
+   "steps": [
+    {
+     "text": "Press **Stop** to edit again.",
+     "go": {
+      "highlight": "Stop"
+     }
+    },
+    {
+     "text": "Make the change, save, and press Start again."
+    }
+   ],
+   "questions": [
+    "fields are greyed out",
+    "cannot change value",
+    "read only"
+   ],
+   "keywords": [
+    "locked",
+    "edit",
+    "read-only",
+    "grey"
+   ],
+   "when": "run",
+   "doc": "tester"
+  }
+ ]
+}

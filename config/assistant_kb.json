@@ -1,0 +1,47 @@
+{
+ "_readme": "Your team's answers for the Assistant (F2). Each entry: id, title, category, summary, steps (text and optionally go: {node, page, open, highlight}), questions, keywords, tips, related, when (edit | run | any), doc (project | tester | any). An entry with the id of a built-in one replaces it; {\"id\": \"…\", \"hidden\": true} removes one. Synonyms: [[\"word\", \"same word\", …]]. Copy _example into entries to try it.",
+ "version": 1,
+ "entries": [],
+ "synonyms": [],
+ "_example": {
+  "id": "bench-a-init",
+  "title": "Initialize the cameras on bench A",
+  "category": "Our bench",
+  "summary": "Bench A needs the init script after every power cycle.",
+  "questions": [
+   "bench a camera does not start",
+   "init script bench a"
+  ],
+  "keywords": [
+   "bench a",
+   "init",
+   "script"
+  ],
+  "when": "run",
+  "doc": "tester",
+  "steps": [
+   {
+    "text": "Select the channel and open its **Status** page.",
+    "go": {
+     "node": "testerChannel",
+     "page": "status"
+    }
+   },
+   {
+    "text": "In **Send file**, choose `bench_a_init.txt` and press **Execute**.",
+    "go": {
+     "node": "testerChannel",
+     "page": "status",
+     "highlight": "Send file"
+    }
+   },
+   "Wait for **Completed?** to turn green, then press **Connect**."
+  ],
+  "tips": [
+   "Ask Ravi (bench owner) if the script fails."
+  ],
+  "related": [
+   "send-i2c-file"
+  ]
+ }
+}
