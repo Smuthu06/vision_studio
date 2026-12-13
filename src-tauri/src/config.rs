@@ -26,6 +26,8 @@ pub struct Config {
     pub host: String,
     pub port: u16,
     pub open_browser: bool,
+    /// `[web] exit_when_closed`: exit when the last browser tab is closed (default true).
+    pub exit_when_closed: bool,
     /// `[app] ui_config` as written (path of the dropdown lists file).
     pub ui_config: String,
     /// `[app] project_dir` as written (folder the configurations are saved in).
@@ -82,6 +84,7 @@ impl Default for Config {
             host: "127.0.0.1".into(),
             port: 8080,
             open_browser: true,
+            exit_when_closed: true,
             ui_config: "ui_config.json".into(),
             project_dir: DEFAULT_PROJECT_DIR.into(),
             tester_dir: DEFAULT_TESTER_DIR.into(),
@@ -246,6 +249,10 @@ impl Config {
                 Some(b) => self.open_browser = b,
                 None => self.warnings.push(bad("true/false value")),
             },
+            ("web", "exit_when_closed") => match parse_bool(value) {
+                Some(b) => self.exit_when_closed = b,
+                None => self.warnings.push(bad("true/false value")),
+            },
             _ => self.warnings.push(format!("{at}: unknown setting [{section}] {key} (ignored)")),
         }
     }
@@ -261,6 +268,12 @@ impl Config {
             };
             if flag == "--no-browser" {
                 self.open_browser = false;
+                i += 1;
+                continue;
+            }
+            if flag == "--keep-running" {
+                // web mode: don't exit when the last tab is closed (scripts that open and close browsers)
+                self.exit_when_closed = false;
                 i += 1;
                 continue;
             }

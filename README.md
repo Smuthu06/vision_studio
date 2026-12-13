@@ -228,15 +228,20 @@ maximized = false
 host = 127.0.0.1      ; 0.0.0.0 lets other PCs on the network connect
 port = 8080
 open_browser = true
+exit_when_closed = true
 ```
 
 * **desktop**: the editor opens in a native window.
 * **web**: the exe serves the UI embedded in it over HTTP (no extra files) and opens the
-  browser. A tray icon offers *Open Vision Studio in browser* and *Quit*. With
+  browser. A tray icon offers *Open Vision Studio in browser* and *Quit*. Closing the last
+  browser tab closes the program too, 10 s later so a reload doesn't (`exit_when_closed =
+  false` keeps it running until *Quit*, e.g. when colleagues use it). Every tab keeps
+  `/api/presence` open; the pop-out image window doesn't count. With
   `host = 0.0.0.0`, colleagues can open `http://<your-pc>:8080/`; allow the port in
   Windows Defender Firewall.
 * **Command-line overrides:** `--mode web|desktop`, `--port N`, `--host H`,
-  `--no-browser`, `--config <path>`.
+  `--no-browser`, `--keep-running` (web mode: don't exit when the last tab closes; for
+  scripts that open and close browsers), `--config <path>`.
 * **Lookup order:** `--config`, then `<exe name>.ini` next to the exe, then
   `vision-studio.ini` next to the exe, then the user config folder, then the installed
   copy. Without any INI the defaults above apply.
@@ -392,7 +397,7 @@ shared_memory = Local\SharedImageMemory   ; live image of Run mode › virtual c
 * **Stop** sends `vision.stop` `{}` (reply `{"status":200,"data":{"status":"stopped"}}`) and ends
   the run in the editor, also when the backend doesn't confirm. Opening another configuration
   ends it too (no message to the backend).
-* **Closing Vision Studio** (window, or tray *Quit* in web mode) sends `vision.close` `{}`, which
+* **Closing Vision Studio** (window; in web mode tray *Quit* or closing the last tab) sends `vision.close` `{}`, which
   closes the backend; at most 3 s are spent waiting for the reply.
 * **Backend health:** `vision.healthCheck` `{}` at start-up, every 5 minutes and when the status
   bar item is clicked, and once 20 s after Start is sent. Reply `{"application_active":…,"timestamp":…,"healthy":…}`:

@@ -14,7 +14,8 @@ use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 /// Start the server on a background thread. Returns an error message if the
 /// address cannot be bound (e.g. the port is already in use).
 #[allow(clippy::too_many_arguments)]
-pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>, shm_name: String, brand: Arc<crate::branding::Branding>, cm: Arc<crate::cm::ConfigManager>, assistant_kb: std::path::PathBuf) -> Result<(), String> {
+pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>, shm_name: String, brand: Arc<crate::branding::Branding>, cm: Arc<crate::cm::ConfigManager>, assistant_kb: std::path::PathBuf,
+    presence: Arc<crate::presence::Presence>) -> Result<(), String> {
     let addr = if host.contains(':') && !host.starts_with('[') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
     let server = Server::http(&addr).map_err(|e| format!("Could not start the web server on {addr}: {e}"))?;
     thread::Builder::new()
@@ -38,6 +39,11 @@ pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<St
                 } else if path == "/api/shm" {
                     let response = shm_response(&request, &shm_name);
                     let _ = request.respond(response);
+                } else if path == "/api/presence" {
+                    // own thread: open while the tab is; [web] exit_when_closed counts the open tabs
+                    let presence = presence.clone();
+                    let _ = thread::Builder::new().name("vision-studio-presence-tab".into())
+                        .spawn(move || presence.serve_tab(request.into_writer()));
                 } else if path == "/api/nats/subscribe" {
                     // own thread: the stream stays open while the page listens
                     let nats = nats.clone();

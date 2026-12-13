@@ -219,7 +219,7 @@ def main() -> None:
         procs.append(start([sys.executable, ROOT / "e2e" / "fake_nats.py", "--port", nats_port, "--record", work / "rec",
                             "--mode-file", mode, "--topic", topic], nats_log, env))
         app_log = work / "program.log"
-        procs.append(start([exe, "--config", bench_ini, "--mode", "web", "--port", web_port, "--no-browser"], app_log, env, gui=True))
+        procs.append(start([exe, "--config", bench_ini, "--mode", "web", "--port", web_port, "--no-browser", "--keep-running"], app_log, env, gui=True))
         url = f"http://127.0.0.1:{web_port}/"
         wait_http(url, procs[-1], app_log)
         print("  ", url)

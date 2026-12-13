@@ -125,17 +125,20 @@ def bench(name: str, fixtures: bool = False, ini_edit=None) -> Path:
     return b
 
 
-def serve(b: Path) -> str:
-    """Start the binary of bench `b` in web mode; returns its URL."""
+def serve(b: Path, keep_running: bool = True, proc: list | None = None) -> str:
+    """Start the binary of bench `b` in web mode; returns its URL (and the process in `proc`).
+    keep_running: don't exit when the last browser tab closes (the suites open and close browsers)."""
     port = free_port()
     app = b
-    cmd = [str(app / binary().name), "--mode", "web", "--port", str(port), "--no-browser"]
+    cmd = [str(app / binary().name), "--mode", "web", "--port", str(port), "--no-browser", *(["--keep-running"] if keep_running else [])]
     if not WIN and not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
         cmd = [tool("xvfb-run"), "-a", *cmd]  # GTK needs a display even in web mode
     log = b / "vision-studio.log"
     p = start(cmd, app, log)
     url = f"http://127.0.0.1:{port}/"
     wait_http(url + "api/files/project", p, log)
+    if proc is not None:
+        proc.append(p)
     return url
 
 
@@ -238,6 +241,29 @@ def assistant() -> None:
     py("e2e/assistant.py", serve(b), SHOTS)
 
 
+def web_exit() -> None:
+    step("web mode exits when the last browser tab is closed ([web] exit_when_closed)")
+    port = free_port()
+    b = bench("web_exit", ini_edit=lambda ini: ini.replace("url = nats://127.0.0.1:4222", f"url = nats://127.0.0.1:{port}"))
+    rec = WORK / "nats-web-exit"
+    fake_nats(port, rec, WORK / "fake-nats-web-exit.log")
+    proc: list = []
+    url = serve(b, keep_running=False, proc=proc)
+    py("e2e/web_exit.py", url)                          # open, reload, a second tab, close all
+    t0 = time.time()
+    while proc[0].poll() is None and time.time() - t0 < 40:
+        time.sleep(0.5)
+    if proc[0].poll() is None:
+        sys.exit("FAILED: the program still runs 40 s after its last tab was closed\n" + (b / "vision-studio.log").read_text(errors="replace"))
+    took = time.time() - t0
+    log = (b / "vision-studio.log").read_text(errors="replace")
+    assert "the last browser tab was closed" in log, log
+    closes = [l for l in (rec / "commands.jsonl").read_text(encoding="utf-8").splitlines() if '"vision.close"' in l] \
+        if (rec / "commands.jsonl").exists() else []
+    assert closes, "vision.close sent to the backend on exit"
+    print(f"web exit e2e ok: exited {took:.0f} s after the last tab closed, vision.close sent")
+
+
 def branding() -> None:
     step("branding.ini: application name, subtitle and icon")
     # also the NATS topic prefix and the HTML manuals: Help > User manual must read like this installation
@@ -295,7 +321,7 @@ def robot_suites():
 
 
 SUITES = {"flow": static_web, "project_folder": project_folder, "bench_settings": bench_settings,
-          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic, "branding": branding, "assistant": assistant, "cm": config_manager,
+          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic, "branding": branding, "assistant": assistant, "web_exit": web_exit, "cm": config_manager,
           "robot": robot_suites}
 
 

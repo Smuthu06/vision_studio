@@ -11,6 +11,16 @@ import { appName } from "./branding";
 export const isDesktop: boolean = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 export const platformName = isDesktop ? "Desktop" : "Web";
 
+/**
+ * Web mode: keep api/presence open while this tab is. The program counts its open tabs this way
+ * and exits when the last one has been closed for 10 s ([web] exit_when_closed). Static hosting
+ * or the dev server answer 404: the EventSource closes and nothing more happens.
+ */
+export function announceTab(): void {
+  if (isDesktop || typeof EventSource === "undefined") return;
+  try { new EventSource("api/presence"); } catch { /* no live connection: nothing to announce */ }
+}
+
 export interface OpenResult { text: string; name: string; handle: unknown }
 export interface SaveResult { name: string; handle: unknown; downloaded?: boolean }
 

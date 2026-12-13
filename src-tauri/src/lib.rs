@@ -3,9 +3,11 @@
 //! The INI file next to the executable decides how the app runs (see config.rs):
 //!   mode = desktop  → the editor opens in its own window (native file dialogs)
 //!   mode = web      → the embedded UI is served over HTTP and opened in the browser;
-//!                     a tray icon offers "Open in browser" and "Quit".
+//!                     a tray icon offers "Open in browser" and "Quit"; closing the last
+//!                     browser tab exits too ([web] exit_when_closed, presence.rs).
 
 mod assistant;
+mod presence;
 mod branding;
 mod cm;
 mod drive;
@@ -290,7 +292,8 @@ fn start_web_mode(app: &mut App, cfg: &Config, brand: &Branding) -> tauri::Resul
     let folders = app.state::<Arc<Folders>>().inner().clone();
     let nats = app.state::<Arc<nats::Nats>>().inner().clone();
     let manuals = app.state::<Arc<manual::Manuals>>().inner().clone();
-    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone(), app.state::<Arc<cm::ConfigManager>>().inner().clone(), cfg.assistant_kb_path()) {
+    let presence = Arc::new(presence::Presence::default());
+    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone(), app.state::<Arc<cm::ConfigManager>>().inner().clone(), cfg.assistant_kb_path(), presence.clone()) {
         let handle = app.handle().clone();
         app.dialog()
             .message(format!("{msg}\n\nChange [web] port in the INI file (or close the program using it) and start {name} again."))
@@ -300,6 +303,11 @@ fn start_web_mode(app: &mut App, cfg: &Config, brand: &Branding) -> tauri::Resul
         return Ok(());
     }
     eprintln!("{name}: web mode on {url}");
+    if cfg.exit_when_closed {
+        // closing the last browser tab closes the program, like Quit in the tray
+        let handle = app.handle().clone();
+        presence.watch(move || handle.exit(0));
+    }
 
     let open_item = MenuItem::with_id(app, "open", format!("Open {name} in browser"), true, None::<&str>)?;
     let addr_item = MenuItem::with_id(app, "addr", format!("Serving {url}"), false, None::<&str>)?;
