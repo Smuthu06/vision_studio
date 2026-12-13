@@ -22,8 +22,11 @@ with sync_playwright() as p:
     page.keyboard.press("F2")
     a = page.get_by_test_id("assistant")
     a.wait_for()
-    foot = a.locator(".assist-foot").inner_text()
-    assert "1 from your team" in foot, foot
+    # the team's file is read in the background at start-up: wait for it to be merged
+    try:
+        page.wait_for_function("() => document.querySelector('.assist-foot')?.innerText.includes('1 from your team')", timeout=10000)
+    except Exception:
+        raise AssertionError(a.locator(".assist-foot").inner_text())
     q = a.get_by_label("Question", exact=True)
     q.fill("bench a init")
     first = a.get_by_test_id("assist-result").first
