@@ -32,7 +32,7 @@ describe("assistant knowledge base (built in)", () => {
 
   it("highlights labels that exist in the UI", () => {
     const ui = ["App.tsx", "ui/RunPanels.tsx", "ui/VcPanels.tsx", "ui/FusaPanels.tsx", "ui/LogPanels.tsx", "ui/FaultPanels.tsx"]
-      .map((f) => readFileSync(`src/${f}`, "utf8")).join("\n");
+      .map((f) => readFileSync(`src/${f}`, "utf8").replace(/\r\n/g, "\n")).join("\n");
     for (const e of kb.entries) for (const s of e.steps) {
       const h = s.go?.highlight;
       if (h) expect(ui.includes(`"${h}"`) || ui.includes(`>${h}<`) || ui.includes(`${h}\n`), `${e.id}: no control "${h}"`).toBe(true);
