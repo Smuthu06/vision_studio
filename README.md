@@ -353,6 +353,8 @@ as projects.
 
 ### Start / Stop: sending the tester to the vision backend (NATS)
 
+Every NATS request, reply and subscription is summarised in [`docs/nats-endpoints.md`](docs/nats-endpoints.md).
+
 **Start** sits next to Validate. It's enabled only when a tester configuration is open; with a
 project open, or nothing open, it's disabled.
 
