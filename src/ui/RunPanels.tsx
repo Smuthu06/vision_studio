@@ -341,6 +341,17 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
   const name = String(node.params.channelName ?? "");
   return (
     <div className="run-status" data-testid="channel-status">
+      {/* first: is the channel streaming? */}
+      <Card title="Streaming status" actions={<div className="run-row">
+        <Badge on={state.connected} label={state.connected ? "Connected" : "Not connected"} testId="badge-channel-connected" />
+        <CmdButton cmd={cmd} c="connect" icon="link" label="Connect" primary testId="channel-connect" />
+      </div>}>
+        <StreamingTiles board={boardLabel(camera)} channels={tileChannels([node])} live={live.channels} now={now} single
+          onOpen={onOpen} testId="channel-tiles"
+          table={<StreamingTree board={String(camera?.params.fpgaBoardName || camera?.params.name || "Camera model")} live={live} now={now}
+            channels={[name]} testId="camera-info" />} />
+        <LiveState live={live} />
+      </Card>
       <Card title="First valid frame">
         <div className="run-row">
           <Field label="First Frame time (ms)">
@@ -393,16 +404,6 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
           <Field label="Current (A)"><Indicator value={fmt(state.current)} unit="A" label="Current in amperes" testId="current" /></Field>
           <CmdButton cmd={cmd} c="getCurrent" icon="meter" label="Get Current" exec />
         </div>
-      </Card>
-      <Card title="Streaming status" actions={<div className="run-row">
-        <Badge on={state.connected} label={state.connected ? "Connected" : "Not connected"} testId="badge-channel-connected" />
-        <CmdButton cmd={cmd} c="connect" icon="link" label="Connect" primary testId="channel-connect" />
-      </div>}>
-        <StreamingTiles board={boardLabel(camera)} channels={tileChannels([node])} live={live.channels} now={now} single
-          onOpen={onOpen} testId="channel-tiles"
-          table={<StreamingTree board={String(camera?.params.fpgaBoardName || camera?.params.name || "Camera model")} live={live} now={now}
-            channels={[name]} testId="camera-info" />} />
-        <LiveState live={live} />
       </Card>
     </div>
   );

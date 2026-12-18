@@ -593,6 +593,8 @@ Configuration) for its own channel only.
 
 ## Channel: Status
 
+* **Streaming status** (at the top): this channel's tile, as on the camera model's Status page.
+  **Connect** connects this channel.
 * **First valid frame:** the **First Frame time (ms)** of the channel, filled in by
   **Connect** and **Connect All**.
 * **Camera power:** **State** (Enable or Disable), **Execute** and the backend's **Response**.
@@ -600,7 +602,6 @@ Configuration) for its own channel only.
   **Execute**. **Completed?** lights up when the file has been sent; **Response**
   shows the backend's response bytes as hex and decimal, e.g. `0x2C (44)`.
 * **Power measurements:** **Get Voltage** and **Get Current**.
-* **Connect** connects this channel. **Streaming status** shows its live frame information.
 
 ![The Status page of a channel](images/22_run_channel_status.png)
 

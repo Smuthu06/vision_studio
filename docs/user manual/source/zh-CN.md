@@ -427,11 +427,11 @@ PassthroughMode 下的测试仪相机型号会出现 **Fault Injection** 节点�
 
 ## 通道：Status
 
+* **Streaming status**（位于页面顶部）：该通道的磁贴，与相机型号 Status 页面上的相同。**Connect** 连接该通道。
 * **First valid frame：** 通道的 **First Frame time (ms)**，由 **Connect** 和 **Connect All** 填入。
 * **Camera power：** **State**（Enable 或 Disable）、**Execute** 以及后端的 **Response**。
 * **Send file：** 从 I2C 文件夹中选择一个文本文件（显示完整路径），然后按 **Execute**。文件发送完成后 **Completed?** 指示灯亮起；**Response** 以十六进制和十进制显示后端的响应字节，例如 `0x2C (44)`。
 * **Power measurements：** **Get Voltage** 和 **Get Current**。
-* **Connect** 连接该通道。**Streaming status** 显示其实时帧信息。
 
 ![通道的 Status 页面](images/22_run_channel_status.png)
 

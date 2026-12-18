@@ -639,11 +639,11 @@ PassthroughMode 下的测试仪相机型号会出现 <strong>Fault Injection</st
 <p>虚拟通道的 <strong>Frame Analysis Worker</strong> 节点有相同的页面（位于其 Configuration 旁边），只针对其所属通道。</p>
 <h2 id="h35"><span class="num">11.6</span>通道：Status</h2>
 <ul>
+<li><strong>Streaming status</strong>（位于页面顶部）：该通道的磁贴，与相机型号 Status 页面上的相同。<strong>Connect</strong> 连接该通道。</li>
 <li><strong>First valid frame：</strong> 通道的 <strong>First Frame time (ms)</strong>，由 <strong>Connect</strong> 和 <strong>Connect All</strong> 填入。</li>
 <li><strong>Camera power：</strong> <strong>State</strong>（Enable 或 Disable）、<strong>Execute</strong> 以及后端的 <strong>Response</strong>。</li>
 <li><strong>Send file：</strong> 从 I2C 文件夹中选择一个文本文件（显示完整路径），然后按 <strong>Execute</strong>。文件发送完成后 <strong>Completed?</strong> 指示灯亮起；<strong>Response</strong> 以十六进制和十进制显示后端的响应字节，例如 <code>0x2C (44)</code>。</li>
 <li><strong>Power measurements：</strong> <strong>Get Voltage</strong> 和 <strong>Get Current</strong>。</li>
-<li><strong>Connect</strong> 连接该通道。<strong>Streaming status</strong> 显示其实时帧信息。</li>
 </ul>
 <figure><div class="shot full"><img src="images/22_run_channel_status.jpg" alt="通道的 Status 页面" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 23</b> · 通道的 Status 页面</figcaption></figure>
 <h2 id="h36"><span class="num">11.7</span>通道：I2C Transaction</h2>

@@ -612,6 +612,8 @@ Configuration), só para o próprio canal.
 
 ## Canal: Status
 
+* **Streaming status** (no topo): o bloco deste canal, como na página Status do modelo de
+  câmera. **Connect** conecta este canal.
 * **First valid frame:** o **First Frame time (ms)** do canal, preenchido por **Connect** e
   **Connect All**.
 * **Camera power:** **State** (Enable ou Disable), **Execute** e a **Response** do backend.
@@ -619,8 +621,6 @@ Configuration), só para o próprio canal.
   pressione **Execute**. **Completed?** acende quando o arquivo foi enviado; **Response**
   mostra os bytes de resposta do backend em hexadecimal e decimal, por exemplo `0x2C (44)`.
 * **Power measurements:** **Get Voltage** e **Get Current**.
-* **Connect** conecta este canal. **Streaming status** mostra as informações de frame ao vivo
-  dele.
 
 ![A página Status de um canal](images/22_run_channel_status.png)
 
