@@ -158,12 +158,29 @@ with sync_playwright() as p:
     # subscribed to vision.frameInfo.Capture_Camera.* – no frames before Connect
     page.wait_for_selector("[data-testid=live-state].live-listening")
     assert "vision.frameInfo.Capture_Camera.*" in cs.locator("[data-testid=live-state]").inner_text()
-    assert "No frame information yet" in page.locator("[data-testid=frame-info]").inner_text()
+    tiles = page.locator("[data-testid=frame-tiles]")
+    assert tiles.locator(".stile[data-channel=Front]").get_attribute("data-state") == "off", "no frames before Connect"
+    assert "Not connected" in tiles.inner_text() and "1 not connected" in tiles.locator("[data-testid=stiles-summary]").inner_text()
     # Connect All → vision.channel.connect; the malformed reply of the specification is understood
     cs.locator(".btn", has_text="Connect All").click()
     page.wait_for_selector("[data-testid=badge-connected].on")
     assert commands()[-1] == {"subject": "vision.channel.connect", "payload": {"cameraModels": "Capture_Camera", "channelNames": ["Front"]}}
-    # frames stream in (fake backend: 30 per second), the tree shows the latest values
+    # frames stream in (fake backend: 30 per second): the tile shows the latest values and a trend line
+    page.wait_for_selector("[data-testid=frame-tiles] .stile[data-channel=Front][data-state=streaming]", timeout=10000)
+    tile = tiles.locator(".stile[data-channel=Front]")
+    digits = lambda loc: int(re.sub(r"\D", "", loc.inner_text()))
+    t1 = digits(tile.locator("[data-field=frameCounter]").first)
+    page.wait_for_timeout(1300)
+    t2 = digits(tile.locator("[data-field=frameCounter]").first)
+    assert t2 > t1, ("tile frame counter updates", t1, t2)
+    assert tile.locator("[data-field=size]").first.inner_text() == "1920×1563"
+    assert re.match(r"29\.\d\d$", tile.locator("[data-field=fps]").first.inner_text()), tile.locator("[data-field=fps]").first.inner_text()
+    assert tile.locator(".stile-spark polyline").count() >= 1, "trend line after a second"
+    assert page.locator(".tree-row:has-text('SI0 – Front') [data-testid=run-dot].st-streaming").count() == 1, "tree dot"
+    assert "1 streaming" in tiles.locator("[data-testid=stiles-summary]").inner_text()
+    page.screenshot(path=f"{OUT}/run_camera_tiles.png")
+    # the previous tree view is still there: Table
+    tiles.locator(".seg button", has_text="Table").click()
     page.wait_for_function("() => { const t = document.querySelector('[data-testid=frame-info]'); return t && t.innerText.includes('Frame_Counter') && t.innerText.includes('streaming'); }", timeout=10000)
     tree = page.locator("[data-testid=frame-info]")
     c1 = int(tree.locator("[data-field=Frame_Counter] .ti-val").inner_text())
@@ -171,6 +188,21 @@ with sync_playwright() as p:
     c2 = int(tree.locator("[data-field=Frame_Counter] .ti-val").inner_text())
     assert c2 > c1, ("frame counter updates", c1, c2)
     assert tree.locator("[data-field=Width] .ti-val").inner_text() == "1920" and "VC_0" in tree.inner_text()
+    tiles.locator(".seg button", has_text="Tiles").click()
+    page.wait_for_selector("[data-testid=frame-tiles] .stile[data-channel=Front]")
+    # a channel dropping frames: amber tile, amber dot, "Frame errors" on the tile
+    set_mode("drops")
+    page.wait_for_selector("[data-testid=frame-tiles] .stile[data-channel=Front][data-state=dropping]", timeout=10000)
+    assert "Dropping frames" in tile.locator("[data-testid=tile-state]").inner_text()
+    assert page.locator(".tree-row:has-text('SI0 – Front') [data-testid=run-dot].st-dropping").count() == 1
+    assert tile.locator(".btn", has_text="Frame errors").count() == 1 and "dropped in the last 10 s" in tile.inner_text()
+    page.screenshot(path=f"{OUT}/run_camera_tiles_dropping.png")
+    set_mode("ok")
+    # a tile's button opens the channel's page
+    tile.locator(".btn", has_text="Frame errors").click()
+    page.wait_for_selector(".run-page.on:has-text('Frame Analysis Worker')")
+    page.locator(".run-page", has_text="Status").click()
+    cs = page.locator("[data-testid=camera-status]")
     # logging: start / pause / resume / stop with their topics
     for btn, badge in [("Start Logging", ".on"), ("Pause Logging", ".warn"), ("Resume Logging", ".on"), ("Stop Logging", ":not(.on)")]:
         cs.locator(".btn", has_text=btn).click()
@@ -214,7 +246,7 @@ with sync_playwright() as p:
     assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Status", "I2C Transaction"]
     chs = page.locator("[data-testid=channel-status]")
     assert page.locator("[data-testid=first-frame-time]").inner_text().startswith("123.940"), "1st frame time from the connect reply"
-    assert "streaming" in page.locator("[data-testid=camera-info]").inner_text()
+    assert page.locator("[data-testid=channel-tiles] .stile[data-channel=Front]").get_attribute("data-state") in ("streaming", "dropping")
     n = len(commands())
     chs.locator(".btn", has_text="Connect").click()
     page.wait_for_timeout(300)

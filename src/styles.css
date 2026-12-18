@@ -1265,3 +1265,49 @@ textarea.fusa-ro { font-family: var(--mono, monospace); font-size: 12px; resize:
 .flip { transform: scaleX(-1); }
 .assist-flash { animation: assist-flash 0.65s ease-in-out 4; border-radius: 6px; }
 @keyframes assist-flash { 50% { box-shadow: 0 0 0 3px var(--accent), 0 0 18px var(--accent); } }
+
+/* ===================================================================== Streaming status tiles */
+.stiles { display: flex; flex-direction: column; gap: 12px; }
+.stiles-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stiles-summary { display: flex; gap: 6px; flex-wrap: wrap; }
+.stiles-count { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 12.5px; color: var(--text-2); }
+.stiles-count.st-streaming { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+.stiles-count.st-dropping { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+.stiles-count.st-nodata, .stiles-count.st-off { background: var(--bg-hover); border-color: transparent; }
+.stiles-board { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-3); }
+.stiles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.stiles-grid.single { grid-template-columns: minmax(0, 560px); }
+.stile {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--bg-panel);
+  border: 1px solid var(--border); border-top: 3px solid var(--ok); min-width: 0;
+}
+.stile.st-dropping { border-top-color: var(--warn); }
+.stile.st-nodata { border-style: dashed; border-top: 3px solid var(--text-3); background: var(--bg); }
+.stile.st-off { border-style: dashed; border-top: 3px solid var(--border-strong); background: var(--bg); }
+.stile.st-nodata .stile-vcs, .stile.st-nodata .stile-name, .stile.st-off .stile-name { color: var(--text-2); }
+.stile-head { display: flex; align-items: center; gap: 8px; }
+.stile-name { font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stile-pill { margin-left: auto; padding: 2px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.stile-pill.st-streaming { background: var(--ok-soft); color: var(--ok); }
+.stile-pill.st-dropping { background: var(--warn-soft); color: var(--warn); }
+.stile-pill.st-nodata, .stile-pill.st-off { background: var(--bg-hover); color: var(--text-2); }
+.stile-vcs { display: flex; flex-direction: column; gap: 8px; }
+.stile-vc { border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px; display: flex; flex-direction: column; gap: 6px; }
+.stile-vc.dropping { border-color: var(--warn); background: var(--warn-soft); }
+.stile-fps { display: flex; align-items: baseline; gap: 7px; }
+.stile-vcname { font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+.stile-big { font-size: 24px; font-weight: 600; line-height: 1.1; }
+.stile .mono { font-family: var(--font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+.stile-spark { margin-left: auto; align-self: center; flex: none; }
+.stile-spark polyline { stroke: var(--ok); }
+.stile.st-dropping .stile-spark polyline { stroke: var(--warn); }
+.stile-vals { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; white-space: nowrap; }
+.stile-vals dt { font-size: 11px; color: var(--text-2); }
+.stile-vals dd { margin: 0; font-weight: 600; font-size: 12.5px; }
+.stile-vals .warn dt, .stile-vals .warn dd { color: var(--warn); }
+.stile-note { margin: 0; font-size: 12px; color: var(--text-2); }
+.stile-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.tree-run-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; margin: 0 4px 0 auto; background: var(--ok); }
+.tree-run-dot.st-dropping { background: var(--warn); }
+.tree-run-dot.st-nodata { background: var(--text-3); }
+.tree-run-dot.st-off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-3); }

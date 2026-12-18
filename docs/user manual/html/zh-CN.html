@@ -599,8 +599,13 @@ icon     = branding/logo.png
 <li><strong>Start Logging</strong> / <strong>Stop Logging</strong>（<code><span data-vs="topic">vision</span>.logging.startStop</code>），记录期间还有 <strong>Pause Logging</strong> / <strong>Resume Logging</strong>（<code><span data-vs="topic">vision</span>.logging.pauseResume</code>）。</li>
 <li><strong>Start Continuous Monitoring</strong> / <strong>Stop Continuous Monitoring</strong> 打开或关闭每个通道的 I2C 检查（<code><span data-vs="topic">vision</span>.channel.i2cCheck</code>，每个通道一个请求）。</li>
 <li>状态标记显示连接、记录和监控状态。</li>
-<li><strong>Streaming status</strong> 是一棵实时更新的树：板卡 › 通道 › VC › BitRate_Gbps、FPS、Frame_Counter、Height、Width 和 Frame_Drop_Counter。<span data-vs="app">Vision Studio</span> 监听 <code><span data-vs="topic">vision</span>.frameInfo.&lt;Camera Model Name&gt;.*</code>，每秒最多更新十次数值。标题旁的 <strong>Live</strong> 表示正在监听。两秒内没有新帧的通道显示为灰色。</li>
+<li><strong>Streaming status</strong> 按板卡分组，每个通道显示为一个磁贴。每个虚拟通道占一行：帧率（大字显示，并附最近一分钟的趋势线）、帧数、尺寸、比特率和丢帧数。上方的摘要按状态统计通道数；磁贴的颜色和标签表示其状态：</li>
+<li><strong>Streaming</strong>（绿色）：最近两秒内收到了帧信息。</li>
+<li><strong>Dropping frames</strong>（琥珀色，▲）：丢帧计数在最近 10 秒内增加。磁贴上的 <strong>Frame errors</strong> 打开该相机型号的 Frame Analysis Worker 页面。</li>
+<li><strong>No data</strong>（灰色）：超过两秒没有帧信息；最后的数值保留并显示为灰色。磁贴上的 <strong>Connect</strong> 重新连接该通道。</li>
+<li><strong>Not connected</strong>：自 Start 以来没有任何帧信息。</li>
 </ul>
+<p>配置树中的通道以小圆点显示相同的状态。<strong>Show image</strong> 打开该通道的第一个虚拟通道，<strong>Channel status</strong> 打开其 Status 页面。<strong>Table</strong> 切换回原来的树形视图（板卡 › 通道 › VC › 数值）；所选视图会被记住。<span data-vs="app">Vision Studio</span> 监听 <code><span data-vs="topic">vision</span>.frameInfo.&lt;Camera Model Name&gt;.*</code>，每秒最多更新十次数值；标题旁的 <strong>Live</strong> 表示正在监听。</p>
 <figure><div class="shot full"><img src="images/21_run_camera_status.jpg" alt="带实时帧信息的相机型号 Status 页面" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 21</b> · 带实时帧信息的相机型号 Status 页面</figcaption></figure>
 <h2 id="h31"><span class="num">11.2</span>相机型号：Pulse</h2>
 <p><strong>Pulse</strong> 页面（仅限 CaptureMode 的相机型号）用于设置相机型号中某个通道的脉冲生成：</p>

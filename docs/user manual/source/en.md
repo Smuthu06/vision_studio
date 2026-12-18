@@ -510,11 +510,22 @@ the backend refuses or doesn't answer, a notification says why and the state sta
 * **Start Continuous Monitoring** / **Stop Continuous Monitoring** switch the I2C check of every
   channel on or off (`vision.channel.i2cCheck`, one request per channel).
 * Badges show the connection, logging and monitoring state.
-* **Streaming status** is a live tree: board › channel › VC › BitRate_Gbps, FPS, Frame_Counter,
-  Height, Width and Frame_Drop_Counter. Vision Studio listens on
-  `vision.frameInfo.<Camera Model Name>.*` and updates the values up to ten times a second.
-  **Live** next to the title shows that it is listening. A channel without new frames for
-  two seconds is shown greyed out.
+* **Streaming status** shows one tile per channel, under its board. Each virtual channel is a row
+  with its frame rate (large, with a trend line of the last minute), frames, size, bit rate and
+  dropped frames. A summary above counts the channels by state, and the tile's colour and label
+  give its state:
+  * **Streaming** (green): frame information arrived in the last two seconds.
+  * **Dropping frames** (amber, ▲): the dropped-frame counter went up in the last 10 seconds.
+    **Frame errors** on the tile opens the camera model's Frame Analysis Worker page.
+  * **No data** (grey): no frame information for more than two seconds; the last values stay,
+    greyed. **Connect** on the tile connects that channel again.
+  * **Not connected**: no frame information since Start.
+
+  The channels in the tree show the same state as a small dot. **Show image** opens the channel's
+  first virtual channel, **Channel status** its Status page. **Table** switches to the previous
+  tree view (board › channel › VC › values); the choice is remembered. Vision Studio listens on
+  `vision.frameInfo.<Camera Model Name>.*` and updates the values up to ten times a second;
+  **Live** next to the title shows that it is listening.
 
 ![The Status page of a camera model with live frame information](images/21_run_camera_status.png)
 

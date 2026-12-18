@@ -8,7 +8,9 @@
  *   I2C worker:   Configuration · I2C Transactions · Register Monitoring · Error Count · Temperature (LogPanels.tsx)
  */
 import { useState, type ReactNode } from "react";
-import type { CNode } from "../core/model";
+import { nodeLabel, type CNode } from "../core/model";
+import type { ChannelLive } from "../core/streamTiles";
+import { StreamingTiles, type TileChannel, type TileTarget } from "./StreamingTiles";
 import {
   OUTPUT_ENABLE_COUNT, PULSE_MODES, SERDES_IDS, defaultPulseConfig, hexBytes, pulseConfigProblems, type FrameRow, type PulseConfig,
 } from "../core/vision";
@@ -57,8 +59,8 @@ export interface LiveFrames {
   state: "off" | "connecting" | "listening" | "error";
   subject: string;
   message?: string;
-  /** By channel name: the latest frames and when they arrived (ms since epoch). */
-  channels: Record<string, { at: number; frames: FrameRow[] }>;
+  /** By channel name: the latest frames, when they arrived (ms since epoch) and a short history per VC. */
+  channels: Record<string, ChannelLive>;
 }
 
 export const newCameraRun = (): CameraRun => ({
@@ -90,7 +92,8 @@ export const COMMAND_TITLE: Record<RunCommand, string> = {
 };
 
 /** A data age after which a channel's frame information counts as stale (no frames). */
-export const STALE_MS = 2000;
+export { STALE_MS } from "../core/streamTiles";
+import { STALE_MS } from "../core/streamTiles";
 
 // ------------------------------------------------------------------------------------ pages
 export type RunPage = "config" | "status" | "pulse" | "i2c" | "transactions" | "registers" | "errorCount" | "temperature"
@@ -203,8 +206,23 @@ export const i2cPath = (dir: string | undefined, file: string) =>
   file && dir ? `${dir.replace(/[\\/]+$/, "")}${dir.includes("\\") ? "\\" : "/"}${file}` : "";
 
 // ------------------------------------------------------------------------------- camera model
-export function CameraStatus({ node, state, live, now, cmd }: {
+/** The tiles of a camera model's channels. */
+export function tileChannels(channels: CNode[]): TileChannel[] {
+  return channels.map((c) => ({ node: c, name: String(c.params.channelName ?? ""), label: nodeLabel(c),
+    vcs: c.children.filter((v) => v.type === "testerVc") }));
+}
+
+/** "board1 · PXIe-1487 · RIO0" from a tester camera model. */
+export function boardLabel(camera: CNode | undefined): string {
+  if (!camera) return "Camera model";
+  const p = camera.params;
+  return [p.fpgaBoardName, p.deviceModel, p.deviceResource].map((v) => String(v ?? "").trim()).filter(Boolean).join(" · ")
+    || String(p.name || "Camera model");
+}
+
+export function CameraStatus({ node, state, live, now, cmd, onOpen, onConnect }: {
   node: CNode; state: CameraRun; live: LiveFrames; now: number; cmd: Cmd;
+  onOpen?: (target: TileTarget, ch: TileChannel) => void; onConnect?: (ch: TileChannel) => void;
 }) {
   const logging = state.logging;
   const channels = node.children.filter((c) => c.type === "testerChannel");
@@ -230,8 +248,10 @@ export function CameraStatus({ node, state, live, now, cmd }: {
         </div>
       </Card>
       <Card title="Streaming status" actions={<LiveState live={live} />}>
-        <StreamingTree board={String(node.params.fpgaBoardName || node.params.name || "Camera model")} live={live} now={now}
-          channels={channels.map((c) => String(c.params.channelName ?? ""))} testId="frame-info" />
+        <StreamingTiles board={boardLabel(node)} channels={tileChannels(channels)} live={live.channels} now={now}
+          onOpen={onOpen} onConnect={onConnect} testId="frame-tiles"
+          table={<StreamingTree board={String(node.params.fpgaBoardName || node.params.name || "Camera model")} live={live} now={now}
+            channels={channels.map((c) => String(c.params.channelName ?? ""))} testId="frame-info" />} />
       </Card>
     </div>
   );
@@ -312,9 +332,10 @@ export function CameraPulse({ node, state, onPulse, cmd }: {
 }
 
 // ------------------------------------------------------------------------------------ channel
-export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir, onState, cmd }: {
+export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir, onState, cmd, onOpen }: {
   node: CNode; camera: CNode | undefined; state: ChannelRun; live: LiveFrames; now: number;
   i2cFiles: string[] | null; i2cDir: string | undefined; onState: (patch: Partial<ChannelRun>) => void; cmd: Cmd;
+  onOpen?: (target: TileTarget, ch: TileChannel) => void;
 }) {
   const full = i2cPath(i2cDir, state.i2cFile);
   const name = String(node.params.channelName ?? "");
@@ -377,8 +398,10 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
         <Badge on={state.connected} label={state.connected ? "Connected" : "Not connected"} testId="badge-channel-connected" />
         <CmdButton cmd={cmd} c="connect" icon="link" label="Connect" primary testId="channel-connect" />
       </div>}>
-        <StreamingTree board={String(camera?.params.fpgaBoardName || camera?.params.name || "Camera model")} live={live} now={now}
-          channels={[name]} testId="camera-info" />
+        <StreamingTiles board={boardLabel(camera)} channels={tileChannels([node])} live={live.channels} now={now} single
+          onOpen={onOpen} testId="channel-tiles"
+          table={<StreamingTree board={String(camera?.params.fpgaBoardName || camera?.params.name || "Camera model")} live={live} now={now}
+            channels={[name]} testId="camera-info" />} />
         <LiveState live={live} />
       </Card>
     </div>

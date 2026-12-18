@@ -753,12 +753,22 @@ pontos, <code>*</code> nem <code>&gt;</code>.</p>
 <li><strong>Start Continuous Monitoring</strong> / <strong>Stop Continuous Monitoring</strong> ligam ou desligam a
   verificação I2C de cada canal (<code><span data-vs="topic">vision</span>.channel.i2cCheck</code>, uma requisição por canal).</li>
 <li>Indicadores mostram o estado de conexão, gravação e monitoramento.</li>
-<li><strong>Streaming status</strong> é uma árvore ao vivo: placa › canal › VC › BitRate_Gbps, FPS,
-  Frame_Counter, Height, Width e Frame_Drop_Counter. O <span data-vs="app">Vision Studio</span> escuta
-  <code><span data-vs="topic">vision</span>.frameInfo.&lt;Camera Model Name&gt;.*</code> e atualiza os valores até dez vezes por segundo.
-  <strong>Live</strong> ao lado do título indica que ele está escutando. Um canal sem frames novos há dois
-  segundos aparece acinzentado.</li>
+<li><strong>Streaming status</strong> mostra um bloco por canal, sob a sua placa. Cada canal virtual é uma linha
+  com a taxa de quadros (grande, com a tendência do último minuto), frames, tamanho, taxa de bits e
+  frames perdidos. Um resumo acima conta os canais por estado; a cor e o rótulo do bloco indicam
+  o estado:</li>
+<li><strong>Streaming</strong> (verde): chegaram informações de frame nos últimos dois segundos.</li>
+<li><strong>Dropping frames</strong> (âmbar, ▲): o contador de frames perdidos subiu nos últimos 10 segundos.
+    <strong>Frame errors</strong> no bloco abre a página Frame Analysis Worker do modelo de câmera.</li>
+<li><strong>No data</strong> (cinza): sem informações de frame há mais de dois segundos; os últimos valores
+    ficam, acinzentados. <strong>Connect</strong> no bloco conecta o canal de novo.</li>
+<li><strong>Not connected</strong>: nenhuma informação de frame desde o Start.</li>
 </ul>
+<p>Os canais na árvore mostram o mesmo estado com um pequeno ponto. <strong>Show image</strong> abre o primeiro
+  canal virtual do canal, <strong>Channel status</strong> a sua página Status. <strong>Table</strong> volta à visão em árvore
+  anterior (placa › canal › VC › valores); a escolha fica salva. O <span data-vs="app">Vision Studio</span> escuta
+  <code><span data-vs="topic">vision</span>.frameInfo.&lt;Camera Model Name&gt;.*</code> e atualiza os valores até dez vezes por segundo;
+  <strong>Live</strong> ao lado do título indica que ele está escutando.</p>
 <figure><div class="shot full"><img src="images/21_run_camera_status.jpg" alt="A página Status de um modelo de câmera com informações de frame ao vivo" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 21</b> · A página Status de um modelo de câmera com informações de frame ao vivo</figcaption></figure>
 <h2 id="h31"><span class="num">11.2</span>Modelo de câmera: Pulse</h2>
 <p>A página <strong>Pulse</strong> (só modelos de câmera em CaptureMode) configura a geração de pulsos de um canal do modelo de câmera:</p>

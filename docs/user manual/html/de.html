@@ -760,12 +760,23 @@ Leerzeichen, Punkte, <code>*</code> oder <code>&gt;</code> enthalten.</p>
 <li><strong>Start Continuous Monitoring</strong> / <strong>Stop Continuous Monitoring</strong> schalten die I2C-Prüfung
   jedes Kanals ein oder aus (<code><span data-vs="topic">vision</span>.channel.i2cCheck</code>, eine Anfrage pro Kanal).</li>
 <li>Statusanzeigen zeigen Verbindung, Aufzeichnung und Überwachung.</li>
-<li><strong>Streaming status</strong> ist ein Live-Baum: Board › Kanal › VC › BitRate_Gbps, FPS,
-  Frame_Counter, Height, Width und Frame_Drop_Counter. <span data-vs="app">Vision Studio</span> hört auf
-  <code><span data-vs="topic">vision</span>.frameInfo.&lt;Camera Model Name&gt;.*</code> und aktualisiert die Werte bis zu zehnmal pro
-  Sekunde. <strong>Live</strong> neben dem Titel zeigt, dass es empfängt. Ein Kanal ohne neue Frames seit
-  zwei Sekunden wird ausgegraut.</li>
+<li><strong>Streaming status</strong> zeigt eine Kachel pro Kanal, unter seinem Board. Jeder virtuelle Kanal ist
+  eine Zeile mit Bildrate (groß, mit dem Verlauf der letzten Minute), Frames, Größe, Bitrate und
+  verlorenen Frames. Darüber zählt eine Übersicht die Kanäle nach Zustand; Farbe und Beschriftung
+  der Kachel zeigen ihren Zustand:</li>
+<li><strong>Streaming</strong> (grün): In den letzten zwei Sekunden kamen Frame-Informationen.</li>
+<li><strong>Dropping frames</strong> (gelb, ▲): Der Zähler verlorener Frames ist in den letzten 10 Sekunden
+    gestiegen. <strong>Frame errors</strong> auf der Kachel öffnet die Seite Frame Analysis Worker des
+    Kameramodells.</li>
+<li><strong>No data</strong> (grau): seit mehr als zwei Sekunden keine Frame-Informationen; die letzten Werte
+    bleiben ausgegraut stehen. <strong>Connect</strong> auf der Kachel verbindet den Kanal erneut.</li>
+<li><strong>Not connected</strong>: seit Start keine Frame-Informationen.</li>
 </ul>
+<p>Die Kanäle im Baum zeigen denselben Zustand als kleinen Punkt. <strong>Show image</strong> öffnet den ersten
+  virtuellen Kanal des Kanals, <strong>Channel status</strong> seine Status-Seite. <strong>Table</strong> schaltet auf die
+  bisherige Baumansicht (Board › Kanal › VC › Werte) um; die Wahl wird gespeichert. <span data-vs="app">Vision Studio</span>
+  hört auf <code><span data-vs="topic">vision</span>.frameInfo.&lt;Camera Model Name&gt;.*</code> und aktualisiert die Werte bis zu zehnmal pro
+  Sekunde; <strong>Live</strong> neben dem Titel zeigt, dass es empfängt.</p>
 <figure><div class="shot full"><img src="images/21_run_camera_status.jpg" alt="Die Status-Seite eines Kameramodells mit Live-Frame-Informationen" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Abbildung 21</b> · Die Status-Seite eines Kameramodells mit Live-Frame-Informationen</figcaption></figure>
 <h2 id="h31"><span class="num">11.2</span>Kameramodell: Pulse</h2>
 <p>Die Seite <strong>Pulse</strong> (nur Kameramodelle im CaptureMode) stellt die Pulserzeugung eines Kanals des Kameramodells ein:</p>

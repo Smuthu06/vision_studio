@@ -735,12 +735,22 @@ dots, <code>*</code> or <code>&gt;</code>.</p>
 <li><strong>Start Continuous Monitoring</strong> / <strong>Stop Continuous Monitoring</strong> switch the I2C check of every
   channel on or off (<code><span data-vs="topic">vision</span>.channel.i2cCheck</code>, one request per channel).</li>
 <li>Badges show the connection, logging and monitoring state.</li>
-<li><strong>Streaming status</strong> is a live tree: board › channel › VC › BitRate_Gbps, FPS, Frame_Counter,
-  Height, Width and Frame_Drop_Counter. <span data-vs="app">Vision Studio</span> listens on
-  <code><span data-vs="topic">vision</span>.frameInfo.&lt;Camera Model Name&gt;.*</code> and updates the values up to ten times a second.
-  <strong>Live</strong> next to the title shows that it is listening. A channel without new frames for
-  two seconds is shown greyed out.</li>
+<li><strong>Streaming status</strong> shows one tile per channel, under its board. Each virtual channel is a row
+  with its frame rate (large, with a trend line of the last minute), frames, size, bit rate and
+  dropped frames. A summary above counts the channels by state, and the tile's colour and label
+  give its state:</li>
+<li><strong>Streaming</strong> (green): frame information arrived in the last two seconds.</li>
+<li><strong>Dropping frames</strong> (amber, ▲): the dropped-frame counter went up in the last 10 seconds.
+    <strong>Frame errors</strong> on the tile opens the camera model's Frame Analysis Worker page.</li>
+<li><strong>No data</strong> (grey): no frame information for more than two seconds; the last values stay,
+    greyed. <strong>Connect</strong> on the tile connects that channel again.</li>
+<li><strong>Not connected</strong>: no frame information since Start.</li>
 </ul>
+<p>The channels in the tree show the same state as a small dot. <strong>Show image</strong> opens the channel's
+  first virtual channel, <strong>Channel status</strong> its Status page. <strong>Table</strong> switches to the previous
+  tree view (board › channel › VC › values); the choice is remembered. <span data-vs="app">Vision Studio</span> listens on
+  <code><span data-vs="topic">vision</span>.frameInfo.&lt;Camera Model Name&gt;.*</code> and updates the values up to ten times a second;
+  <strong>Live</strong> next to the title shows that it is listening.</p>
 <figure><div class="shot full"><img src="images/21_run_camera_status.jpg" alt="The Status page of a camera model with live frame information" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 21</b> · The Status page of a camera model with live frame information</figcaption></figure>
 <h2 id="h31"><span class="num">11.2</span>Camera model: Pulse</h2>
 <p>The <strong>Pulse</strong> page (CaptureMode camera models only) sets up the pulse generation of one channel of the camera model:</p>

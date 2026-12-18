@@ -535,11 +535,23 @@ und der Zustand bleibt unverändert.
 * **Start Continuous Monitoring** / **Stop Continuous Monitoring** schalten die I2C-Prüfung
   jedes Kanals ein oder aus (`vision.channel.i2cCheck`, eine Anfrage pro Kanal).
 * Statusanzeigen zeigen Verbindung, Aufzeichnung und Überwachung.
-* **Streaming status** ist ein Live-Baum: Board › Kanal › VC › BitRate_Gbps, FPS,
-  Frame_Counter, Height, Width und Frame_Drop_Counter. Vision Studio hört auf
-  `vision.frameInfo.<Camera Model Name>.*` und aktualisiert die Werte bis zu zehnmal pro
-  Sekunde. **Live** neben dem Titel zeigt, dass es empfängt. Ein Kanal ohne neue Frames seit
-  zwei Sekunden wird ausgegraut.
+* **Streaming status** zeigt eine Kachel pro Kanal, unter seinem Board. Jeder virtuelle Kanal ist
+  eine Zeile mit Bildrate (groß, mit dem Verlauf der letzten Minute), Frames, Größe, Bitrate und
+  verlorenen Frames. Darüber zählt eine Übersicht die Kanäle nach Zustand; Farbe und Beschriftung
+  der Kachel zeigen ihren Zustand:
+  * **Streaming** (grün): In den letzten zwei Sekunden kamen Frame-Informationen.
+  * **Dropping frames** (gelb, ▲): Der Zähler verlorener Frames ist in den letzten 10 Sekunden
+    gestiegen. **Frame errors** auf der Kachel öffnet die Seite Frame Analysis Worker des
+    Kameramodells.
+  * **No data** (grau): seit mehr als zwei Sekunden keine Frame-Informationen; die letzten Werte
+    bleiben ausgegraut stehen. **Connect** auf der Kachel verbindet den Kanal erneut.
+  * **Not connected**: seit Start keine Frame-Informationen.
+
+  Die Kanäle im Baum zeigen denselben Zustand als kleinen Punkt. **Show image** öffnet den ersten
+  virtuellen Kanal des Kanals, **Channel status** seine Status-Seite. **Table** schaltet auf die
+  bisherige Baumansicht (Board › Kanal › VC › Werte) um; die Wahl wird gespeichert. Vision Studio
+  hört auf `vision.frameInfo.<Camera Model Name>.*` und aktualisiert die Werte bis zu zehnmal pro
+  Sekunde; **Live** neben dem Titel zeigt, dass es empfängt.
 
 ![Die Status-Seite eines Kameramodells mit Live-Frame-Informationen](images/21_run_camera_status.png)
 

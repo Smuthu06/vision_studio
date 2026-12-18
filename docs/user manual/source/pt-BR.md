@@ -528,11 +528,22 @@ muda.
 * **Start Continuous Monitoring** / **Stop Continuous Monitoring** ligam ou desligam a
   verificação I2C de cada canal (`vision.channel.i2cCheck`, uma requisição por canal).
 * Indicadores mostram o estado de conexão, gravação e monitoramento.
-* **Streaming status** é uma árvore ao vivo: placa › canal › VC › BitRate_Gbps, FPS,
-  Frame_Counter, Height, Width e Frame_Drop_Counter. O Vision Studio escuta
-  `vision.frameInfo.<Camera Model Name>.*` e atualiza os valores até dez vezes por segundo.
-  **Live** ao lado do título indica que ele está escutando. Um canal sem frames novos há dois
-  segundos aparece acinzentado.
+* **Streaming status** mostra um bloco por canal, sob a sua placa. Cada canal virtual é uma linha
+  com a taxa de quadros (grande, com a tendência do último minuto), frames, tamanho, taxa de bits e
+  frames perdidos. Um resumo acima conta os canais por estado; a cor e o rótulo do bloco indicam
+  o estado:
+  * **Streaming** (verde): chegaram informações de frame nos últimos dois segundos.
+  * **Dropping frames** (âmbar, ▲): o contador de frames perdidos subiu nos últimos 10 segundos.
+    **Frame errors** no bloco abre a página Frame Analysis Worker do modelo de câmera.
+  * **No data** (cinza): sem informações de frame há mais de dois segundos; os últimos valores
+    ficam, acinzentados. **Connect** no bloco conecta o canal de novo.
+  * **Not connected**: nenhuma informação de frame desde o Start.
+
+  Os canais na árvore mostram o mesmo estado com um pequeno ponto. **Show image** abre o primeiro
+  canal virtual do canal, **Channel status** a sua página Status. **Table** volta à visão em árvore
+  anterior (placa › canal › VC › valores); a escolha fica salva. O Vision Studio escuta
+  `vision.frameInfo.<Camera Model Name>.*` e atualiza os valores até dez vezes por segundo;
+  **Live** ao lado do título indica que ele está escutando.
 
 ![A página Status de um modelo de câmera com informações de frame ao vivo](images/21_run_camera_status.png)
 

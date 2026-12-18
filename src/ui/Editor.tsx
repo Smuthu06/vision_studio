@@ -25,6 +25,7 @@ import { ElInfoPage, FrameAnalysisPage, ImageDisplayPage, type VcRun } from "./V
 const resolvedTable = (t: TableSpec, c: Catalog): TableSpec =>
   t.columns.some((x) => x.source) ? { ...t, columns: t.columns.map((x) => resolveSpec(x, c, {})) } : t;
 import { DataTable, FieldForm, rowsRecipe } from "./fields";
+import type { TileChannel, TileTarget } from "./StreamingTiles";
 import { Icon, NodeIcon } from "./icons";
 
 export interface FocusRequest { issue: Issue; nonce: number }
@@ -302,6 +303,12 @@ export function Editor(props: EditorProps) {
           const cmd = { onCommand: (c: RunCommand) => run.onCommand(node, c), busy: (c: RunCommand) => run.busy(node, c) };
           const camera = (type === "testerCamera" ? node : idx.ancestor(node, "testerCamera")) ?? undefined;
           const live = run.live(camera?.id ?? "");
+          // the tiles' buttons: a channel's Status, its first VC's Image Display, the camera model's Frame errors
+          const openTile = (target: TileTarget, ch: TileChannel) => {
+            if (target === "image" && ch.vcs[0]) { onSelect(ch.vcs[0].id); run.onPage("testerVc", "image"); }
+            else if (target === "frameErrors" && camera) { onSelect(camera.id); run.onPage("testerCamera", "frameErrors"); }
+            else { onSelect(ch.node.id); run.onPage("testerChannel", "status"); }
+          };
           return <>
             <RunPages pages={pages} page={page} onPage={(p) => run.onPage(type, p)} />
             {page === "config" ? <LockedConfig>{config}</LockedConfig>
@@ -311,11 +318,12 @@ export function Editor(props: EditorProps) {
               : type === "testerCamera"
                 ? page === "pulse"
                   ? <CameraPulse node={node} state={run.camera(node.id)} onPulse={(p) => run.onPulse(node.id, p)} cmd={cmd} />
-                  : <CameraStatus node={node} state={run.camera(node.id)} live={live} now={run.now} cmd={cmd} />
+                  : <CameraStatus node={node} state={run.camera(node.id)} live={live} now={run.now} cmd={cmd}
+                      onOpen={openTile} onConnect={(ch) => run.onCommand(ch.node, "connect")} />
                 : page === "i2c"
                   ? <ChannelI2c state={run.channel(node.id)} onState={(p) => run.onChannel(node.id, p)} cmd={cmd} />
                   : <ChannelStatus node={node} camera={camera} state={run.channel(node.id)} live={live} now={run.now}
-                      i2cFiles={run.i2cFiles} i2cDir={run.i2cDir} onState={(p) => run.onChannel(node.id, p)} cmd={cmd} />}
+                      i2cFiles={run.i2cFiles} i2cDir={run.i2cDir} onState={(p) => run.onChannel(node.id, p)} cmd={cmd} onOpen={openTile} />}
           </>;
         })()}
       </div>

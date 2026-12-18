@@ -500,9 +500,11 @@ async def publish_frames():
         for (cam, ch), st in list(streaming.items()):
             # from the time since connect: 30 frames a second also where the timer is coarse (Windows: ~15.6 ms)
             st["counter"] = max(st["counter"] + 1, int((time.monotonic() - st.get("t0", time.monotonic())) * 30))
+            if mode() == "drops":   # mode file "drops": every channel loses a frame every 10th tick
+                st["drops"] = st.get("drops", 0) + (1 if st["counter"] % 10 == 0 else 0)
             msg = {"cameraModel": cam, "channel": ch, "FrameInfo": [
                 {"vc": vc, "fps": round(29.9 + (st["counter"] % 5) * 0.03, 2), "frameCounter": st["counter"], "imageWidth": 1920,
-                 "imageHeight": 1563, "FrameDropCounter": 0, "BitRate": 1.0789} for vc in st["vcs"]]}
+                 "imageHeight": 1563, "FrameDropCounter": st.get("drops", 0), "BitRate": 1.0789} for vc in st["vcs"]]}
             await deliver(f"{args.topic}.frameInfo.{cam}.{ch}", json.dumps(msg).encode())
 
 

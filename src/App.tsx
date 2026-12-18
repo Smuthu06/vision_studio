@@ -12,6 +12,7 @@ import {
   UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, natsInfo, natsRequest, natsSubscribe, type NatsInfo, openManual, loadImageFile, saveCsv,
   openPopout, closePopout, popoutListen, popoutPost, loadAssistantKb,
 } from "./platform";
+import { addFrames, channelState, type TileState } from "./core/streamTiles";
 import { buildKb, type AssistContext, type AssistGo, type Kb, type KbFile } from "./core/assistant";
 import builtinKb from "./core/assistantKb.json";
 import { Assistant, type KbSource } from "./ui/Assistant";
@@ -630,7 +631,7 @@ function Studio() {
             const channels = { ...cur.channels };
             for (const msg of e.messages) {
               const f = parseFrameInfo(msg.payload, msg.subject);
-              if (f && f.channel) channels[f.channel] = { at, frames: f.frames };
+              if (f && f.channel) channels[f.channel] = addFrames(channels[f.channel], f.frames, at);   // + history for the tiles
             }
             return { ...m, [cam.id]: { ...cur, state: "listening", message: undefined, channels } };
           });
@@ -641,6 +642,21 @@ function Studio() {
     return () => { stops.forEach((s) => s()); clearInterval(tick); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runMode, camKey, nats?.topic]);
+
+  // Run mode: a dot on each channel in the tree, the state of its Streaming status tile
+  const runDots = useMemo(() => {
+    if (!runMode) return undefined;
+    const m = new Map<string, TileState>();
+    for (const cam of testerCams) {
+      const chans = live[cam.id]?.channels ?? {};
+      const visit = (n: CNode) => {
+        if (n.type === "testerChannel") m.set(n.id, channelState(chans[String(n.params.channelName ?? "")], now));
+        else n.children.forEach(visit);
+      };
+      cam.children.forEach(visit);
+    }
+    return m;
+  }, [runMode, testerCams, live, now]);
 
   const busyKey = (node: CNode, cmd: RunCommand) => `${node.id}:${cmd}`;
   /** Sends one command and logs request and reply. Returns the reply, or null when it didn't get one. */
@@ -1594,7 +1610,7 @@ function Studio() {
             <button className="icon-btn" title="Expand all" onClick={() => setCollapsed(new Set())}><Icon name="expand" size={14} /></button>
             <button className="icon-btn" title="Collapse all" onClick={() => setCollapsed(new Set([...walk(root)].filter((n) => n !== root && n.children.length).map((n) => n.id)))}><Icon name="collapse" size={14} /></button>
           </div>
-          <Tree root={root} selectedId={selected.id} collapsed={collapsed} severity={subtreeSev} ownCount={ownCount}
+          <Tree root={root} selectedId={selected.id} collapsed={collapsed} severity={subtreeSev} ownCount={ownCount} runDots={runDots}
             onSelect={select} onToggle={toggle} onContext={openContext} onDelete={deleteNode} />
           <BuildGuide steps={guideSteps} onStep={runStep} open={guideOpen} onToggle={() => setGuideOpen(!guideOpen)} />
         </aside>

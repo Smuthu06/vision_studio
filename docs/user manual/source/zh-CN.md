@@ -374,7 +374,13 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 * **Start Logging** / **Stop Logging**（`vision.logging.startStop`），记录期间还有 **Pause Logging** / **Resume Logging**（`vision.logging.pauseResume`）。
 * **Start Continuous Monitoring** / **Stop Continuous Monitoring** 打开或关闭每个通道的 I2C 检查（`vision.channel.i2cCheck`，每个通道一个请求）。
 * 状态标记显示连接、记录和监控状态。
-* **Streaming status** 是一棵实时更新的树：板卡 › 通道 › VC › BitRate_Gbps、FPS、Frame_Counter、Height、Width 和 Frame_Drop_Counter。Vision Studio 监听 `vision.frameInfo.<Camera Model Name>.*`，每秒最多更新十次数值。标题旁的 **Live** 表示正在监听。两秒内没有新帧的通道显示为灰色。
+* **Streaming status** 按板卡分组，每个通道显示为一个磁贴。每个虚拟通道占一行：帧率（大字显示，并附最近一分钟的趋势线）、帧数、尺寸、比特率和丢帧数。上方的摘要按状态统计通道数；磁贴的颜色和标签表示其状态：
+  * **Streaming**（绿色）：最近两秒内收到了帧信息。
+  * **Dropping frames**（琥珀色，▲）：丢帧计数在最近 10 秒内增加。磁贴上的 **Frame errors** 打开该相机型号的 Frame Analysis Worker 页面。
+  * **No data**（灰色）：超过两秒没有帧信息；最后的数值保留并显示为灰色。磁贴上的 **Connect** 重新连接该通道。
+  * **Not connected**：自 Start 以来没有任何帧信息。
+
+  配置树中的通道以小圆点显示相同的状态。**Show image** 打开该通道的第一个虚拟通道，**Channel status** 打开其 Status 页面。**Table** 切换回原来的树形视图（板卡 › 通道 › VC › 数值）；所选视图会被记住。Vision Studio 监听 `vision.frameInfo.<Camera Model Name>.*`，每秒最多更新十次数值；标题旁的 **Live** 表示正在监听。
 
 ![带实时帧信息的相机型号 Status 页面](images/21_run_camera_status.png)
 

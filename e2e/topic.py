@@ -54,7 +54,7 @@ with sync_playwright() as p:
     page.wait_for_selector("[data-testid=badge-connected].on")
     assert commands()[-1]["subject"] == f"{TOPIC}.channel.connect", commands()[-1]
     # frames published on lab7.frameInfo.… reach the page
-    page.wait_for_function("() => (document.querySelector('[data-testid=frame-info]')?.innerText ?? '').includes('streaming')", timeout=10000)
+    page.wait_for_selector("[data-testid=frame-tiles] .stile[data-state=streaming]", timeout=10000)
     page.wait_for_selector(f".backend-entry .be-meta code:has-text('{TOPIC}.channel.connect')", state="attached")
 
     # selecting a virtual channel: lab7.show.imageDisplay

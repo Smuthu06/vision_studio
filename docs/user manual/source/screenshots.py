@@ -174,7 +174,8 @@ with sync_playwright() as p:
     page.wait_for_selector("[data-testid=badge-connected].on")
     page.locator(".btn", has_text="Start Logging").click()
     page.wait_for_selector("[data-testid=badge-logging].on")
-    page.wait_for_function("() => (document.querySelector('[data-testid=frame-info]')?.innerText ?? '').includes('Frame_Counter')", timeout=10000)
+    page.wait_for_selector("[data-testid=frame-tiles] .stile[data-state=streaming]", timeout=10000)
+    page.wait_for_timeout(2500)          # a few seconds of trend line
     dismiss_toasts(page)
     shot(page, "21_run_camera_status")
     row(page, "SI0 – CH0_In").click()

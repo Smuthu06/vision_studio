@@ -16,6 +16,8 @@ export interface TreeProps {
   onToggle: (id: string, open?: boolean) => void;
   onContext: (node: CNode, x: number, y: number) => void;
   onDelete: (node: CNode) => void;
+  /** Run mode: the streaming state of each channel, shown as a dot (as on its Streaming status tile) */
+  runDots?: Map<string, RunDot>;
 }
 
 /** Above this many visible rows only the rows in view (plus a margin) are rendered. */
@@ -29,7 +31,10 @@ interface RowHandlers {
   onContext: (node: CNode, x: number, y: number) => void;
 }
 
-export function Tree({ root, selectedId, collapsed, severity, ownCount, onSelect, onToggle, onContext, onDelete }: TreeProps) {
+export type RunDot = "streaming" | "dropping" | "nodata" | "off";
+const DOT_TITLE: Record<RunDot, string> = { streaming: "Streaming", dropping: "Dropping frames", nodata: "No data", off: "Not connected" };
+
+export function Tree({ root, selectedId, collapsed, severity, ownCount, onSelect, onToggle, onContext, onDelete, runDots }: TreeProps) {
   const ref = useRef<HTMLDivElement>(null);
   // the handlers change on every App render; rows reach them through a ref so memoized rows stay valid
   const handlers = useRef<RowHandlers>({ onSelect, onToggle, onContext });
@@ -126,7 +131,8 @@ export function Tree({ root, selectedId, collapsed, severity, ownCount, onSelect
     const own = ownCount.get(r.node.id);
     return (
       <TreeRow key={r.node.id} node={r.node} depth={r.depth} hasKids={r.hasKids} open={r.open} selected={r.node.id === selectedId}
-        sev={severity.get(r.node.id) ?? null} ownCount={own?.count ?? 0} ownSev={own?.sev ?? null} handlers={handlers} />
+        sev={severity.get(r.node.id) ?? null} ownCount={own?.count ?? 0} ownSev={own?.sev ?? null} handlers={handlers}
+        dot={runDots?.get(r.node.id) ?? null} />
     );
   };
 
@@ -144,10 +150,11 @@ interface TreeRowProps {
   node: CNode; depth: number; hasKids: boolean; open: boolean; selected: boolean;
   sev: Severity | null; ownCount: number; ownSev: Severity | null;
   handlers: React.MutableRefObject<RowHandlers>;
+  dot: RunDot | null;
 }
 
 /** One row; re-renders only when its node (immer keeps unchanged nodes identical) or its state changes. */
-const TreeRow = memo(function TreeRow({ node, depth, hasKids, open, selected, sev, ownCount, ownSev, handlers }: TreeRowProps) {
+const TreeRow = memo(function TreeRow({ node, depth, hasKids, open, selected, sev, ownCount, ownSev, handlers, dot }: TreeRowProps) {
   const def = defOf(node);
   return (
     <div data-id={node.id} role="treeitem" aria-selected={selected} aria-level={depth + 1}
@@ -166,6 +173,7 @@ const TreeRow = memo(function TreeRow({ node, depth, hasKids, open, selected, se
       </span>
       <NodeIcon name={def.icon} size={16} badge={sev} />
       <span className="tree-label">{nodeLabel(node)}</span>
+      {dot && <span className={`tree-run-dot st-${dot}`} role="img" aria-label={DOT_TITLE[dot]} title={DOT_TITLE[dot]} data-testid="run-dot" />}
       {ownCount > 0 && <span className={`tree-count ${ownSev === "error" ? "err" : "warn"}`} title={`${ownCount} issue(s) on this node`}>{ownCount}</span>}
     </div>
   );

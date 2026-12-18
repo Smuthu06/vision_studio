@@ -725,7 +725,7 @@
      }
     },
     {
-     "text": "The badge turns **Connected** and the Streaming status table shows fps, frame counter, size and bit rate per virtual channel."
+     "text": "The badge turns **Connected**; in **Streaming status** each channel's tile turns green (**Streaming**) and shows fps, frames, size and bit rate per virtual channel."
     }
    ],
    "questions": [
@@ -1420,7 +1420,7 @@
      }
     },
     {
-     "text": "The **Streaming status** table shows per virtual channel: fps, frame counter, width × height, dropped frames and bit rate (Gbps).",
+     "text": "The **Streaming status** tiles show per virtual channel: fps with a one-minute trend line, frames, width × height, bit rate and dropped frames. Amber **Dropping frames** means frames were lost in the last 10 s; the dot next to each channel in the tree shows the same state. **Table** shows the values as a tree.",
      "go": {
       "node": "testerCamera",
       "page": "status",
@@ -1443,14 +1443,19 @@
     "bit rate of channel"
    ],
    "keywords": [
-    "fps",
-    "frame rate",
-    "frame counter",
-    "drop",
     "bitrate",
-    "width",
+    "dot",
+    "drop",
+    "dropping frames",
+    "fps",
+    "frame counter",
+    "frame rate",
     "height",
-    "streaming"
+    "streaming",
+    "tile",
+    "tiles",
+    "trend",
+    "width"
    ],
    "subjects": [
     "%s.frameInfo.<cameraModel>.<channel>",
@@ -2152,7 +2157,7 @@
    "summary": "The live image is read from the backend's shared memory on this PC.",
    "steps": [
     {
-     "text": "The channel must be connected and streaming (fps > 0 in Streaming status)."
+     "text": "The channel must be connected and streaming (its Streaming status tile shows **Streaming**)."
     },
     {
      "text": "The backend must run on the same PC (same Windows session) and write the shared memory named in the INI ([image] shared_memory)."
