@@ -823,16 +823,26 @@ Prüfstand: Adressen, Data Identifier, Position und CRC-Position hexadezimal; vi
 <p>Jede Anfrage und Antwort steht im Tab Backend; eine abgelehnte Anfrage lässt den Zustand unverändert
 und zeigt die Meldung des Backends.</p>
 <h2 id="h34"><span class="num">11.5</span>Kameramodell: Frame Analysis Worker</h2>
-<p>Der Tab <strong>Frame Analysis Worker</strong> listet die Frame-Fehler, die der Frame-Analysis-Worker des
+<p>Der Tab <strong>Frame Analysis Worker</strong> zeigt die Frame-Fehler, die der Frame-Analysis-Worker des
 Backends gefunden hat. <strong>Fetch</strong> fragt für jeden Kanal des Kameramodells an
 (<code><span data-vs="topic">vision</span>.errorInfo.frameErrorMonitoring</code> <code>{"cameraModel":"sample","channel":"front","option":"500"}</code>,
-eine Anfrage pro Kanal) und zeigt die Fehler aller Kanäle zusammen, die neuesten zuerst:
-<strong>Timestamp</strong> (Zeit dieses PCs), <strong>Error</strong> (Fehler und Meldung, z. B. <em>CRC Error: 26 ocurrencies in
-the last second</em>) und <strong>Channel</strong>. <strong>Enable Auto Fetch?</strong> wiederholt die Abfrage alle
-<strong>Interval (Sec)</strong> Sekunden (Standard 20), solange der Tab angezeigt wird; <strong>Clear</strong> leert die
-Tabelle. Manuelle Abfragen erscheinen im Backend-Tab.</p>
+eine Anfrage pro Kanal). <strong>Enable Auto Fetch?</strong> wiederholt die Abfrage alle <strong>Interval (Sec)</strong>
+Sekunden (Standard 20), solange der Tab angezeigt wird; <strong>Clear</strong> leert die Seite. Manuelle Abfragen
+erscheinen im Backend-Tab.</p>
+<p>Die Fehler erscheinen als <strong>Kacheln</strong>, eine pro Kanal:</p>
+<ul>
+<li>Die Plakette oben: <strong>No errors</strong> (grün), <strong>N errors</strong> (rot, ▲), <strong>Failed</strong> (die Anfrage für diesen
+  Kanal ist fehlgeschlagen; die Meldung des Backends wird angezeigt) oder <strong>Not fetched</strong>. Über den
+  Kacheln zählt eine Zusammenfassung die Kanäle mit und ohne Fehler.</li>
+<li><strong>Fehler nach Typ</strong> (der Text vor dem Doppelpunkt, z. B. <em>CRC Error</em>), die häufigsten zuerst, mit
+  Anzahl und Zeitpunkt des letzten Auftretens (Zeit dieses PCs).</li>
+<li><strong>Latest</strong>: die fünf neuesten Einträge (Zeit und <em>Error: Message</em>); <strong>Show all N</strong> zeigt alle.</li>
+</ul>
+<p><strong>Table</strong> (oben rechts) wechselt zur Liste aller Kanäle zusammen, die neuesten zuerst: <strong>Timestamp</strong>
+(Zeit dieses PCs), <strong>Error</strong> (Fehler und Meldung, z. B. <em>CRC Error: 26 ocurrencies in the last
+second</em>) und <strong>Channel</strong>. <strong>Tiles</strong> wechselt zurück; die Wahl wird gespeichert.</p>
 <p>Der Knoten <strong>Frame Analysis Worker</strong> eines virtuellen Kanals hat dieselbe Seite (neben seiner
-Konfiguration), nur für seinen eigenen Kanal.</p>
+Konfiguration), nur für seinen eigenen Kanal: eine Kachel.</p>
 <h2 id="h35"><span class="num">11.6</span>Kanal: Status</h2>
 <ul>
 <li><strong>Streaming status</strong> (oben): die Kachel dieses Kanals, wie auf der Status-Seite des

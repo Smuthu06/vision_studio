@@ -635,8 +635,15 @@ PassthroughMode 下的测试仪相机型号会出现 <strong>Fault Injection</st
 </ul>
 <p>每个请求及其回复都列在 Backend 选项卡中；被拒绝的请求不会改变状态，并显示后端的消息。</p>
 <h2 id="h34"><span class="num">11.5</span>相机型号：Frame Analysis Worker</h2>
-<p><strong>Frame Analysis Worker</strong> 选项卡列出后端帧分析 worker 发现的帧错误。<strong>Fetch</strong> 会查询该相机型号的每个通道（<code><span data-vs="topic">vision</span>.errorInfo.frameErrorMonitoring</code> <code>{"cameraModel":"sample","channel":"front","option":"500"}</code>，每个通道一个请求），并将所有通道的错误合并显示，最新的在前：<strong>Timestamp</strong>（本机时间）、<strong>Error</strong>（错误和消息，例如 <em>CRC Error: 26 ocurrencies in the last second</em>）和 <strong>Channel</strong>。<strong>Enable Auto Fetch?</strong> 在显示该选项卡时每隔 <strong>Interval (Sec)</strong> 秒（默认 20）重复查询；<strong>Clear</strong> 清空表格。手动查询会列在 Backend 选项卡中。</p>
-<p>虚拟通道的 <strong>Frame Analysis Worker</strong> 节点有相同的页面（位于其 Configuration 旁边），只针对其所属通道。</p>
+<p><strong>Frame Analysis Worker</strong> 选项卡显示后端帧分析 worker 发现的帧错误。<strong>Fetch</strong> 会查询该相机型号的每个通道（<code><span data-vs="topic">vision</span>.errorInfo.frameErrorMonitoring</code> <code>{"cameraModel":"sample","channel":"front","option":"500"}</code>，每个通道一个请求）。<strong>Enable Auto Fetch?</strong> 在显示该选项卡时每隔 <strong>Interval (Sec)</strong> 秒（默认 20）重复查询；<strong>Clear</strong> 清空页面。手动查询会列在 Backend 选项卡中。</p>
+<p>错误以<strong>磁贴</strong>显示，每个通道一个：</p>
+<ul>
+<li>顶部的标签：<strong>No errors</strong>（绿色）、<strong>N errors</strong>（红色，▲）、<strong>Failed</strong>（该通道的请求失败，并显示后端的消息）或 <strong>Not fetched</strong>。磁贴上方的摘要统计有错误和无错误的通道数。</li>
+<li><strong>按类型分组的错误</strong>（冒号前的文字，例如 <em>CRC Error</em>），最常见的在前，显示出现次数和最后一次出现的时间（本机时间）。</li>
+<li><strong>Latest</strong>：最新的五条记录（时间和 <em>Error: Message</em>）；<strong>Show all N</strong> 列出全部。</li>
+</ul>
+<p>右上角的 <strong>Table</strong> 切换为所有通道合并的列表，最新的在前：<strong>Timestamp</strong>（本机时间）、<strong>Error</strong>（错误和消息，例如 <em>CRC Error: 26 ocurrencies in the last second</em>）和 <strong>Channel</strong>。<strong>Tiles</strong> 切换回来；所选视图会被记住。</p>
+<p>虚拟通道的 <strong>Frame Analysis Worker</strong> 节点有相同的页面（位于其 Configuration 旁边），只针对其所属通道：一个磁贴。</p>
 <h2 id="h35"><span class="num">11.6</span>通道：Status</h2>
 <ul>
 <li><strong>Streaming status</strong>（位于页面顶部）：该通道的磁贴，与相机型号 Status 页面上的相同。<strong>Connect</strong> 连接该通道。</li>

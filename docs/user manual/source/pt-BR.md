@@ -598,17 +598,28 @@ a mensagem do backend.
 
 ## Modelo de câmera: Frame Analysis Worker
 
-A aba **Frame Analysis Worker** lista os erros de frame encontrados pelo worker de análise de
+A aba **Frame Analysis Worker** mostra os erros de frame encontrados pelo worker de análise de
 frames do backend. **Fetch** consulta cada canal do modelo de câmera
 (`vision.errorInfo.frameErrorMonitoring` `{"cameraModel":"sample","channel":"front","option":"500"}`,
-uma solicitação por canal) e mostra os erros de todos os canais juntos, os mais recentes
+uma solicitação por canal). **Enable Auto Fetch?** repete a consulta a cada **Interval (Sec)**
+segundos (padrão 20) enquanto a aba está aberta; **Clear** esvazia a página. As consultas manuais
+aparecem na aba Backend.
+
+Os erros aparecem como **blocos**, um por canal:
+
+* O selo no topo: **No errors** (verde), **N errors** (vermelho, ▲), **Failed** (a consulta desse
+  canal falhou; a mensagem do backend é mostrada) ou **Not fetched**. Acima dos blocos, um resumo
+  conta os canais com e sem erros.
+* **Erros por tipo** (o texto antes dos dois-pontos, por exemplo *CRC Error*), os mais frequentes
+  primeiro, com quantas vezes ocorreram e quando ocorreram pela última vez (horário deste PC).
+* **Latest**: as cinco entradas mais recentes (hora e *Error: Message*); **Show all N** lista todas.
+
+**Table** (no alto, à direita) muda para a lista de todos os canais juntos, os mais recentes
 primeiro: **Timestamp** (horário deste PC), **Error** (erro e mensagem, por exemplo *CRC Error: 26
-ocurrencies in the last second*) e **Channel**. **Enable Auto Fetch?** repete a consulta a cada
-**Interval (Sec)** segundos (padrão 20) enquanto a aba está aberta; **Clear** esvazia a tabela.
-As consultas manuais aparecem na aba Backend.
+ocurrencies in the last second*) e **Channel**. **Tiles** volta; a escolha é lembrada.
 
 O nó **Frame Analysis Worker** de um canal virtual tem a mesma página (ao lado da sua
-Configuration), só para o próprio canal.
+Configuration), só para o próprio canal: um bloco.
 
 ## Canal: Status
 

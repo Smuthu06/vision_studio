@@ -10,6 +10,7 @@ import {
   type FetchLimit, type LogKind, type LogRow, type SensorLimits, type TemperatureView,
 } from "../core/measurements";
 import { localTimestamp, type FrameErrorRow } from "../core/frameErrors";
+import { FrameErrorTiles, type ErrorTileChannel } from "./FrameErrorTiles";
 import { Icon } from "./icons";
 
 export interface LogTabState {
@@ -163,6 +164,8 @@ export interface FrameErrorState {
   failures: string[];
   busy: boolean;
 }
+const ERR_VIEW_KEY = "vision-studio.frame-errors-view";
+
 export const newFrameErrors = (): FrameErrorState => ({ auto: false, interval: 20, rows: null, at: null, channels: [], failures: [], busy: false });
 
 const FRAME_ERROR_COLUMNS: Column<FrameErrorRow>[] = [
@@ -175,9 +178,11 @@ const FRAME_ERROR_COLUMNS: Column<FrameErrorRow>[] = [
  * Frame errors of the backend's frame analysis worker: a camera model's tab (all its channels) and
  * the Frame Analysis Worker node (its channel). Enable Auto Fetch? · Interval (Sec) · Clear · Fetch.
  */
-export function FrameErrorsPage({ scope, state, onState, onFetch }: {
+export function FrameErrorsPage({ scope, state, onState, onFetch, channels }: {
   /** "all channels of Capture_Camera" / "channel Front" */
   scope: string;
+  /** the channels shown as tiles ("SI0 – Front"); without it, the channels asked */
+  channels?: ErrorTileChannel[];
   state: FrameErrorState;
   onState: (patch: Partial<FrameErrorState>) => void;
   onFetch: (manual?: boolean) => Promise<void>;
@@ -195,8 +200,14 @@ export function FrameErrorsPage({ scope, state, onState, onFetch }: {
     return () => clearInterval(t);
   }, [state.auto, state.interval]);
 
+  const [view, setView] = useState<"tiles" | "table">(() => {
+    try { return localStorage.getItem(ERR_VIEW_KEY) === "table" ? "table" : "tiles"; } catch { return "tiles"; }
+  });
+  const pick = (v: "tiles" | "table") => { setView(v); try { localStorage.setItem(ERR_VIEW_KEY, v); } catch { /* not remembered */ } };
+  const tileChannels = channels ?? state.channels.map((c) => ({ name: c, label: c }));
+
   return (
-    <div className="run-status log-page" data-testid="frame-errors">
+    <div className="run-status log-page" data-testid="frame-errors" data-view={view}>
       <section className="card run-card log-fetch">
         <div className="log-fetch-bar">
           <label className="log-auto">
@@ -228,11 +239,22 @@ export function FrameErrorsPage({ scope, state, onState, onFetch }: {
                 {state.failures.map((f, i) => <div key={i}><Icon name="warning" size={14} />{f}</div>)}</>}
         </div>
       </section>
-      <section className="card card-flush log-table-card">
-        <div className="log-title">Frame Analysis Worker</div>
-        <VirtualTable columns={FRAME_ERROR_COLUMNS} rows={state.rows ?? []} rowClass={() => ""}
-          empty={state.rows === null ? "Press Fetch to load the frame errors." : "No frame errors."} />
-      </section>
+      <div className="ftiles-bar">
+        <span className="log-title">Frame Analysis Worker</span>
+        <span className="spacer" />
+        <div className="seg" role="group" aria-label="Frame errors view">
+          <button className={view === "tiles" ? "on" : ""} aria-pressed={view === "tiles"} onClick={() => pick("tiles")}>Tiles</button>
+          <button className={view === "table" ? "on" : ""} aria-pressed={view === "table"} onClick={() => pick("table")}>Table</button>
+        </div>
+      </div>
+      {view === "tiles" ? (
+        <FrameErrorTiles channels={tileChannels} rows={state.rows} failures={state.failures} fetched={state.rows !== null} />
+      ) : (
+        <section className="card card-flush log-table-card">
+          <VirtualTable columns={FRAME_ERROR_COLUMNS} rows={state.rows ?? []} rowClass={() => ""}
+            empty={state.rows === null ? "Press Fetch to load the frame errors." : "No frame errors."} />
+        </section>
+      )}
     </div>
   );
 }

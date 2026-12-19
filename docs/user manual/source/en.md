@@ -580,16 +580,27 @@ was and shows the backend's message.
 
 ## Camera model: Frame Analysis Worker
 
-The **Frame Analysis Worker** tab lists the frame errors the backend's frame analysis worker
+The **Frame Analysis Worker** tab shows the frame errors the backend's frame analysis worker
 found. **Fetch** asks for every channel of the camera model (`vision.errorInfo.frameErrorMonitoring`
-`{"cameraModel":"sample","channel":"front","option":"500"}`, one request per channel) and shows
-the errors of all channels together, newest first: **Timestamp** (this PC's time), **Error**
-(error and message, e.g. *CRC Error: 26 ocurrencies in the last second*) and **Channel**.
+`{"cameraModel":"sample","channel":"front","option":"500"}`, one request per channel).
 **Enable Auto Fetch?** repeats the fetch every **Interval (Sec)** seconds (default 20) while the tab
-is shown; **Clear** empties the table. Manual fetches are listed in the Backend tab.
+is shown; **Clear** empties the page. Manual fetches are listed in the Backend tab.
+
+The errors are shown as **tiles**, one per channel:
+
+* The pill at the top: **No errors** (green), **N errors** (red, ▲), **Failed** (the request for that
+  channel failed; the backend's message is shown) or **Not fetched**. Above the tiles, a summary counts
+  the channels with and without errors.
+* **Errors by type** (the text before the colon, e.g. *CRC Error*), the most frequent first, with how
+  often it occurred and when it last occurred (this PC's time).
+* **Latest**: the five newest entries (time and *Error: Message*); **Show all N** lists all of them.
+
+**Table** (top right) switches to the list of all channels together, newest first: **Timestamp**
+(this PC's time), **Error** (error and message, e.g. *CRC Error: 26 ocurrencies in the last second*)
+and **Channel**. **Tiles** switches back; the choice is remembered.
 
 The **Frame Analysis Worker** node of a virtual channel has the same page (next to its
-Configuration) for its own channel only.
+Configuration) for its own channel only: one tile.
 
 ## Channel: Status
 

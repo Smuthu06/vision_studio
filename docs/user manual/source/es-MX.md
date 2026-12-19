@@ -608,17 +608,29 @@ como estaba y muestra el mensaje del backend.
 
 ## Modelo de cámara: Frame Analysis Worker
 
-La pestaña **Frame Analysis Worker** lista los errores de frame que encontró el worker de análisis
+La pestaña **Frame Analysis Worker** muestra los errores de frame que encontró el worker de análisis
 de frames del backend. **Fetch** consulta cada canal del modelo de cámara
 (`vision.errorInfo.frameErrorMonitoring` `{"cameraModel":"sample","channel":"front","option":"500"}`,
-una solicitud por canal) y muestra los errores de todos los canales juntos, los más recientes
+una solicitud por canal). **Enable Auto Fetch?** repite la consulta cada **Interval (Sec)** segundos
+(20 por omisión) mientras se muestra la pestaña; **Clear** vacía la página. Las consultas manuales
+aparecen en la pestaña Backend.
+
+Los errores se muestran como **mosaicos**, uno por canal:
+
+* La etiqueta de arriba: **No errors** (verde), **N errors** (rojo, ▲), **Failed** (falló la
+  consulta de ese canal; se muestra el mensaje del backend) o **Not fetched**. Sobre los mosaicos, un
+  resumen cuenta los canales con y sin errores.
+* **Errores por tipo** (el texto antes de los dos puntos, p. ej. *CRC Error*), los más frecuentes
+  primero, con cuántas veces ocurrieron y cuándo fue la última (hora de esta PC).
+* **Latest**: las cinco entradas más recientes (hora y *Error: Message*); **Show all N** las muestra
+  todas.
+
+**Table** (arriba a la derecha) cambia a la lista de todos los canales juntos, los más recientes
 primero: **Timestamp** (hora de esta PC), **Error** (error y mensaje, p. ej. *CRC Error: 26
-ocurrencies in the last second*) y **Channel**. **Enable Auto Fetch?** repite la consulta cada
-**Interval (Sec)** segundos (20 por omisión) mientras se muestra la pestaña; **Clear** vacía la
-tabla. Las consultas manuales aparecen en la pestaña Backend.
+ocurrencies in the last second*) y **Channel**. **Tiles** regresa; la elección se recuerda.
 
 El nodo **Frame Analysis Worker** de un canal virtual tiene la misma página (junto a su
-Configuration), solo para su propio canal.
+Configuration), solo para su propio canal: un mosaico.
 
 ## Canal: Status
 

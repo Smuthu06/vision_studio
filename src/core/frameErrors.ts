@@ -60,3 +60,45 @@ export function localTimestamp(r: FrameErrorRow): string {
   const d = new Date(r.time), p = (n: number, w = 2) => String(n).padStart(w, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
 }
+
+// ------------------------------------------------------------------ tiles: one channel's errors at a glance
+/** "CRC Error: 26 ocurrencies…" → "CRC Error"; text without a colon is its own type. */
+export function errorType(error: string): string {
+  const i = error.indexOf(":");
+  return (i > 0 ? error.slice(0, i) : error).trim() || "Error";
+}
+
+export interface ErrorTypeSummary { type: string; count: number; latest: FrameErrorRow }
+export interface ChannelErrorSummary {
+  count: number;
+  /** newest first (the order of mergeFrameErrors) */
+  rows: FrameErrorRow[];
+  /** by type, most frequent first (then the most recent) */
+  types: ErrorTypeSummary[];
+}
+
+/** The errors of one channel from the merged rows (newest first), grouped by type. */
+export function summarizeChannel(rows: FrameErrorRow[], channel: string): ChannelErrorSummary {
+  const mine = rows.filter((r) => r.channel === channel);
+  const byType = new Map<string, ErrorTypeSummary>();
+  for (const r of mine) {
+    const t = errorType(r.error);
+    const s = byType.get(t);
+    if (s) s.count++;
+    else byType.set(t, { type: t, count: 1, latest: r });   // rows are newest first: the first one is the latest
+  }
+  const time = (r: FrameErrorRow) => (Number.isNaN(r.time) ? -Infinity : r.time);
+  const types = [...byType.values()].sort((a, b) => b.count - a.count || time(b.latest) - time(a.latest) || a.type.localeCompare(b.type));
+  return { count: mine.length, rows: mine, types };
+}
+
+/** The failure message of one channel ("Front: timeout" → "timeout"), if its request failed. */
+export function channelFailure(failures: string[], channel: string): string | null {
+  const f = failures.find((x) => x.startsWith(`${channel}: `));
+  return f ? f.slice(channel.length + 2) : null;
+}
+
+/** 2026-07-30T11:34:33.465Z → "13:34:33" (this PC's time); unreadable: as sent. */
+export function localTime(r: FrameErrorRow): string {
+  return Number.isNaN(r.time) ? r.timestamp : localTimestamp(r).slice(11, 19);
+}

@@ -609,17 +609,28 @@ und zeigt die Meldung des Backends.
 
 ## Kameramodell: Frame Analysis Worker
 
-Der Tab **Frame Analysis Worker** listet die Frame-Fehler, die der Frame-Analysis-Worker des
+Der Tab **Frame Analysis Worker** zeigt die Frame-Fehler, die der Frame-Analysis-Worker des
 Backends gefunden hat. **Fetch** fragt für jeden Kanal des Kameramodells an
 (`vision.errorInfo.frameErrorMonitoring` `{"cameraModel":"sample","channel":"front","option":"500"}`,
-eine Anfrage pro Kanal) und zeigt die Fehler aller Kanäle zusammen, die neuesten zuerst:
-**Timestamp** (Zeit dieses PCs), **Error** (Fehler und Meldung, z. B. *CRC Error: 26 ocurrencies in
-the last second*) und **Channel**. **Enable Auto Fetch?** wiederholt die Abfrage alle
-**Interval (Sec)** Sekunden (Standard 20), solange der Tab angezeigt wird; **Clear** leert die
-Tabelle. Manuelle Abfragen erscheinen im Backend-Tab.
+eine Anfrage pro Kanal). **Enable Auto Fetch?** wiederholt die Abfrage alle **Interval (Sec)**
+Sekunden (Standard 20), solange der Tab angezeigt wird; **Clear** leert die Seite. Manuelle Abfragen
+erscheinen im Backend-Tab.
+
+Die Fehler erscheinen als **Kacheln**, eine pro Kanal:
+
+* Die Plakette oben: **No errors** (grün), **N errors** (rot, ▲), **Failed** (die Anfrage für diesen
+  Kanal ist fehlgeschlagen; die Meldung des Backends wird angezeigt) oder **Not fetched**. Über den
+  Kacheln zählt eine Zusammenfassung die Kanäle mit und ohne Fehler.
+* **Fehler nach Typ** (der Text vor dem Doppelpunkt, z. B. *CRC Error*), die häufigsten zuerst, mit
+  Anzahl und Zeitpunkt des letzten Auftretens (Zeit dieses PCs).
+* **Latest**: die fünf neuesten Einträge (Zeit und *Error: Message*); **Show all N** zeigt alle.
+
+**Table** (oben rechts) wechselt zur Liste aller Kanäle zusammen, die neuesten zuerst: **Timestamp**
+(Zeit dieses PCs), **Error** (Fehler und Meldung, z. B. *CRC Error: 26 ocurrencies in the last
+second*) und **Channel**. **Tiles** wechselt zurück; die Wahl wird gespeichert.
 
 Der Knoten **Frame Analysis Worker** eines virtuellen Kanals hat dieselbe Seite (neben seiner
-Konfiguration), nur für seinen eigenen Kanal.
+Konfiguration), nur für seinen eigenen Kanal: eine Kachel.
 
 ## Kanal: Status
 

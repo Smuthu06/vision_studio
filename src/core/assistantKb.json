@@ -1689,7 +1689,7 @@
      }
     },
     {
-     "text": "Press **Fetch**; tick **Enable Auto Fetch?** to repeat every Interval (Sec) (default 20 s). **Clear** empties the table."
+     "text": "Press **Fetch**; tick **Enable Auto Fetch?** to repeat every Interval (Sec) (default 20 s). Each channel gets a tile: **No errors** (green) or **N errors** (red) with the errors by type and the latest entries. **Table** (top right) shows the list of all channels; **Clear** empties the page."
     }
    ],
    "questions": [

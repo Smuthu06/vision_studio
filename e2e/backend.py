@@ -381,14 +381,26 @@ with sync_playwright() as p:
     fe.get_by_test_id("frame-errors-fetch").click()
     page.wait_for_function("() => /3 errors · 1 channel/.test(document.querySelector('[data-testid=frame-errors-meta]')?.innerText ?? '')", timeout=10000)
     assert commands()[n:] == [{"subject": "vision.errorInfo.frameErrorMonitoring", "payload": {"cameraModel": "Capture_Camera", "channel": "Front", "option": "500"}}], commands()[n:]
+    # tiles (default): one per channel, the errors by type and the latest entries, newest first
+    tile = fe.locator(".ftile[data-channel='Front']")
+    assert tile.get_attribute("data-state") == "errors", tile.get_attribute("data-state")
+    assert tile.get_by_test_id("ftile-state").inner_text().strip().endswith("3 errors"), tile.get_by_test_id("ftile-state").inner_text()
+    assert sorted(tile.locator(".ftile-types li").evaluate_all("els => els.map(e => e.dataset.type)")) == ["CRC Error", "Frame Drop", "Line Count Error"]
+    latest = tile.locator(".ftile-latest li").all_inner_texts()
+    assert len(latest) == 3 and "Line Count Error: 28" in latest[0] and "CRC Error: 26" in latest[2], latest
+    page.screenshot(path=f"{OUT}/run_camera_frame_error_tiles.png")
+    fe.get_by_role("button", name="Table", exact=True).click()
+    assert fe.get_attribute("data-view") == "table"
     cells = fe.locator(".log-row:not(.log-head) .log-cell").all_inner_texts()
     assert cells[1] == "Line Count Error: 28 ocurrencies in the last second" and cells[2] == "Front", cells[:6]   # newest first
     assert cells[4] == "Frame Drop: 27 ocurrencies in the last second" and cells[7] == "CRC Error: 26 ocurrencies in the last second", cells
     assert re.match(r"2026-07-30 \d\d:34:35\.465", cells[0]), cells[0]
     page.wait_for_selector(".backend-log :text('Frame errors – Capture_Camera › Front: 3 error(s)')")
     page.screenshot(path=f"{OUT}/run_camera_frame_errors.png")
+    fe.get_by_role("button", name="Tiles", exact=True).click()
     fe.get_by_test_id("frame-errors-clear").click()
     assert "Not fetched yet" in fe.get_by_test_id("frame-errors-meta").inner_text()
+    assert fe.locator(".ftile[data-channel='Front']").get_attribute("data-state") == "none"
     # auto fetch every 1 s
     fe.get_by_label("Auto fetch interval in seconds").fill("1")
     n = len(commands())
@@ -404,6 +416,7 @@ with sync_playwright() as p:
     page.get_by_test_id("frame-errors-fetch").click()
     page.wait_for_function("() => /3 errors · 1 channel/.test(document.querySelector('[data-testid=frame-errors-meta]')?.innerText ?? '')", timeout=10000)
     assert commands()[n:] == [{"subject": "vision.errorInfo.frameErrorMonitoring", "payload": {"cameraModel": "Capture_Camera", "channel": "Front", "option": "500"}}], commands()[n:]
+    assert page.locator(".ftile").count() == 1 and page.locator(".stiles-grid.single .ftile[data-state='errors']").count() == 1, "the worker node: its channel only"
     page.locator(".run-page", has_text="Configuration").click()
     assert page.locator("fieldset.run-locked").count() == 1
     page.locator(".run-page", has_text="Frame Analysis Worker").click()

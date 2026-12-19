@@ -7,7 +7,7 @@ import {
 import { delPath, isEmpty, isRequired, kindOf, RANK, setPath, SERIAL_CHANNEL_MAX, type FieldSpec, type Json, type TableSpec } from "../core/schema";
 import type { Recipe } from "../state/store";
 import { cascadeHardware, cascadeTesterCamera, resolveSpec, type Catalog } from "../core/catalog";
-import { bitFileDeviceMode, featureEnabled, fieldsInMode, findChild, optionRecord } from "../core/model";
+import { bitFileDeviceMode, featureEnabled, fieldsInMode, findChild, optionRecord, walk } from "../core/model";
 import { FEATURE_EMC } from "../core/schema";
 import { i2cCheckingMonitoring, multipleDisplayOn, testerFusaRules, testerPassFaults } from "../core/ctpTester";
 import { FusaPage, FusaRulesSection, type FusaState } from "./FusaPanels";
@@ -265,6 +265,7 @@ export function Editor(props: EditorProps) {
               <RunPages pages={FRAME_WORKER_PAGES} page={page} onPage={(p) => run.onPage("frameAnalysisWorker", p)} />
               {page === "config" ? <LockedConfig>{config}</LockedConfig>
                 : <FrameErrorsPage key={node.id} scope={`channel ${String(ch?.params.channelName ?? "")}`} state={run.frameErrors(node.id)}
+                    channels={ch ? [{ name: String(ch.params.channelName ?? ""), label: nodeLabel(ch) }] : undefined}
                     onState={(p) => run.onFrameErrors(node.id, p)} onFetch={(manual) => run.fetchFrameErrors(node, manual)} />}
             </>;
           }
@@ -314,6 +315,7 @@ export function Editor(props: EditorProps) {
             {page === "config" ? <LockedConfig>{config}</LockedConfig>
               : type === "testerCamera" && page === "frameErrors"
                 ? <FrameErrorsPage key={node.id} scope={`all channels of ${String(node.params.name ?? "")}`} state={run.frameErrors(node.id)}
+                    channels={[...walk(node)].filter((c) => c.type === "testerChannel").map((c) => ({ name: String(c.params.channelName ?? ""), label: nodeLabel(c) }))}
                     onState={(p) => run.onFrameErrors(node.id, p)} onFetch={(manual) => run.fetchFrameErrors(node, manual)} />
               : type === "testerCamera"
                 ? page === "pulse"

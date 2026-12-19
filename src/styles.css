@@ -1311,3 +1311,26 @@ textarea.fusa-ro { font-family: var(--mono, monospace); font-size: 12px; resize:
 .tree-run-dot.st-dropping { background: var(--warn); }
 .tree-run-dot.st-nodata { background: var(--text-3); }
 .tree-run-dot.st-off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-3); }
+
+/* Frame Analysis Worker tiles: one channel's frame errors (reuses .stile) */
+.ftiles-bar { display: flex; align-items: center; gap: 8px; }
+.ftiles-bar .log-title { padding: 0; border: 0; }
+.stiles-count.st-errors { background: var(--err-soft); border-color: transparent; color: var(--err); }
+.stile.ftile.ft-errors { border-top-color: var(--err); }
+.stile.ftile.ft-failed { border-top-color: var(--err); border-style: dashed; border-top-style: solid; }
+.stile.ftile.ft-none { border-style: dashed; border-top: 3px solid var(--text-3); background: var(--bg); }
+.stile-pill.ft-ok { background: var(--ok-soft); color: var(--ok); }
+.stile-pill.ft-errors, .stile-pill.ft-failed { background: var(--err-soft); color: var(--err); }
+.stile-pill.ft-none { background: var(--bg-hover); color: var(--text-2); }
+.ftile-fail { display: flex; gap: 6px; align-items: center; color: var(--err); }
+.ftile-types { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ftile-types li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; padding: 5px 8px; border-radius: 6px; background: var(--bg-hover); font-size: 12.5px; }
+.ftile-type { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftile-count { font-weight: 600; }
+.ftile-last { font-size: 11.5px; }
+.ftile-h { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-3); margin-bottom: 4px; }
+.ftile-latest ol { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.ftile-latest ol.all { max-height: 260px; overflow: auto; }
+.ftile-latest li { display: grid; grid-template-columns: auto 1fr; gap: 10px; min-width: 0; }
+.ftile-latest li > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftile-latest .link-btn { font-size: 12px; }

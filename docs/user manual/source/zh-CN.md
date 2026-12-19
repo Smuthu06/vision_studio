@@ -421,9 +421,17 @@ PassthroughMode 下的测试仪相机型号会出现 **Fault Injection** 节点�
 
 ## 相机型号：Frame Analysis Worker
 
-**Frame Analysis Worker** 选项卡列出后端帧分析 worker 发现的帧错误。**Fetch** 会查询该相机型号的每个通道（`vision.errorInfo.frameErrorMonitoring` `{"cameraModel":"sample","channel":"front","option":"500"}`，每个通道一个请求），并将所有通道的错误合并显示，最新的在前：**Timestamp**（本机时间）、**Error**（错误和消息，例如 *CRC Error: 26 ocurrencies in the last second*）和 **Channel**。**Enable Auto Fetch?** 在显示该选项卡时每隔 **Interval (Sec)** 秒（默认 20）重复查询；**Clear** 清空表格。手动查询会列在 Backend 选项卡中。
+**Frame Analysis Worker** 选项卡显示后端帧分析 worker 发现的帧错误。**Fetch** 会查询该相机型号的每个通道（`vision.errorInfo.frameErrorMonitoring` `{"cameraModel":"sample","channel":"front","option":"500"}`，每个通道一个请求）。**Enable Auto Fetch?** 在显示该选项卡时每隔 **Interval (Sec)** 秒（默认 20）重复查询；**Clear** 清空页面。手动查询会列在 Backend 选项卡中。
 
-虚拟通道的 **Frame Analysis Worker** 节点有相同的页面（位于其 Configuration 旁边），只针对其所属通道。
+错误以**磁贴**显示，每个通道一个：
+
+* 顶部的标签：**No errors**（绿色）、**N errors**（红色，▲）、**Failed**（该通道的请求失败，并显示后端的消息）或 **Not fetched**。磁贴上方的摘要统计有错误和无错误的通道数。
+* **按类型分组的错误**（冒号前的文字，例如 *CRC Error*），最常见的在前，显示出现次数和最后一次出现的时间（本机时间）。
+* **Latest**：最新的五条记录（时间和 *Error: Message*）；**Show all N** 列出全部。
+
+右上角的 **Table** 切换为所有通道合并的列表，最新的在前：**Timestamp**（本机时间）、**Error**（错误和消息，例如 *CRC Error: 26 ocurrencies in the last second*）和 **Channel**。**Tiles** 切换回来；所选视图会被记住。
+
+虚拟通道的 **Frame Analysis Worker** 节点有相同的页面（位于其 Configuration 旁边），只针对其所属通道：一个磁贴。
 
 ## 通道：Status
 

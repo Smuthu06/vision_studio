@@ -822,16 +822,27 @@ virtual <code>0xFF</code> significa todos los canales virtuales.</p>
 <p>Cada solicitud y su respuesta aparecen en la pestaña Backend; una solicitud rechazada deja el estado
 como estaba y muestra el mensaje del backend.</p>
 <h2 id="h34"><span class="num">11.5</span>Modelo de cámara: Frame Analysis Worker</h2>
-<p>La pestaña <strong>Frame Analysis Worker</strong> lista los errores de frame que encontró el worker de análisis
+<p>La pestaña <strong>Frame Analysis Worker</strong> muestra los errores de frame que encontró el worker de análisis
 de frames del backend. <strong>Fetch</strong> consulta cada canal del modelo de cámara
 (<code><span data-vs="topic">vision</span>.errorInfo.frameErrorMonitoring</code> <code>{"cameraModel":"sample","channel":"front","option":"500"}</code>,
-una solicitud por canal) y muestra los errores de todos los canales juntos, los más recientes
+una solicitud por canal). <strong>Enable Auto Fetch?</strong> repite la consulta cada <strong>Interval (Sec)</strong> segundos
+(20 por omisión) mientras se muestra la pestaña; <strong>Clear</strong> vacía la página. Las consultas manuales
+aparecen en la pestaña Backend.</p>
+<p>Los errores se muestran como <strong>mosaicos</strong>, uno por canal:</p>
+<ul>
+<li>La etiqueta de arriba: <strong>No errors</strong> (verde), <strong>N errors</strong> (rojo, ▲), <strong>Failed</strong> (falló la
+  consulta de ese canal; se muestra el mensaje del backend) o <strong>Not fetched</strong>. Sobre los mosaicos, un
+  resumen cuenta los canales con y sin errores.</li>
+<li><strong>Errores por tipo</strong> (el texto antes de los dos puntos, p. ej. <em>CRC Error</em>), los más frecuentes
+  primero, con cuántas veces ocurrieron y cuándo fue la última (hora de esta PC).</li>
+<li><strong>Latest</strong>: las cinco entradas más recientes (hora y <em>Error: Message</em>); <strong>Show all N</strong> las muestra
+  todas.</li>
+</ul>
+<p><strong>Table</strong> (arriba a la derecha) cambia a la lista de todos los canales juntos, los más recientes
 primero: <strong>Timestamp</strong> (hora de esta PC), <strong>Error</strong> (error y mensaje, p. ej. <em>CRC Error: 26
-ocurrencies in the last second</em>) y <strong>Channel</strong>. <strong>Enable Auto Fetch?</strong> repite la consulta cada
-<strong>Interval (Sec)</strong> segundos (20 por omisión) mientras se muestra la pestaña; <strong>Clear</strong> vacía la
-tabla. Las consultas manuales aparecen en la pestaña Backend.</p>
+ocurrencies in the last second</em>) y <strong>Channel</strong>. <strong>Tiles</strong> regresa; la elección se recuerda.</p>
 <p>El nodo <strong>Frame Analysis Worker</strong> de un canal virtual tiene la misma página (junto a su
-Configuration), solo para su propio canal.</p>
+Configuration), solo para su propio canal: un mosaico.</p>
 <h2 id="h35"><span class="num">11.6</span>Canal: Status</h2>
 <ul>
 <li><strong>Streaming status</strong> (arriba): el mosaico de este canal, como en la página Status del modelo de

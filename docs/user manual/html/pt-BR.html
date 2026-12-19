@@ -812,16 +812,26 @@ data identifier, posição e posição do CRC em hexadecimal; canal virtual <cod
 <p>Cada requisição e resposta aparece na aba Backend; uma requisição recusada mantém o estado e mostra
 a mensagem do backend.</p>
 <h2 id="h34"><span class="num">11.5</span>Modelo de câmera: Frame Analysis Worker</h2>
-<p>A aba <strong>Frame Analysis Worker</strong> lista os erros de frame encontrados pelo worker de análise de
+<p>A aba <strong>Frame Analysis Worker</strong> mostra os erros de frame encontrados pelo worker de análise de
 frames do backend. <strong>Fetch</strong> consulta cada canal do modelo de câmera
 (<code><span data-vs="topic">vision</span>.errorInfo.frameErrorMonitoring</code> <code>{"cameraModel":"sample","channel":"front","option":"500"}</code>,
-uma solicitação por canal) e mostra os erros de todos os canais juntos, os mais recentes
+uma solicitação por canal). <strong>Enable Auto Fetch?</strong> repete a consulta a cada <strong>Interval (Sec)</strong>
+segundos (padrão 20) enquanto a aba está aberta; <strong>Clear</strong> esvazia a página. As consultas manuais
+aparecem na aba Backend.</p>
+<p>Os erros aparecem como <strong>blocos</strong>, um por canal:</p>
+<ul>
+<li>O selo no topo: <strong>No errors</strong> (verde), <strong>N errors</strong> (vermelho, ▲), <strong>Failed</strong> (a consulta desse
+  canal falhou; a mensagem do backend é mostrada) ou <strong>Not fetched</strong>. Acima dos blocos, um resumo
+  conta os canais com e sem erros.</li>
+<li><strong>Erros por tipo</strong> (o texto antes dos dois-pontos, por exemplo <em>CRC Error</em>), os mais frequentes
+  primeiro, com quantas vezes ocorreram e quando ocorreram pela última vez (horário deste PC).</li>
+<li><strong>Latest</strong>: as cinco entradas mais recentes (hora e <em>Error: Message</em>); <strong>Show all N</strong> lista todas.</li>
+</ul>
+<p><strong>Table</strong> (no alto, à direita) muda para a lista de todos os canais juntos, os mais recentes
 primeiro: <strong>Timestamp</strong> (horário deste PC), <strong>Error</strong> (erro e mensagem, por exemplo <em>CRC Error: 26
-ocurrencies in the last second</em>) e <strong>Channel</strong>. <strong>Enable Auto Fetch?</strong> repete a consulta a cada
-<strong>Interval (Sec)</strong> segundos (padrão 20) enquanto a aba está aberta; <strong>Clear</strong> esvazia a tabela.
-As consultas manuais aparecem na aba Backend.</p>
+ocurrencies in the last second</em>) e <strong>Channel</strong>. <strong>Tiles</strong> volta; a escolha é lembrada.</p>
 <p>O nó <strong>Frame Analysis Worker</strong> de um canal virtual tem a mesma página (ao lado da sua
-Configuration), só para o próprio canal.</p>
+Configuration), só para o próprio canal: um bloco.</p>
 <h2 id="h35"><span class="num">11.6</span>Canal: Status</h2>
 <ul>
 <li><strong>Streaming status</strong> (no topo): o bloco deste canal, como na página Status do modelo de

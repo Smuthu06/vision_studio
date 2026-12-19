@@ -794,15 +794,25 @@ identifier, position and CRC position in hex; virtual channel <code>0xFF</code> 
 <p>Each request and its reply are listed in the Backend tab; a refused request leaves the state as it
 was and shows the backend's message.</p>
 <h2 id="h34"><span class="num">11.5</span>Camera model: Frame Analysis Worker</h2>
-<p>The <strong>Frame Analysis Worker</strong> tab lists the frame errors the backend's frame analysis worker
+<p>The <strong>Frame Analysis Worker</strong> tab shows the frame errors the backend's frame analysis worker
 found. <strong>Fetch</strong> asks for every channel of the camera model (<code><span data-vs="topic">vision</span>.errorInfo.frameErrorMonitoring</code>
-<code>{"cameraModel":"sample","channel":"front","option":"500"}</code>, one request per channel) and shows
-the errors of all channels together, newest first: <strong>Timestamp</strong> (this PC's time), <strong>Error</strong>
-(error and message, e.g. <em>CRC Error: 26 ocurrencies in the last second</em>) and <strong>Channel</strong>.
+<code>{"cameraModel":"sample","channel":"front","option":"500"}</code>, one request per channel).
 <strong>Enable Auto Fetch?</strong> repeats the fetch every <strong>Interval (Sec)</strong> seconds (default 20) while the tab
-is shown; <strong>Clear</strong> empties the table. Manual fetches are listed in the Backend tab.</p>
+is shown; <strong>Clear</strong> empties the page. Manual fetches are listed in the Backend tab.</p>
+<p>The errors are shown as <strong>tiles</strong>, one per channel:</p>
+<ul>
+<li>The pill at the top: <strong>No errors</strong> (green), <strong>N errors</strong> (red, ▲), <strong>Failed</strong> (the request for that
+  channel failed; the backend's message is shown) or <strong>Not fetched</strong>. Above the tiles, a summary counts
+  the channels with and without errors.</li>
+<li><strong>Errors by type</strong> (the text before the colon, e.g. <em>CRC Error</em>), the most frequent first, with how
+  often it occurred and when it last occurred (this PC's time).</li>
+<li><strong>Latest</strong>: the five newest entries (time and <em>Error: Message</em>); <strong>Show all N</strong> lists all of them.</li>
+</ul>
+<p><strong>Table</strong> (top right) switches to the list of all channels together, newest first: <strong>Timestamp</strong>
+(this PC's time), <strong>Error</strong> (error and message, e.g. <em>CRC Error: 26 ocurrencies in the last second</em>)
+and <strong>Channel</strong>. <strong>Tiles</strong> switches back; the choice is remembered.</p>
 <p>The <strong>Frame Analysis Worker</strong> node of a virtual channel has the same page (next to its
-Configuration) for its own channel only.</p>
+Configuration) for its own channel only: one tile.</p>
 <h2 id="h35"><span class="num">11.6</span>Channel: Status</h2>
 <ul>
 <li><strong>Streaming status</strong> (at the top): this channel's tile, as on the camera model's Status page.
