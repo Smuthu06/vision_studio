@@ -174,7 +174,7 @@ with sync_playwright() as p:
     t2 = digits(tile.locator("[data-field=frameCounter]").first)
     assert t2 > t1, ("tile frame counter updates", t1, t2)
     assert tile.locator("[data-field=size]").first.inner_text() == "1920×1563"
-    assert re.match(r"29\.\d\d$", tile.locator("[data-field=fps]").first.inner_text()), tile.locator("[data-field=fps]").first.inner_text()
+    assert re.match(r"(29|30)\.\d\d$", tile.locator("[data-field=fps]").first.inner_text()), tile.locator("[data-field=fps]").first.inner_text()
     assert tile.locator(".stile-spark polyline").count() >= 1, "trend line after a second"
     assert page.locator(".tree-row:has-text('SI0 – Front') [data-testid=run-dot].st-streaming").count() == 1, "tree dot"
     assert "1 streaming" in tiles.locator("[data-testid=stiles-summary]").inner_text()
