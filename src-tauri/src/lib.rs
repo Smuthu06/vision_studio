@@ -120,12 +120,17 @@ fn manual_open(manuals: State<'_, Arc<manual::Manuals>>, code: String) -> Result
 
 /// Image Display (desktop mode): the current frame of the backend's shared memory, as
 /// width, height (u32 LE) + RGBA; no frame → width = height = 0 + the reason (UTF-8).
-/// `sizes`: candidate [width, height] from the tester configuration.
+/// `sizes`: candidate [width, height] from the tester configuration. With `camera_model` and
+/// `channel` (camera wall): that channel's own memory, `<shared_memory>_<cameraModel>_<channel>`.
 /// Always a raw Response (not a Result), so the frame reaches the page as bytes, never as JSON.
 #[tauri::command]
-async fn shm_read(app: tauri::AppHandle, sizes: Vec<(u32, u32)>) -> tauri::ipc::Response {
-    let name = app.state::<Config>().shared_memory.clone();
-    let bytes = tauri::async_runtime::spawn_blocking(move || match shm::read(&name, &sizes) {
+async fn shm_read(app: tauri::AppHandle, sizes: Vec<(u32, u32)>, camera_model: Option<String>, channel: Option<String>) -> tauri::ipc::Response {
+    let prefix = app.state::<Config>().shared_memory.clone();
+    let name = match (camera_model, channel) {
+        (Some(cam), Some(ch)) => shm::channel_name(&prefix, &cam, &ch),
+        _ => Ok(prefix),
+    };
+    let bytes = tauri::async_runtime::spawn_blocking(move || match name.and_then(|name| shm::read(&name, &sizes)) {
         Ok(frame) => frame.into_bytes(),
         Err(msg) => shm::error_bytes(&msg),
     })

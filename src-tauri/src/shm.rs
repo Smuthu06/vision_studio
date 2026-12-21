@@ -3,6 +3,9 @@
 //! (bytes B, G, R, A in memory), row after row, no header. Width and height are not in the
 //! memory: they come from the tester configuration of the virtual channel shown.
 //!
+//! Camera wall (Open bench): one mapping per selected channel, named
+//! `<shared_memory>_<cameraModel>_<channel>` (see [`channel_name`]), same layout.
+//!
 //! Read-only: the mapping is opened, copied and closed on every read, so Vision Studio never
 //! keeps it alive when the backend re-creates it for another image size.
 //!
@@ -67,6 +70,21 @@ pub fn bgra_to_rgba(src: &[u8]) -> Vec<u8> {
         out.extend_from_slice(&[r, g, b, 255]);
     }
     out
+}
+
+/// Name of one channel's shared memory on the camera wall: `<prefix>_<cameraModel>_<channel>`.
+/// The two names come from the page, so anything that could reach another object is refused.
+pub fn channel_name(prefix: &str, camera_model: &str, channel: &str) -> Result<String, String> {
+    let ok = |s: &str| !s.is_empty() && s.len() <= 128
+        && s.chars().all(|c| !c.is_control() && !c.is_whitespace() && !matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '.'));
+    if !ok(camera_model) || !ok(channel) {
+        return Err(format!("'{camera_model}' / '{channel}' can't be part of a shared memory name"));
+    }
+    let prefix = prefix.trim();
+    if prefix.is_empty() {
+        return Err("no shared memory name: set [image] shared_memory in the INI file".into());
+    }
+    Ok(format!("{prefix}_{camera_model}_{channel}"))
 }
 
 /// Reads the current frame of the shared memory `name`, sized by the first fitting candidate.
@@ -212,6 +230,16 @@ mod tests {
     }
 
     #[test]
+    fn names_channel_memories() {
+        assert_eq!(channel_name("Local\\SharedImageMemory", "SVS", "front").unwrap(), "Local\\SharedImageMemory_SVS_front");
+        assert_eq!(channel_name(" Global\\Img ", "Cam-1", "CH0_In").unwrap(), "Global\\Img_Cam-1_CH0_In");
+        for (cam, ch) in [("", "a"), ("a", ""), ("a\\b", "c"), ("a", "b c"), ("../x", "c"), ("a", "b.c"), ("a", "b/c")] {
+            assert!(channel_name("Local\\X", cam, ch).is_err(), "{cam} / {ch}");
+        }
+        assert!(channel_name("  ", "a", "b").is_err());
+    }
+
+    #[test]
     fn parses_sizes() {
         assert_eq!(parse_sizes("1632x1290, 1824X1536,bad,10x"), vec![(1632, 1290), (1824, 1536)]);
     }
@@ -225,6 +253,9 @@ mod tests {
         let mut data = Vec::new();
         for i in 0..(4 * 2) { data.extend_from_slice(&(0xFF00_0000u32 | i).to_le_bytes()); }
         std::fs::write(dir.join("Local_TestImage"), &data).unwrap();
+        std::fs::write(dir.join("Local_TestImage_SVS_front"), &data).unwrap();
+        let name = channel_name("Local\\TestImage", "SVS", "front").unwrap();
+        assert_eq!(read(&name, &[(4, 2)]).unwrap().width, 4);
         let f = read("Local\\TestImage", &[(4, 2)]).unwrap();
         assert_eq!((f.width, f.height, f.rgba.len()), (4, 2, 32));
         assert_eq!(&f.rgba[4..8], &[0, 0, 1, 255]);

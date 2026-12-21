@@ -24,6 +24,14 @@ def commands():
         return []
 
 
+def leave_picker(page):
+    """After Start the channel picker opens on Open bench: "Not now", then the Classic view (tree and Run pages)."""
+    page.wait_for_selector("[data-testid=channel-picker]", timeout=15000)
+    page.get_by_test_id("channel-picker").get_by_role("button", name="Not now").click()
+    page.wait_for_selector("[data-testid=channel-picker]", state="detached")
+    page.get_by_test_id("bench-view").get_by_role("radio", name="Classic").click()
+
+
 with sync_playwright() as p:
     b = p.chromium.launch()
     page = b.new_page(viewport={"width": 1440, "height": 900})
@@ -39,6 +47,7 @@ with sync_playwright() as p:
     assert f"{TOPIC}.loadTesterConfig" in page.locator(".tb", has_text="Start").get_attribute("title")
     page.locator(".tb", has_text="Start").click()
     page.wait_for_selector(".status-run.run-running", timeout=30000)      # the backend answered on lab7.loadTesterConfig
+    leave_picker(page)
     assert os.path.exists(os.path.join(RECORD, "request_1.json")), "the tester configuration arrived"
     tab = page.locator(".bottom-tabs .tab", has_text="Backend")
     if "on" not in (tab.get_attribute("class") or "") and page.locator(".backend-entry").count() == 0:

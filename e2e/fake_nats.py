@@ -29,6 +29,7 @@ COMMANDS = {"vision.channel.connect", "vision.logging.startStop", "vision.loggin
             "vision.image.getELInfo", "vision.image.saveEL", "vision.healthCheck", "vision.stop", "vision.close",
             "vision.channel.flashFW", "vision.errorInfo.frameErrorMonitoring", "vision.channel.fusaCheck",
             "vision.faultInjection.setEmbeddedLineFault", "vision.faultInjection.setI2CFault",
+            "vision.channel.selection",
             "vision.channel.frameInfo", "vision.frameInfoAll", "vision.i2cMonitorAll"}
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, default=14222)
@@ -173,21 +174,46 @@ def live_frame(w: int, h: int, vc: int, ch_index: int = 0) -> bytearray:
     return out
 
 
-def live_publish(data: bytes):
+MAPS = {}   # Windows: shared memory name → mmap
+
+
+def publish_named(name: str, data: bytes):
+    """Writes one frame to the shared memory `name` (Windows mapping, else a file in $VS_SHM_DIR or /dev/shm)."""
     if os.name == "nt":
         import mmap
-        mm = LIVE["mm"]
+        mm = MAPS.get(name)
         if mm is None or len(mm) != len(data):
             if mm is not None:
                 mm.close()
-            mm = LIVE["mm"] = mmap.mmap(-1, len(data), tagname=LIVE["name"])
+            mm = MAPS[name] = mmap.mmap(-1, len(data), tagname=name)
         mm.seek(0)
         mm.write(data)
     else:
-        path = os.path.join(os.environ.get("VS_SHM_DIR", "/dev/shm"), LIVE["name"].replace("\\", "_"))
+        path = os.path.join(os.environ.get("VS_SHM_DIR", "/dev/shm"), name.replace("\\", "_"))
         with open(path + ".tmp", "wb") as f:
             f.write(data)
         os.replace(path + ".tmp", path)
+
+
+def live_publish(data: bytes):
+    publish_named(LIVE["name"], data)
+
+
+# ---- camera wall (vision.channel.selection): one shared memory per chosen channel, named
+# <shared memory>_<cameraModel>_<channel>, same layout; each gets its own test pattern.
+WALL = {}   # (cameraModel, channel) → {"name", "base", "w", "h"}
+SELECTIONS = []   # every selection received, for the tests
+
+
+def select_channels(cam: str, channels: list):
+    for key in [k for k in WALL if k[0] == cam]:
+        del WALL[key]
+    chans = list(dict.fromkeys(k[1] for k in image_sizes if k[0] == cam))
+    for ch in channels:
+        w, h = image_sizes.get((cam, ch, 0), (640, 480))
+        base = live_frame(w, h, 0, chans.index(ch) if ch in chans else 0)
+        WALL[(cam, ch)] = {"name": f"{LIVE['name']}_{cam}_{ch}", "base": base, "w": w, "h": h}
+        publish_named(WALL[(cam, ch)]["name"], base)
 
 
 def show_image(cam: str, ch: str, vc: int):
@@ -197,23 +223,28 @@ def show_image(cam: str, ch: str, vc: int):
     live_publish(LIVE["base"])
 
 
+def with_bar(base: bytes, w: int, h: int, tick: int) -> bytearray:
+    frame = bytearray(base)
+    x0 = (tick * 16) % max(1, w - 24)
+    bar = b"\xff" * (24 * 4)
+    for y in range(min(40, h)):
+        frame[(y * w + x0) * 4:(y * w + x0 + 24) * 4] = bar
+    return frame
+
+
 async def animate_live():
     """A white bar moving along the top 40 rows, 10 times a second, so the live view visibly moves."""
     while True:
         await asyncio.sleep(0.1)
-        base, w, h = LIVE["base"], LIVE["w"], LIVE["h"]
-        if base is None:
-            continue
         LIVE["tick"] += 1
-        frame = bytearray(base)
-        x0 = (LIVE["tick"] * 16) % max(1, w - 24)
-        bar = b"\xff" * (24 * 4)
-        for y in range(min(40, h)):
-            frame[(y * w + x0) * 4:(y * w + x0 + 24) * 4] = bar
-        try:
-            live_publish(frame)
-        except OSError:
-            pass
+        targets = list(WALL.values())
+        if LIVE["base"] is not None:
+            targets.append({"name": LIVE["name"], "base": LIVE["base"], "w": LIVE["w"], "h": LIVE["h"]})
+        for t in targets:
+            try:
+                publish_named(t["name"], with_bar(t["base"], t["w"], t["h"], LIVE["tick"]))
+            except OSError:
+                pass
 
 
 def logical(subject: str) -> str | None:
@@ -314,6 +345,14 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
         else:
             body = json.dumps(log_rows(dev.group(1).replace("''", "'"), rec.group(1).replace("''", "'"), int(lim.group(1)) if lim else None,
                                        units.group(1).replace("''", "'") if units else None))
+    elif subject == "vision.channel.selection":
+        cam, chans = p.get("cameraModel", ""), [str(c) for c in p.get("channels", [])]
+        SELECTIONS.append({"cameraModel": cam, "channels": chans})
+        if bad:
+            body = json.dumps({"status": "error", "message": "selection refused by the fake backend"})
+        else:
+            select_channels(cam, chans)
+            body = json.dumps({"status": 200, "data": {"cameraModel": cam, "channels": chans, "status": "selection applied"}})
     elif subject == "vision.channel.frameGrab":
         if bad:
             body = json.dumps({"status": 500, "data": {"status": "no frame received"}})

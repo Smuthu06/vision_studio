@@ -306,7 +306,7 @@ fn image_response(request: &Request) -> Response<std::io::Cursor<Vec<u8>>> {
     }
 }
 
-/// GET /api/shm?sizes=1632x1290,1824x1536 → the backend's live image (shared memory) as width,
+/// GET /api/shm?sizes=1632x1290,1824x1536[&camera=SVS&channel=front] → the backend's live image (shared memory) as width,
 /// height (u32 LE) + RGBA, or `{"error": "…"}` (JSON, status 200) when there is no frame to show.
 /// Only from the PC running Vision Studio: the memory is on this PC.
 fn shm_response(request: &Request, name: &str) -> Response<std::io::Cursor<Vec<u8>>> {
@@ -320,9 +320,15 @@ fn shm_response(request: &Request, name: &str) -> Response<std::io::Cursor<Vec<u
     if !is_local(peer_loopback, host.as_deref()) {
         return text(403, "The live image is shown only on the PC running Vision Studio".into());
     }
-    let sizes = request.url().split_once('?').map(|(_, q)| q).unwrap_or("").split('&')
-        .find_map(|kv| kv.strip_prefix("sizes=")).and_then(decode_segment).unwrap_or_default();
-    match crate::shm::read(name, &crate::shm::parse_sizes(&sizes)) {
+    let query = request.url().split_once('?').map(|(_, q)| q).unwrap_or("");
+    let param = |key: &str| query.split('&').find_map(|kv| kv.strip_prefix(key)).and_then(decode_segment);
+    let sizes = param("sizes=").unwrap_or_default();
+    // camera wall: one channel's own memory, <shared_memory>_<cameraModel>_<channel>
+    let name = match (param("camera="), param("channel=")) {
+        (Some(cam), Some(ch)) => crate::shm::channel_name(name, &cam, &ch),
+        _ => Ok(name.to_string()),
+    };
+    match name.and_then(|name| crate::shm::read(&name, &crate::shm::parse_sizes(&sizes))) {
         Ok(frame) => Response::from_data(frame.into_bytes())
             .with_header(Header::from_bytes(&b"Content-Type"[..], &b"application/octet-stream"[..]).expect("header"))
             .with_header(Header::from_bytes(&b"Cache-Control"[..], &b"no-store"[..]).expect("header")),

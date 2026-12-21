@@ -83,12 +83,14 @@ const intIn = (v: number, set: (n: number) => void, label: string, min: number, 
  * Live image: while the page is shown and `liveSizes` is set (Run mode), the backend's shared memory
  * is read every LIVE_EVERY_MS. Kept in this page, so only the page redraws 30 times a second.
  */
-export function useLiveImage(on: boolean, sizes: Array<[number, number]> | null) {
+export function useLiveImage(on: boolean, sizes: Array<[number, number]> | null,
+  /** camera wall: read this channel's own shared memory (<shared_memory>_<cameraModel>_<channel>) */
+  target?: { cameraModel: string; channel: string }, every = LIVE_EVERY_MS) {
   const [frame, setFrame] = useState<LiveFrame | null>(null);
   const [error, setError] = useState("");
   /** when the picture in the shared memory last changed (a new frame was written) */
   const [changedAt, setChangedAt] = useState<Date | null>(null);
-  const key = sizes ? sizes.map((s) => s.join("x")).join(",") : "";
+  const key = (sizes ? sizes.map((s) => s.join("x")).join(",") : "") + (target ? `@${target.cameraModel}/${target.channel}` : "");
   useEffect(() => {
     if (!on || !sizes) return;
     let stop = false;
@@ -97,9 +99,9 @@ export function useLiveImage(on: boolean, sizes: Array<[number, number]> | null)
     setChangedAt(null);
     const tick = async () => {
       const t0 = performance.now();
-      let wait = LIVE_EVERY_MS;
+      let wait = every;
       try {
-        const f = await readLiveFrame(sizes);
+        const f = await readLiveFrame(sizes, target);
         if (stop) return;
         setFrame(f);
         setError("");
@@ -136,6 +138,31 @@ export function ImageDisplayPage({ state, onState, cmd, liveSizes, streamingMode
   return (
     <div className="run-status vc-page" data-testid="vc-image">
       <section className="card run-card">
+        <div className="run-card-head"><h3 className="card-title">Image</h3>
+          {liveSizes !== null && (
+            <label className="log-auto live-toggle" title={`Show the backend's live image (shared memory), redrawn every ${LIVE_EVERY_MS} ms`}>
+              <input type="checkbox" checked={state.live} onChange={(e) => onState({ live: e.target.checked })} aria-label="Show the live image" /> Live
+            </label>
+          )}
+          {liveOn
+            ? <span className={`live-state ${live.error ? "bad" : live.frame ? "ok" : ""}`} data-testid="live-state" title={live.error || undefined}>
+                {live.error ? "No live image" : live.frame ? "Live" : "Waiting for the live image…"}
+              </span>
+            : null}
+          {liveOn && !live.error && live.changedAt
+            ? <span className="muted" data-testid="live-changed"
+                title="Last time the picture in the shared memory changed. In Single streaming mode it changes only when the backend writes a frame (Refresh Image); in Continuous mode about 30 times a second.">
+                image changed {live.changedAt.toLocaleTimeString()}
+              </span>
+            : null}
+          {!liveOn && state.imagePath && <code className="muted vc-path" title={state.imagePath}>{state.imagePath}</code>}
+        </div>
+        {liveOn && live.error && <div className="log-meta bad" data-testid="live-error">{live.error}</div>}
+        {liveOn
+          ? <ImageViewer frame={live.frame} url={null} empty={live.error ? "No live image" : "Waiting for the live image…"} />
+          : <ImageViewer url={state.imageUrl} frame={null} />}
+      </section>
+      <section className="card run-card">
         <div className="vc-bar">
           <div className="vc-group">
             <CmdButton cmd={cmd} c="saveImage" icon="image" label="Save Image" disabled={!folderOk} testId="save-image" />
@@ -168,31 +195,6 @@ export function ImageDisplayPage({ state, onState, cmd, liveSizes, streamingMode
             windows. Selecting a virtual channel sends no Show Image / Refresh Image, and there is no live image here.
           </div>
         )}
-      </section>
-      <section className="card run-card">
-        <div className="run-card-head"><h3 className="card-title">Image</h3>
-          {liveSizes !== null && (
-            <label className="log-auto live-toggle" title={`Show the backend's live image (shared memory), redrawn every ${LIVE_EVERY_MS} ms`}>
-              <input type="checkbox" checked={state.live} onChange={(e) => onState({ live: e.target.checked })} aria-label="Show the live image" /> Live
-            </label>
-          )}
-          {liveOn
-            ? <span className={`live-state ${live.error ? "bad" : live.frame ? "ok" : ""}`} data-testid="live-state" title={live.error || undefined}>
-                {live.error ? "No live image" : live.frame ? "Live" : "Waiting for the live image…"}
-              </span>
-            : null}
-          {liveOn && !live.error && live.changedAt
-            ? <span className="muted" data-testid="live-changed"
-                title="Last time the picture in the shared memory changed. In Single streaming mode it changes only when the backend writes a frame (Refresh Image); in Continuous mode about 30 times a second.">
-                image changed {live.changedAt.toLocaleTimeString()}
-              </span>
-            : null}
-          {!liveOn && state.imagePath && <code className="muted vc-path" title={state.imagePath}>{state.imagePath}</code>}
-        </div>
-        {liveOn && live.error && <div className="log-meta bad" data-testid="live-error">{live.error}</div>}
-        {liveOn
-          ? <ImageViewer frame={live.frame} url={null} empty={live.error ? "No live image" : "Waiting for the live image…"} />
-          : <ImageViewer url={state.imageUrl} frame={null} />}
       </section>
       {state.saved.length > 0 && (
         <section className="card run-card">

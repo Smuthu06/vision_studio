@@ -498,9 +498,11 @@ export function exportNodeJson(root: CNode, n: CNode, catalog: Catalog): Json {
     for (const [j, c] of m.children.entries()) {
       const jc = jm.cameraModels[j];
       if (c === n) return jc;
-      for (const [k, ch] of c.children.entries()) {
-        const jch = jc.channelConfiguration[k];
+      // channelConfiguration holds the channels only: other children (Fault Injection, Reaction FuSa) don't count
+      for (const [k, ch] of c.children.filter((x) => x.type === "testerChannel").entries()) {
+        const jch = jc.channelConfiguration?.[k];
         if (ch === n) return jch;
+        if (!jch) continue;
         const inner = jch.input ?? jch;
         for (const w of ch.children.filter((x) => x.type === "i2cWorker")) if (w === n) return inner.i2cWorker;
         for (const [v, vc] of ch.children.filter((x) => x.type === "testerVc").entries()) {

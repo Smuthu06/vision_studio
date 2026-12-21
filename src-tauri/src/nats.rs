@@ -52,6 +52,7 @@ pub const ALLOWED_SUBJECTS: &[&str] = &[
     "vision.channel.fusaCheck",
     "vision.faultInjection.setEmbeddedLineFault",
     "vision.faultInjection.setI2CFault",
+    "vision.channel.selection",
 ];
 
 /// Camera flashing progress: vision.cameraflash.progress and vision.cameraflash.complete.

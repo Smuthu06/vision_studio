@@ -70,6 +70,14 @@ def last_entry(page):
     return page.locator(".backend-entry").first      # newest first
 
 
+def leave_picker(page, view="Classic"):
+    """After Start: the channel picker opens on Open bench – close it ("Not now") and show the given view."""
+    page.wait_for_selector("[data-testid=channel-picker]", timeout=10000)
+    page.get_by_test_id("channel-picker").get_by_role("button", name="Not now").click()
+    page.wait_for_selector("[data-testid=channel-picker]", state="detached")
+    page.get_by_test_id("bench-view").get_by_role("radio", name=view).click()
+
+
 def start_and_run(page):
     """Start, and wait until Running – or say why not (Backend log + fake NATS log)."""
     # a toast of an earlier Start must not count as this one's answer
@@ -88,11 +96,14 @@ def start_and_run(page):
         page.screenshot(path=f"{OUT}/backend_not_running.png")
         raise AssertionError(f"Start did not run.\n--- Backend log ---\n{why}\n--- fake NATS ---\n{fake}")
     page.wait_for_selector(".tb:has-text('Stop')")
+    leave_picker(page)
 
 
 with sync_playwright() as p:
     b = p.chromium.launch()
     page = b.new_page(viewport={"width": 1440, "height": 900})
+    # voltage and current every 10 s would interleave with the commands checked below: off here, tested on its own
+    page.add_init_script("try { if (!sessionStorage.getItem('e2e')) { localStorage.setItem('vision-studio.autoMeasure', 'off'); sessionStorage.setItem('e2e', '1') } } catch (e) {}")
     page.on("console", lambda m: m.type == "error" and "502" not in m.text and errors.append(m.text))
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(URL)
@@ -150,7 +161,7 @@ with sync_playwright() as p:
     assert page.locator("fieldset.run-locked").count() == 1 and page.locator(".run-pages").count() == 0
     node("Capture_Camera")
     assert page.locator(".run-page.on").inner_text().strip() == "Status"
-    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Status", "Pulse", "Frame Analysis Worker"]
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Status", "Pulse", "Frame Analysis Worker", "Configuration"]
     cs = page.locator("[data-testid=camera-status]")
     for t in ["Connect All", "Start Logging", "Pause Logging", "Start Continuous Monitoring"]:
         assert cs.locator(".btn", has_text=t).count() == 1, t
@@ -243,7 +254,7 @@ with sync_playwright() as p:
     page.locator(".run-page", has_text="Status").click()
     # channel: Configuration · Status · I2C Transaction
     node("SI0 – Front")
-    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Status", "I2C Transaction"]
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Status", "I2C Transaction", "Configuration"]
     chs = page.locator("[data-testid=channel-status]")
     assert page.locator("[data-testid=first-frame-time]").inner_text().startswith("123.940"), "1st frame time from the connect reply"
     assert page.locator("[data-testid=channel-tiles] .stile[data-channel=Front]").get_attribute("data-state") in ("streaming", "dropping")
@@ -269,15 +280,25 @@ with sync_playwright() as p:
     page.wait_for_selector("[data-testid=file-done].on")
     assert commands()[-1] == {"subject": "vision.channel.sendI2CFile", "payload": {**chan, "filepath": full}}, commands()[-1]
     assert "Completed · Response 0x2C (44)" in page.locator("[data-testid=file-response]").inner_text(), page.locator("[data-testid=file-response]").inner_text()
-    # Camera power: Enable → powerEnable, Disable → powerDisable; data.response is shown
-    power = chs.locator(".run-card", has_text="Camera power")
-    power.locator(".btn", has_text="Execute").click()
+    # Camera power: a switch – on → powerEnable, off → powerDisable; data.response is shown
+    sw = chs.get_by_test_id("power-switch")
+    assert sw.get_attribute("aria-checked") == "false" and chs.get_by_test_id("power-state").inner_text() == "Not switched yet"
+    sw.click()
     page.wait_for_function("() => document.querySelector('[data-testid=power-response]').innerText.includes('power enabled')")
     assert commands()[-1] == {"subject": "vision.channel.powerEnable", "payload": chan}, commands()[-1]
-    power.locator("select[aria-label='Camera power state']").select_option("Disable")
-    power.locator(".btn", has_text="Execute").click()
+    assert sw.get_attribute("aria-checked") == "true" and chs.get_by_test_id("power-state").inner_text() == "On"
+    sw.click()
     page.wait_for_function("() => document.querySelector('[data-testid=power-response]').innerText.includes('power disabled')")
     assert commands()[-1] == {"subject": "vision.channel.powerDisable", "payload": chan}, commands()[-1]
+    assert sw.get_attribute("aria-checked") == "false" and chs.get_by_test_id("power-state").inner_text() == "Off"
+    # voltage and current every 10 s: both at once when switched on, quietly (not in the Backend tab)
+    n = len(commands())
+    chs.get_by_label("Measure voltage and current every 10 s").check()
+    page.wait_for_function("() => !!document.querySelector('[data-testid=measured-at]')")
+    polled = [c["subject"] for c in commands()[n:]]
+    assert sorted(polled[:2]) == ["vision.channel.getCurrent", "vision.channel.getVoltage"], polled
+    chs.get_by_label("Measure voltage and current every 10 s").uncheck()
+    page.wait_for_timeout(300)
     # I2C Transaction: vision.channel.sendI2C, response shown as hex and decimal
     page.locator(".run-page", has_text="I2C Transaction").click()
     i2c = page.locator("[data-testid=channel-i2c]")
@@ -298,7 +319,7 @@ with sync_playwright() as p:
     # I2C worker: Configuration · I2C Transactions · Register Monitoring · Error Count · Temperature
     node("I2C Worker")
     assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == \
-        ["Configuration", "I2C Transactions", "Register Monitoring", "Error Count", "Temperature"]
+        ["I2C Transactions", "Register Monitoring", "Error Count", "Temperature", "Configuration"]
     assert page.locator(".run-page.on").inner_text().strip() == "Register Monitoring"
     log = page.locator("[data-testid=log-registers]")
     assert "Not fetched yet" in log.get_by_test_id("log-meta").inner_text()
@@ -411,7 +432,7 @@ with sync_playwright() as p:
     assert len(auto) >= 2, auto
     page.locator(".run-page", has_text="Status").click()   # camera models keep the page shown
     node("Frame Analysis Worker")
-    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Frame Analysis Worker"]
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Frame Analysis Worker", "Configuration"]
     n = len(commands())
     page.get_by_test_id("frame-errors-fetch").click()
     page.wait_for_function("() => /3 errors · 1 channel/.test(document.querySelector('[data-testid=frame-errors-meta]')?.innerText ?? '')", timeout=10000)
@@ -424,7 +445,7 @@ with sync_playwright() as p:
     # Reaction FuSa: the project's rules on a channel (vision.channel.fusaCheck)
     assert page.locator(".tree-row", has_text="Reaction FuSa").count() == 1, "CaptureMode camera model only"
     node("Reaction FuSa")
-    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Reaction FuSa"]
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Reaction FuSa", "Configuration"]
     fu = page.get_by_test_id("fusa")
     assert fu.get_by_label("Reaction rule").locator("option").all_inner_texts() == ["Decoder Test", "Fail_Check"]
     assert fu.get_by_label("Channel").locator("option").all_inner_texts() == ["Front"]
@@ -449,7 +470,7 @@ with sync_playwright() as p:
 
     # virtual channel: Configuration · Image Display · Embedded Line Info · Frame Analysis
     node("VC0 – Front")
-    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Image Display", "Embedded Line Info", "Frame Analysis"]
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Image Display", "Embedded Line Info", "Frame Analysis", "Configuration"]
     # selecting the virtual channel switches the backend's image display to it…
     page.wait_for_function("() => (document.querySelector('[data-testid=live-state]')?.innerText ?? '') === 'Live'", timeout=15000)
     # as the CTP's own UI: cameraModel, the VC's name; then (Single streaming mode) a refresh
@@ -511,8 +532,9 @@ with sync_playwright() as p:
     assert commands()[n]["subject"] == "vision.channel.frameGrab" and commands()[n]["payload"] == {
         "cameraModels": "Capture_Camera", "channelName": "Front", "type": "Image", "path": grabs}, commands()[n]
     # pixel value under the pointer (move again until the view has been fitted to the new image)
+    vb = page.locator(".viewer-box").bounding_box()       # the fitted image is centred in the box
     for i in range(20):
-        page.locator(".viewer-box").hover(position={"x": 300 + i % 2, "y": 200})
+        page.locator(".viewer-box").hover(position={"x": vb["width"] / 2 + i % 2, "y": vb["height"] / 2})
         if "RGB (" in page.get_by_test_id("viewer-status").inner_text():
             break
         page.wait_for_timeout(150)
@@ -572,7 +594,7 @@ with sync_playwright() as p:
     # the backend refuses a command → state unchanged, its message shown
     set_mode("error")
     node("Pass_Camera")
-    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Configuration", "Status", "Frame Analysis Worker"], "no Pulse in PassthroughMode"
+    assert [t.strip() for t in page.locator(".run-page").all_inner_texts()] == ["Status", "Frame Analysis Worker", "Configuration"], "no Pulse in PassthroughMode"
     # Fault Injection (PassthroughMode): the project's faults; embedded line one at a time, I2C several together
     set_mode("ok")
     page.locator(".tree-row", has_text="Embedded Line Injection").first.click()
@@ -626,6 +648,62 @@ with sync_playwright() as p:
     node("Capture_Camera")
     page.screenshot(path=f"{OUT}/run_camera_status.png")
 
+    # ---- Open bench › Cockpit: Show channels → vision.channel.selection, one live tile per channel
+    page.get_by_test_id("bench-view").get_by_role("radio", name="Cockpit").click()
+    page.wait_for_selector("[data-testid=cockpit] .wall-none")       # "Not now" after Start: nothing chosen yet
+    page.get_by_test_id("show-channels").first.click()
+    pk = page.get_by_test_id("channel-picker")
+    pk.wait_for()
+    pk.get_by_role("button", name="Clear").click()
+    assert pk.get_by_test_id("picker-ok").is_disabled(), "nothing chosen"
+    pk.get_by_test_id("pick-Capture_Camera/Front").click()
+    assert pk.get_by_test_id("picker-layout").inner_text() == "1 channel"
+    pk.get_by_test_id("pick-Pass_Camera/Front").click()
+    assert pk.get_by_test_id("picker-layout").inner_text() == "2 side by side" and pk.get_by_test_id("picker-count").inner_text() == "2"
+    assert "vision.channel.selection" in pk.get_by_label("Requests that will be sent").inner_text()
+    n = len(commands())
+    pk.get_by_test_id("picker-ok").click()
+    page.wait_for_selector("[data-testid=channel-picker]", state="detached")
+    sel = sorted((c["payload"] for c in commands()[n:] if c["subject"] == "vision.channel.selection"), key=lambda p: p["cameraModel"])
+    assert sel == [{"cameraModel": "Capture_Camera", "channels": ["Front"]}, {"cameraModel": "Pass_Camera", "channels": ["Front"]}], sel
+    wall = page.get_by_test_id("wall")
+    assert wall.locator(".wall-tile").count() == 2 and wall.get_by_test_id("wall-empty").count() == 0
+    # each tile reads its own shared memory (<shared_memory>_<cameraModel>_<channel>) and draws it
+    try:
+        page.wait_for_function("() => document.querySelectorAll('[data-testid=wall] canvas.tile-canvas:not(.hidden)').length === 2", timeout=15000)
+    except Exception:
+        page.screenshot(path=f"{OUT}/open_bench_cockpit_failed.png")
+        raise AssertionError(f"the wall tiles show no image: {wall.inner_text()!r}")
+    page.screenshot(path=f"{OUT}/open_bench_cockpit.png")
+    # the inspector controls the clicked tile's channel
+    page.get_by_test_id("tile-Pass_Camera/Front").locator(".tile-hit").click()
+    insp = page.get_by_test_id("inspector")
+    assert "PASS_CAMERA" in insp.inner_text().upper()      # the kicker is styled in capitals
+    insp.get_by_test_id("power-switch").click()
+    page.wait_for_function("() => (document.querySelector('[data-testid=insp-power-response]')?.innerText ?? '').includes('power enabled')")
+    assert commands()[-1] == {"subject": "vision.channel.powerEnable", "payload": {"cameraModel": "Pass_Camera", "channelName": "Front"}}, commands()[-1]
+    # one channel less: the camera model left without channels is told so ([])
+    page.get_by_test_id("show-channels").first.click()
+    pk.wait_for()
+    pk.get_by_test_id("pick-Pass_Camera/Front").click()
+    n = len(commands())
+    pk.get_by_test_id("picker-ok").click()
+    page.wait_for_selector("[data-testid=channel-picker]", state="detached")
+    sel = [c["payload"] for c in commands()[n:] if c["subject"] == "vision.channel.selection"]
+    assert sel == [{"cameraModel": "Capture_Camera", "channels": ["Front"]}, {"cameraModel": "Pass_Camera", "channels": []}], sel
+    assert page.get_by_test_id("wall").locator(".wall-tile").count() == 1
+    # All controls → Classic, on that channel's Status page
+    page.get_by_test_id("inspector").get_by_role("button", name="All controls").click()
+    page.wait_for_selector("[data-testid=channel-status]")
+    assert page.get_by_test_id("bench-view").get_by_role("radio", name="Classic").get_attribute("aria-checked") == "true"
+    # Configure while running: the configuration, locked, without Run pages
+    page.get_by_test_id("workspaces").get_by_role("button", name="Configure").click()
+    page.wait_for_selector("fieldset.run-locked")
+    assert page.locator(".run-pages").count() == 0
+    page.get_by_test_id("ws-bench").click()
+    page.wait_for_selector(".run-pages")
+    node("Capture_Camera")                      # where the checks below expect to be
+
     # Stop returns to editing, after telling the backend: vision.stop {}
     page.locator(".tb", has_text="Stop").click()
     page.wait_for_selector(".tb:has-text('Start')")
@@ -669,6 +747,7 @@ with sync_playwright() as p:
     set_mode("text")
     start_btn(page).click()
     page.wait_for_selector(".toast:has-text('Started – backend: loaded')")
+    leave_picker(page)
     page.locator(".tb", has_text="Stop").click()
 
     # 4. no backend listening → clear message, still idle
@@ -714,6 +793,7 @@ with sync_playwright() as p:
     started_at = time.time()
     start_btn(page).click()
     page.wait_for_selector(".tb:has-text('Stop')")
+    leave_picker(page)
     assert flash_btn.is_enabled()
     flash_btn.click()
     dlg = page.get_by_role("dialog", name="Camera Flashing")

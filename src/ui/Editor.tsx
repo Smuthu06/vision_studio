@@ -238,7 +238,7 @@ export function Editor(props: EditorProps) {
           if (node.type === "testerElFault" || node.type === "testerI2cFault") {
             const el = node.type === "testerElFault";
             const pages = el ? EL_FAULT_PAGES : I2C_FAULT_PAGES;
-            const page = pages.includes(run.page(node.type)) ? run.page(node.type) : pages[1];
+            const page = pages.includes(run.page(node.type)) ? run.page(node.type) : pages.find((p) => p !== "config") ?? pages[0];
             const { faults, subject } = run.faultsOf(node);
             const common = { faults, subject, state: run.fault(node.id), onState: (p: Partial<FaultRunState>) => run.onFault(node.id, p),
               onEnable: (on: boolean) => run.setFault(node, on) };

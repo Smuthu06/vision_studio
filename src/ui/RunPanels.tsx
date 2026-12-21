@@ -7,7 +7,7 @@
  *   Virtual ch.:  Configuration · Image Display · Embedded Line Info · Frame Analysis (VcPanels.tsx)
  *   I2C worker:   Configuration · I2C Transactions · Register Monitoring · Error Count · Temperature (LogPanels.tsx)
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { nodeLabel, type CNode } from "../core/model";
 import type { ChannelLive } from "../core/streamTiles";
 import { StreamingTiles, type TileChannel, type TileTarget } from "./StreamingTiles";
@@ -15,6 +15,7 @@ import {
   OUTPUT_ENABLE_COUNT, PULSE_MODES, SERDES_IDS, defaultPulseConfig, hexBytes, pulseConfigProblems, type FrameRow, type PulseConfig,
 } from "../core/vision";
 import { Icon, type UiIconName } from "./icons";
+import { storage } from "../platform";
 
 // ------------------------------------------------------------------------------------ state
 export interface PulseRun {
@@ -45,13 +46,36 @@ export interface ChannelRun {
   connected: boolean;
   firstFrameMs: number | null;
   power: "Enable" | "Disable";
+  /** camera power as last confirmed by the backend (null = not switched in this run) */
+  powered: boolean | null;
   powerResponse: string;
   i2cFile: string;                 // chosen I2C text file (name in the I2C folder)
   fileDone: boolean | null;        // Completed? LED
   fileResponse: string;
   voltage: number | null;
   current: number | null;
+  /** voltage and current asked for every POWER_POLL_MS while the channel is shown */
+  autoMeasure: boolean;
+  measuredAt: number | null;
   i2c: I2cTransaction;
+}
+
+/** Voltage and current are polled every 10 s (decided 21 December 2026). */
+export const POWER_POLL_MS = 10_000;
+/** "Every 10 s" is remembered on this PC (on unless the operator turned it off). */
+const AUTO_MEASURE_KEY = "vision-studio.autoMeasure";
+export const autoMeasureDefault = () => storage.get(AUTO_MEASURE_KEY) !== "off";
+
+/** Calls `fn` now and then every `ms` while `on` (the newest `fn` each time). */
+export function usePoll(on: boolean, fn: () => void, ms: number) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  useEffect(() => {
+    if (!on) return;
+    ref.current();
+    const t = window.setInterval(() => ref.current(), ms);
+    return () => window.clearInterval(t);
+  }, [on, ms]);
 }
 
 /** Live frame information of a camera model, from vision.frameInfo.<cameraModel>.*. */
@@ -68,8 +92,8 @@ export const newCameraRun = (): CameraRun => ({
   pulse: { channelId: "", config: defaultPulseConfig(), running: false, valid: null, message: "" },
 });
 export const newChannelRun = (): ChannelRun => ({
-  connected: false, firstFrameMs: null, power: "Enable", powerResponse: "", i2cFile: "", fileDone: null, fileResponse: "",
-  voltage: null, current: null,
+  connected: false, firstFrameMs: null, power: "Enable", powered: null, powerResponse: "", i2cFile: "", fileDone: null, fileResponse: "",
+  voltage: null, current: null, autoMeasure: autoMeasureDefault(), measuredAt: null,
   i2c: { slave: "50", mode: "16 Bit", operation: "Read", bytes: 1, input: "", response: "" },
 });
 export const noLive = (subject = ""): LiveFrames => ({ state: "off", subject, channels: {} });
@@ -78,15 +102,15 @@ export const noLive = (subject = ""): LiveFrames => ({ state: "off", subject, ch
 export type RunCommand =
   | "connectAll" | "startLogging" | "stopLogging" | "pauseLogging" | "resumeLogging" | "startMonitoring" | "stopMonitoring"
   | "pulseStart" | "pulseStop" | "pulseUpdate"
-  | "connect" | "firstFrame" | "cameraPower" | "sendFile" | "getVoltage" | "getCurrent" | "i2cExecute"
+  | "connect" | "firstFrame" | "cameraPower" | "powerOn" | "powerOff" | "sendFile" | "getVoltage" | "getCurrent" | "measurePower" | "i2cExecute"
   | "showImage" | "saveImage" | "saveRaw" | "refreshImage" | "saveMultiple" | "getElInfo" | "saveLines";
 
 export const COMMAND_TITLE: Record<RunCommand, string> = {
   connectAll: "Connect all", startLogging: "Start logging", stopLogging: "Stop logging", pauseLogging: "Pause logging",
   resumeLogging: "Resume logging", startMonitoring: "Start continuous monitoring", stopMonitoring: "Stop continuous monitoring",
   pulseStart: "Start pulse", pulseStop: "Stop pulse", pulseUpdate: "Set pulse configuration",
-  connect: "Connect", firstFrame: "Get 1st frame time", cameraPower: "Camera power", sendFile: "Send I2C file",
-  getVoltage: "Get voltage", getCurrent: "Get current", i2cExecute: "I2C transaction",
+  connect: "Connect", firstFrame: "Get 1st frame time", cameraPower: "Camera power", powerOn: "Power enable", powerOff: "Power disable",
+  sendFile: "Send I2C file", getVoltage: "Get voltage", getCurrent: "Get current", measurePower: "Voltage and current", i2cExecute: "I2C transaction",
   showImage: "Show image", saveImage: "Save image", saveRaw: "Save raw", refreshImage: "Refresh image", saveMultiple: "Save multiple",
   getElInfo: "Get EL info", saveLines: "Save lines",
 };
@@ -115,19 +139,19 @@ const PAGE: Record<RunPage, { label: string; icon: UiIconName }> = {
   elFault: { label: "Embedded Line Injection", icon: "bolt" },
   i2cFault: { label: "I2C Injection", icon: "bolt" },
 };
-export const CAMERA_PAGES: RunPage[] = ["config", "status", "pulse", "frameErrors"];
+export const CAMERA_PAGES: RunPage[] = ["status", "pulse", "frameErrors", "config"];
 /** Frame Analysis Worker node: its configuration and the frame errors of its channel. */
-export const FRAME_WORKER_PAGES: RunPage[] = ["config", "frameErrors"];
+export const FRAME_WORKER_PAGES: RunPage[] = ["frameErrors", "config"];
 /** Reaction FuSa node: its rules and the check. */
-export const FUSA_PAGES: RunPage[] = ["config", "fusa"];
+export const FUSA_PAGES: RunPage[] = ["fusa", "config"];
 /** Fault Injection nodes (PassthroughMode): the faults and enabling them. */
-export const EL_FAULT_PAGES: RunPage[] = ["config", "elFault"];
-export const I2C_FAULT_PAGES: RunPage[] = ["config", "i2cFault"];
-export const CHANNEL_PAGES: RunPage[] = ["config", "status", "i2c"];
+export const EL_FAULT_PAGES: RunPage[] = ["elFault", "config"];
+export const I2C_FAULT_PAGES: RunPage[] = ["i2cFault", "config"];
+export const CHANNEL_PAGES: RunPage[] = ["status", "i2c", "config"];
 /** I2C worker: its configuration and the measurement-log tabs. */
-export const WORKER_PAGES: RunPage[] = ["config", "transactions", "registers", "errorCount", "temperature"];
+export const WORKER_PAGES: RunPage[] = ["transactions", "registers", "errorCount", "temperature", "config"];
 /** Virtual channel: its configuration, the image, the embedded lines and the frame measurements (VcPanels.tsx). */
-export const VC_PAGES: RunPage[] = ["config", "image", "el", "frames"];
+export const VC_PAGES: RunPage[] = ["image", "el", "frames", "config"];
 
 /** The page switch of camera models and channels in Run mode. */
 export function RunPages({ pages, page, onPage }: { pages: RunPage[]; page: RunPage; onPage: (p: RunPage) => void }) {
@@ -339,6 +363,7 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
 }) {
   const full = i2cPath(i2cDir, state.i2cFile);
   const name = String(node.params.channelName ?? "");
+  usePoll(state.autoMeasure, () => cmd.onCommand("measurePower"), POWER_POLL_MS);
   return (
     <div className="run-status" data-testid="channel-status">
       {/* first: is the channel streaming? */}
@@ -362,15 +387,8 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
       </Card>
       <Card title="Camera power">
         <div className="run-row">
-          <Field label="State">
-            <select className="run-input" aria-label="Camera power state" value={state.power}
-              onChange={(e) => onState({ power: e.target.value as ChannelRun["power"] })}>
-              <option>Enable</option><option>Disable</option>
-            </select>
-          </Field>
+          <PowerSwitch state={state} cmd={cmd} />
           <Field label="Response" grow><output className="run-response" data-testid="power-response">{state.powerResponse}</output></Field>
-          <CmdButton cmd={cmd} c="cameraPower" icon="power" label="Execute" exec
-            title={state.power === "Enable" ? "Switch the camera power on (vision.channel.powerEnable)" : "Switch the camera power off (vision.channel.powerDisable)"} />
         </div>
       </Card>
       <Card title="Send file">
@@ -395,7 +413,7 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
           <CmdButton cmd={cmd} c="sendFile" icon="send" label="Execute" disabled={!state.i2cFile} title={state.i2cFile ? `Send ${full}` : "Choose an I2C text file first"} exec />
         </div>
       </Card>
-      <Card title="Power measurements">
+      <Card title="Power measurements" actions={<AutoMeasure state={state} onState={onState} />}>
         <div className="run-row">
           <Field label="Voltage (V)"><Indicator value={fmt(state.voltage)} unit="V" label="Voltage in volts" testId="voltage" /></Field>
           <CmdButton cmd={cmd} c="getVoltage" icon="bolt" label="Get Voltage" exec />
@@ -406,6 +424,35 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
         </div>
       </Card>
     </div>
+  );
+}
+
+/** Camera power as a switch: one click sends vision.channel.powerEnable / powerDisable. */
+export function PowerSwitch({ state, cmd }: { state: ChannelRun; cmd: Cmd }) {
+  const busy = cmd.busy("powerOn") || cmd.busy("powerOff");
+  const on = state.powered === true;
+  const label = busy ? "Switching…" : state.powered === null ? "Not switched yet" : on ? "On" : "Off";
+  return (
+    <div className="power-switch">
+      <button type="button" role="switch" aria-checked={on} aria-label="Camera power" data-testid="power-switch" disabled={busy}
+        className={`switch ${on ? "on" : ""} ${state.powered === null ? "unknown" : ""}`} onClick={() => cmd.onCommand(on ? "powerOff" : "powerOn")}
+        title={on ? "Switch the camera power off (vision.channel.powerDisable)" : "Switch the camera power on (vision.channel.powerEnable)"}>
+        <span className="switch-knob" />
+      </button>
+      <span className="power-label" data-testid="power-state">{label}</span>
+    </div>
+  );
+}
+
+/** "Every 10 s" for voltage and current, with the time of the last reading. */
+export function AutoMeasure({ state, onState }: { state: ChannelRun; onState: (patch: Partial<ChannelRun>) => void }) {
+  return (
+    <label className="log-auto" title={`Ask for voltage and current every ${POWER_POLL_MS / 1000} s while this channel is shown`}>
+      <input type="checkbox" checked={state.autoMeasure} aria-label="Measure voltage and current every 10 s"
+        onChange={(e) => { storage.set(AUTO_MEASURE_KEY, e.target.checked ? "on" : "off"); onState({ autoMeasure: e.target.checked }); }} />
+      Every {POWER_POLL_MS / 1000} s
+      {state.measuredAt && <span className="muted" data-testid="measured-at">· {new Date(state.measuredAt).toLocaleTimeString()}</span>}
+    </label>
   );
 }
 

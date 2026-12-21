@@ -373,6 +373,7 @@ topic = vision                   ; first word of every NATS topic
 
 [image]
 shared_memory = Local\SharedImageMemory   ; live image of Run mode › virtual channel › Image Display
+                                          ; camera wall: one per channel, <name>_<cameraModel>_<channel>
 ```
 
 * **Topic prefix:** every subject in this README is written with `vision` as its first word. The
@@ -534,6 +535,27 @@ model's **Camera Model Name**, `channel` / `channelName` the channel's **Channel
 The request is made by the Vision Studio program (desktop window, or the local web mode; only
 from the PC running it). The browser never talks to NATS directly, so the NATS server needs no
 WebSocket port. `npm run dev` does the same with the `nats` npm client.
+
+### Open bench: the camera wall after Start
+
+Start now opens **Open bench**, the run workspace, next to **Configure** in the toolbar:
+
+* **Channel picker:** first it asks which channels to watch – at most 4, from any camera models. A preview
+  shows the screen: 1 channel fills it, 2 sit side by side, 3 or 4 use a 2 × 2 grid (with 3, the fourth tile
+  says *No channel chosen*). Confirming sends `vision.channel.selection`, one request per camera model
+  (`{"cameraModel": "sample", "channels": ["front", "rear"]}`; `[]` for a camera model that dropped out).
+  *Remember for this tester* keeps the choice on this PC. **Show channels** opens it again; **Not now** skips it.
+* **Cockpit:** the chosen channels live, each from its own shared memory
+  (`<[image] shared_memory>_<cameraModel>_<channel>`), with fps, size, bit rate and dropped frames. Click a
+  tile for its controls: power switch, voltage and current (every 10 s), first valid frame, Connect, and
+  **Image Display** / **All controls**, which open that channel in Classic.
+* **Classic:** the tree and the Run pages of every node, as before. Cockpit and Classic are one click apart
+  in the toolbar; the last one used is remembered.
+* **Configure** while running shows the configuration, locked.
+* On Start the build guide and the Details pane are hidden; Stop brings them back as they were.
+* Run pages open on their first working page; **Configuration** (locked) is the last tab.
+* **Camera power** is a switch (on = `powerEnable`, off = `powerDisable`). **Every 10 s** reads voltage and
+  current automatically; those reads are written to the Backend tab only when they fail.
 
 ### Saving and opening: the project folder
 

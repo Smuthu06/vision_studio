@@ -44,6 +44,8 @@ export const TOPIC = {
   // Fault Injection (PassthroughMode): enable / disable embedded line and I2C faults
   setElFault: "vision.faultInjection.setEmbeddedLineFault",
   setI2cFault: "vision.faultInjection.setI2CFault",
+  // Open bench: the channels chosen for the camera wall (one request per camera model)
+  channelSelection: "vision.channel.selection",
 } as const;
 
 /** Subjects Vision Studio may send requests to. */
@@ -70,6 +72,8 @@ export const i2cCheckPayload = (cameraModel: string, channel: string, state: boo
 export const pulsePayload = (cameraModel: string, channelName: string) => ({ cameraModel, channelName });
 /** Get first frame / voltage / current of a channel. */
 export const channelPayload = (cameraModel: string, channelName: string) => ({ cameraModel, channelName });
+/** vision.channel.selection: the channels of one camera model shown on the camera wall ([] = none any more). */
+export const selectionPayload = (cameraModel: string, channels: string[]) => ({ cameraModel, channels });
 export const sendI2cFilePayload = (cameraModel: string, channelName: string, filepath: string) => ({ cameraModel, channelName, filepath });
 
 /** One I2C transaction of the I2C Transaction page. */

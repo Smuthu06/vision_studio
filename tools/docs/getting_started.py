@@ -252,6 +252,15 @@ class Recorder:
         self.wait(450)
 
 
+
+
+def leave_picker(page):
+    """After Start the channel picker opens on Open bench: "Not now", then the Classic view (tree and Run pages)."""
+    page.wait_for_selector("[data-testid=channel-picker]", timeout=15000)
+    page.get_by_test_id("channel-picker").get_by_role("button", name="Not now").click()
+    page.wait_for_selector("[data-testid=channel-picker]", state="detached")
+    page.get_by_test_id("bench-view").get_by_role("radio", name="Classic").click()
+
 def lab(label: str):
     return re.compile(rf"^\s*{re.escape(label)}(?![A-Za-z])")
 
@@ -371,6 +380,7 @@ def story(r: Recorder) -> None:
     r.say("start")
     r.click(page.locator(".tb", has_text="Start"))
     page.wait_for_selector(".tb:has-text('Stop')", timeout=20000)
+    leave_picker(page)
     r.wait(2500)
     page.add_style_tag(content=".toast { display: none !important; }")
     r.say("connect")

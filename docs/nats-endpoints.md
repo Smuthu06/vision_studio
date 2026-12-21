@@ -37,10 +37,10 @@ All payloads are JSON.
 | 14 | `%s.faultInjection.setEmbeddedLineFault` | Embedded Line Injection › Enable / Disable | `cameraModel`, `fault`, `enableFault` |
 | 15 | `%s.faultInjection.setI2CFault` | I2C Injection › Enable / Disable | `cameraModel`, `fault[]`, `enableFault` |
 | 16 | `%s.channel.getFirstFrame` | First valid frame › Execute | `cameraModel`, `channelName` |
-| 17 | `%s.channel.powerEnable` | Camera power › Execute (Enable) | `cameraModel`, `channelName` |
-| 18 | `%s.channel.powerDisable` | Camera power › Execute (Disable) | `cameraModel`, `channelName` |
-| 19 | `%s.channel.getVoltage` | Get Voltage | `cameraModel`, `channelName` |
-| 20 | `%s.channel.getCurrent` | Get Current | `cameraModel`, `channelName` |
+| 17 | `%s.channel.powerEnable` | Camera power switch › on | `cameraModel`, `channelName` |
+| 18 | `%s.channel.powerDisable` | Camera power switch › off | `cameraModel`, `channelName` |
+| 19 | `%s.channel.getVoltage` | Get Voltage; every 10 s with *Every 10 s* on | `cameraModel`, `channelName` |
+| 20 | `%s.channel.getCurrent` | Get Current; every 10 s with *Every 10 s* on | `cameraModel`, `channelName` |
 | 21 | `%s.channel.sendI2CFile` | Send file / Flash Boot Loader / Erase Flash | `cameraModel`, `channelName`, `filepath` |
 | 22 | `%s.channel.sendI2C` | I2C Transaction › Execute | `i2c[]`, `cameraModel`, `channelName` |
 | 23 | `%s.channel.flashFW` | Camera Flashing › Flash Firmware | `cameraModel`, `channelName`, `filepath` |
@@ -53,6 +53,7 @@ All payloads are JSON.
 | 30 | `%s.channel.frameInfo` | *(testing: Robot keywords)* | `cameraModel`, `channelName` |
 | 31 | `%s.frameInfoAll` | *(testing: Robot keywords)* | `{}` |
 | 32 | `%s.i2cMonitorAll` | *(testing: Robot keywords)* | `{}` |
+| 33 | `%s.channel.selection` | Open bench › channel picker (after Start, Show channels) | `cameraModel`, `channels[]` |
 
 **Subscriptions** (the backend publishes, Vision Studio listens):
 
@@ -62,6 +63,23 @@ All payloads are JSON.
 | `%s.cameraflash.progress` / `%s.cameraflash.complete` | while a firmware flash runs | progress, then completion |
 
 ---
+
+## 0. Open bench › camera wall
+
+### `%s.channel.selection` — channel picker (after Start, and Show channels)
+Start opens Open bench and asks which channels to watch: at most 4, from any camera models. Confirming sends
+one request per camera model, with its chosen channels in the order they were ticked:
+```json
+{ "cameraModel": "sample", "channels": ["front", "rear"] }
+```
+A camera model that had channels on the wall and has none now is sent with `"channels": []`, so the backend
+can stop writing its images. The reply follows the generic success rules; a refusal keeps the picker open and
+shows the message.
+
+The backend then writes each chosen channel to a shared memory of its own, named
+`<[image] shared_memory>_<cameraModel>_<channel>` (default `Local\SharedImageMemory_sample_front`), in the same
+layout as the Image Display memory: 32-bit `0xAARRGGBB` pixels, no header. Width and height come from the tester
+configuration of the channel's first virtual channel, as for Image Display.
 
 ## 1. Start, stop, close, health
 

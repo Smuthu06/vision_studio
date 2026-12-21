@@ -22,7 +22,7 @@ import { StartScreen } from "./ui/StartScreen";
 import { readReply, type BackendEntry } from "./ui/BackendLog";
 import {
   COMMAND_TITLE, NOT_YET, i2cPath, newCameraRun, newChannelRun, noLive, type CameraRun, type ChannelRun, type LiveFrames, type PulseRun,
-  type RunCommand, type RunPage,
+  type RunCommand, type RunPage, LockedConfig,
 } from "./ui/RunPanels";
 import { FRAME_SIGNALS, LOG_TITLE, QUERY_TOPIC, buildQuery, frameQuery, parseQueryReply, queryPayload, type LogKind } from "./core/measurements";
 import { DEFAULT_FOLDER, newVcRun, type VcRun } from "./ui/VcPanels";
@@ -32,8 +32,11 @@ import {
   TOPIC, channelPayload, connectPayload, firstFrames, i2cResponseText, replyNumber, sendI2cFilePayload, sendI2cPayload, frameInfoSubject, i2cCheckPayload, loggingPayload, parseFrameInfo, pulseConfigPayload,
   pulsePayload, readCommandReply, subjectToken, type CommandReply,
   frameGrabPayload, imagePayload, refreshPayload, showImagePayload, readElInfo, replyImage, replyPaths, saveElPayload, toCsv, type GrabType,
-  vcImageSizes, refreshAllowed, wireSubject,
+  vcImageSizes, refreshAllowed, wireSubject, selectionPayload,
 } from "./core/vision";
+import { restoreWall, selectionRequests, wallKey, wallStorageKey } from "./core/channelWall";
+import { ChannelPicker, type PickerModel } from "./ui/ChannelPicker";
+import { Cockpit, type WallChannel } from "./ui/Cockpit";
 import { Editor, type FocusRequest } from "./ui/Editor";
 import { AppLogo, Icon } from "./ui/icons";
 import { appName, useBranding } from "./branding";
@@ -501,6 +504,7 @@ function Studio() {
       server: r.reply.server, elapsedMs: r.reply.elapsedMs, body: reply.pretty });
     setRun(reply.accepted ? "running" : "idle");
     toast(`${reply.accepted ? "Started" : "Not started"} – backend: ${reply.message}`, reply.accepted ? "success" : "error");
+    if (reply.accepted) onStarted();
   };
   /** Stop: vision.stop {} to the backend, then back to editing (also when the backend doesn't answer). */
   const stop = async () => {
@@ -660,18 +664,20 @@ function Studio() {
 
   const busyKey = (node: CNode, cmd: RunCommand) => `${node.id}:${cmd}`;
   /** Sends one command and logs request and reply. Returns the reply, or null when it didn't get one. */
-  const command = async (title: string, subject: string, payload: unknown): Promise<CommandReply | null> => {
+  /** quiet: a background poll – successes are not logged and failures show no toast (they are logged). */
+  const command = async (title: string, subject: string, payload: unknown, quiet = false): Promise<CommandReply | null> => {
     const text = JSON.stringify(payload);
     const r = await natsRequest(subject, text);
     if (!r.ok) {
       log({ level: "error", title: `${title}: ${r.failure.message}`, subject, server: r.failure.server, body: `Request\n${JSON.stringify(payload, null, 2)}` });
-      toast(`${title}: ${r.failure.message}`, "error");
+      if (!quiet) toast(`${title}: ${r.failure.message}`, "error");
       return null;
     }
     const reply = readCommandReply(r.reply.payload);
-    log({ level: reply.ok ? "ok" : "error", title: `${title}: ${reply.message}`, subject, server: r.reply.server, elapsedMs: r.reply.elapsedMs,
-      body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply\n${reply.pretty}` });
-    if (!reply.ok) toast(`${title}: ${reply.message}`, "error");
+    if (!quiet || !reply.ok)
+      log({ level: reply.ok ? "ok" : "error", title: `${title}: ${reply.message}`, subject, server: r.reply.server, elapsedMs: r.reply.elapsedMs,
+        body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply\n${reply.pretty}` });
+    if (!reply.ok && !quiet) toast(`${title}: ${reply.message}`, "error");
     return reply;
   };
 
@@ -987,12 +993,26 @@ function Studio() {
           else onChannel(node.id, { [field]: value });
           break;
         }
-        case "cameraPower": {
-          const enable = channelRun(node.id).power === "Enable";
-          onChannel(node.id, { powerResponse: "" });
+        case "cameraPower": case "powerOn": case "powerOff": {
+          const enable = cmd === "cameraPower" ? channelRun(node.id).power === "Enable" : cmd === "powerOn";
+          onChannel(node.id, { powerResponse: "", power: enable ? "Enable" : "Disable" });
           const reply = await command(`${enable ? "Power enable" : "Power disable"} – ${where}`,
             enable ? TOPIC.powerEnable : TOPIC.powerDisable, channelPayload(camName, chName(node)));
-          onChannel(node.id, { powerResponse: reply ? (reply.ok ? reply.message : `Refused: ${reply.message}`) : "No reply from the backend" });
+          onChannel(node.id, { powerResponse: reply ? (reply.ok ? reply.message : `Refused: ${reply.message}`) : "No reply from the backend",
+            ...(reply?.ok ? { powered: enable } : {}) });
+          break;
+        }
+        case "measurePower": {
+          // every 10 s while the channel is shown: both values, logged only when something fails
+          const payload = channelPayload(camName, chName(node));
+          const [v, c] = await Promise.all([
+            command(`${COMMAND_TITLE.getVoltage} – ${where}`, TOPIC.getVoltage, payload, true),
+            command(`${COMMAND_TITLE.getCurrent} – ${where}`, TOPIC.getCurrent, payload, true),
+          ]);
+          const voltage = v?.ok ? replyNumber(v, "voltage", "Voltage") : null;
+          const current = c?.ok ? replyNumber(c, "current", "Current") : null;
+          onChannel(node.id, { ...(voltage !== null ? { voltage } : {}), ...(current !== null ? { current } : {}),
+            ...(voltage !== null || current !== null ? { measuredAt: Date.now() } : {}) });
           break;
         }
         case "sendFile": {
@@ -1486,6 +1506,8 @@ function Studio() {
       if (!node) return `This ${kind} has no ${label} yet${runMode ? "" : " – add one with the right-click menu"}.`;
       for (const n of idx.path(node)) expand(n.id);
       select(node.id);
+      // while running, nodes and their pages are in Open bench › Classic (the Cockpit has no tree)
+      if (runMode) { setPicker(null); setWorkspace("bench"); setBenchView("classic"); }
       if (go.page) {
         if (!runMode) return `Selected ${nodeLabel(node)}. This page appears in Run mode: press Start first.`;
         setRunPages((m) => ({ ...m, [want]: go.page }));
@@ -1494,12 +1516,124 @@ function Studio() {
     return null;
   };
 
+
+  // ---- Open bench: workspaces, the camera wall and its channel picker ------------------------------
+  // Start opens Open bench and asks which channels to watch (max 4, any camera models); the choice
+  // goes to the backend as vision.channel.selection and each channel is read from its own shared
+  // memory. Cockpit (the wall) and Classic (the tree and its Run pages) are one click apart.
+  const [workspace, setWorkspace] = useState<"configure" | "bench">("configure");
+  const [benchView, setBenchView] = useState<"cockpit" | "classic">(() => (storage.get("vision-studio.benchView") === "classic" ? "classic" : "cockpit"));
+  useEffect(() => { storage.set("vision-studio.benchView", benchView); }, [benchView]);
+  const [wall, setWall] = useState<string[]>([]);            // what the backend was last told
+  const [wallSel, setWallSel] = useState<string | null>(null);
+  const [picker, setPicker] = useState<{ first: boolean; initial: string[]; remember: boolean } | null>(null);
+  const [pickerBusy, setPickerBusy] = useState(false);
+  const [pickerError, setPickerError] = useState("");
+  const beforeRun = useRef<{ guide: boolean; details: boolean } | null>(null);
+  const benchShown = runMode && workspace === "bench";
+
+  /** The channels of the running tester, per camera model, for the picker and the wall. */
+  const wallChoices = useMemo(() => {
+    const seen = new Set<string>();
+    return testerCams.map((cam) => {
+      const name = String(cam.params.name ?? "");
+      const mode = idx.ancestor(cam, "testerMode");
+      const chans: CNode[] = [];
+      const visit = (n: CNode) => { if (n.type === "testerChannel") chans.push(n); else n.children.forEach(visit); };
+      cam.children.forEach(visit);
+      const channels = chans.map((ch) => ({ node: ch, channel: String(ch.params.channelName ?? ""), key: wallKey({ cameraModel: name, channel: String(ch.params.channelName ?? "") }) }))
+        .filter((c) => name && c.channel && !seen.has(c.key) && (seen.add(c.key), true));
+      return { cam, name, mode: mode ? nodeLabel(mode) : "", channels };
+    }).filter((g) => g.channels.length);
+  }, [testerCams, idx]);
+  const wallAvailable = wallChoices.flatMap((g) => g.channels.map((c) => c.key));
+  const savedWall = () => { try { return JSON.parse(storage.get(wallStorageKey(targetName)) ?? "null"); } catch { return null; } };
+  const openPicker = (first: boolean) => {
+    setPickerError("");
+    setPicker({ first, initial: !first && wall.length ? wall : restoreWall(savedWall(), wallAvailable),
+      remember: first || storage.get(wallStorageKey(targetName)) !== null });
+  };
+  function onStarted() {
+    beforeRun.current = { guide: guideOpen, details: detailsOpen };
+    setGuideOpen(false);
+    setDetailsOpen(false);
+    setWorkspace("bench");
+    setWall([]);
+    setWallSel(null);
+    openPicker(true);
+  }
+  // back to editing: the build guide and Details come back as they were before Start
+  const prevRun = useRef(run);
+  useEffect(() => {
+    if (prevRun.current !== "idle" && run === "idle") {
+      if (beforeRun.current) { setGuideOpen(beforeRun.current.guide); setDetailsOpen(beforeRun.current.details); beforeRun.current = null; }
+      setWorkspace("configure");
+      setPicker(null);
+      setWall([]);
+      setWallSel(null);
+    }
+    prevRun.current = run;
+  }, [run]);
+  const confirmWall = async (sel: string[], remember: boolean) => {
+    const reqs = selectionRequests(wall, sel);
+    setPickerBusy(true);
+    setPickerError("");
+    setBottomTab("backend");
+    // one after the other, in a fixed order: the chosen camera models first, then those left with none
+    const replies: Array<CommandReply | null> = [];
+    for (const r of reqs)
+      replies.push(await command(`Show channels – ${r.cameraModel}: ${r.channels.length ? r.channels.join(", ") : "none"}`,
+        TOPIC.channelSelection, selectionPayload(r.cameraModel, r.channels)));
+    setPickerBusy(false);
+    const failed = reqs.filter((_, i) => !replies[i]?.ok);
+    if (failed.length) {
+      const why = replies.find((r) => r && !r.ok)?.message;
+      setPickerError(`The backend did not take the selection for ${failed.map((r) => r.cameraModel).join(", ")}${why ? `: ${why}` : replies.some((r) => !r) ? ": no reply" : ""}`);
+      return;
+    }
+    if (remember) storage.set(wallStorageKey(targetName), JSON.stringify(sel)); else storage.remove(wallStorageKey(targetName));
+    setWall(sel);
+    setWallSel((k) => (k && sel.includes(k) ? k : sel[0] ?? null));
+    setPicker(null);
+    setWorkspace("bench");
+    setBenchView("cockpit");
+  };
+  const pickerModels: PickerModel[] = wallChoices.map((g) => ({
+    name: g.name, mode: g.mode,
+    channels: g.channels.map((c) => ({ key: c.key, channel: c.channel, label: nodeLabel(c.node),
+      state: channelState(live[g.cam.id]?.channels[c.channel], now) })),
+  }));
+  const wallChannels: WallChannel[] = wall.flatMap((key) => {
+    for (const g of wallChoices) {
+      const c = g.channels.find((x) => x.key === key);
+      if (!c) continue;
+      const vc = c.node.children.find((v) => v.type === "testerVc") ?? null;
+      return [{ key, cameraModel: g.name, channel: c.channel, label: nodeLabel(c.node), node: c.node, vc,
+        sizes: vc ? vcSizes(vc) : [], live: live[g.cam.id]?.channels[c.channel] }];
+    }
+    return [];
+  });
+  const inspected = wallChannels.find((c) => c.key === wallSel) ?? wallChannels[0] ?? null;
+  const openClassic = (target: "status" | "image", ch: WallChannel) => {
+    setBenchView("classic");
+    if (target === "image" && ch.vc) { select(ch.vc.id); setRunPages((m) => ({ ...m, testerVc: "image" })); }
+    else { select(ch.node.id); setRunPages((m) => ({ ...m, testerChannel: "status" })); }
+  };
+
   return (
     <div className="app" onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragOver(true); } }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDragOver(false); }} onDrop={onDrop}>
       {/* ------------------------------------------------ toolbar */}
       <header className="toolbar">
         <div className="brand" data-testid="brand"><AppLogo size={26} /><div><b>{brand.name}</b>{brand.subtitle && <span>{brand.subtitle}</span>}</div></div>
+        {hasDoc && kind === "tester" && (
+          <nav className="ws-tabs" aria-label="Workspace" data-testid="workspaces">
+            <button type="button" className={`ws-tab ${benchShown ? "" : "on"}`} aria-current={benchShown ? undefined : "page"}
+              onClick={() => setWorkspace("configure")} title={runMode ? "The configuration (locked while running)" : "Edit the tester configuration"}>Configure</button>
+            <button type="button" className={`ws-tab ${benchShown ? "on" : ""}`} aria-current={benchShown ? "page" : undefined} disabled={!runMode}
+              onClick={() => setWorkspace("bench")} title={runMode ? "Watch and control the bench" : "Press Start to open the bench"} data-testid="ws-bench">Open bench</button>
+          </nav>
+        )}
         <div className="tb-group">
           <button className="tb" id="file-menu-btn" aria-haspopup="menu" onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
@@ -1536,6 +1670,16 @@ function Studio() {
           <TB icon="undo" label="Undo" kbd={`${MOD}Z`} onClick={() => dispatch({ type: "undo" })} disabled={!hasDoc || runMode || !state.past.length} iconOnly />
           <TB icon="redo" label="Redo" kbd={`${MOD}Y`} onClick={() => dispatch({ type: "redo" })} disabled={!hasDoc || runMode || !state.future.length} iconOnly />
         </div>
+        {benchShown && (
+          <div className="tb-group">
+            <div className="seg view-seg" role="radiogroup" aria-label="Open bench view" data-testid="bench-view">
+              <button role="radio" aria-checked={benchView === "cockpit"} className={benchView === "cockpit" ? "on" : ""} onClick={() => setBenchView("cockpit")}
+                title="Camera wall: the chosen channels live, with their controls">Cockpit</button>
+              <button role="radio" aria-checked={benchView === "classic"} className={benchView === "classic" ? "on" : ""} onClick={() => setBenchView("classic")}
+                title="The tree and the Run pages of every node, as before">Classic</button>
+            </div>
+          </div>
+        )}
         <div className="tb-group">
           <TB icon="flash" label="Camera Flashing" onClick={() => setFlashOpen(true)} disabled={run !== "running"}
             title={run === "running" ? "Camera Flashing: initialize the SerDes, flash the boot loader, erase the flash memory and flash the firmware"
@@ -1549,7 +1693,11 @@ function Studio() {
                 title={`Stop: tell the vision backend to stop (${wireSubject(TOPIC.stop, nats?.topic)})`} />}
         </div>
         <span className="spacer" />
-        {hasDoc && <div className="file-chip" title={renamed
+        {run !== "idle" && <span className={`hdr-pill run-pill run-${run}`} data-testid="header-run"><span className="run-dot" />
+          {run === "starting" ? "Starting…" : run === "stopping" ? "Stopping…" : "Running"}</span>}
+        {nats && runMode && <button type="button" className={`hdr-pill health health-${health.level}`} data-testid="header-health"
+          onClick={() => void checkHealth(true)} title={`${health.message} – click to check now`}><span className="health-dot" />{HEALTH_TEXT[health.level]}</button>}
+        {hasDoc && !benchShown && <div className="file-chip" title={renamed
           ? `Open: ${state.fileName}. ${kind === "tester" ? "Tester" : "Project"} name or version changed – Save writes ${targetName} (the old file is kept)`
           : projects?.canSave ? `${projects.dir}${sep}${targetName}` : targetName}>
           {state.dirty && <span className="dirty-dot" title="Unsaved changes" />}
@@ -1602,7 +1750,14 @@ function Studio() {
             onOpenFile={(k, n) => void openNamed(k, n)} />
         </div>
       ) : <>
-      <div className="main">
+      {benchShown && benchView === "cockpit" ? (
+        <div className="main main-cockpit">
+          <Cockpit channels={wallChannels} now={now} selectedKey={inspected?.key ?? null} onSelect={setWallSel} onPick={() => openPicker(false)}
+            onClassic={openClassic}
+            inspector={inspected ? { ch: inspected, state: channelRun(inspected.node.id), onState: (p) => onChannel(inspected.node.id, p),
+              cmd: { onCommand: (c) => void runCommand(inspected.node, c), busy: (c) => busy.has(busyKey(inspected.node, c)) } } : null} />
+        </div>
+      ) : <div className="main">
         <aside className="sidebar" style={{ width: sidebarW }}>
           <div className="sidebar-head">
             <span>Configuration</span>
@@ -1621,6 +1776,12 @@ function Studio() {
         }}
           onChangeCapture={(e) => markTouched((e.target as HTMLElement).id ?? "")}
           onBlurCapture={(e) => markTouched((e.target as HTMLElement).id ?? "")}>
+          {runMode && !benchShown ? (
+            <LockedConfig>
+              <Editor node={selected} idx={idx} issues={byNode.get(selected.id) ?? []} mutate={mutate} onNodeMenu={(n, x, y) => openContext(n, x, y)}
+                onSelect={select} focus={focus} toast={toast} detailsOpen={detailsOpen} catalog={catalog} />
+            </LockedConfig>
+          ) :
           <Editor node={selected} idx={idx} issues={byNode.get(selected.id) ?? []} mutate={mutate} onNodeMenu={(n, x, y) => openContext(n, x, y)}
             onSelect={select} focus={focus} toast={toast} detailsOpen={detailsOpen} catalog={catalog}
             run={runMode ? { page: (t) => runPages[t], onPage: (t, p) => setRunPages((m) => ({ ...m, [t]: p })),
@@ -1631,13 +1792,13 @@ function Studio() {
               fault: (id) => faultRuns[id] ?? newFaultRun(), onFault, setFault: (n, on) => void setFault(n, on), faultsOf,
               camera: cameraRun, channel: channelRun, live: (id) => live[id] ?? noLive(), now, onChannel, onPulse,
               onCommand: (n, c) => void runCommand(n, c), busy: (n, c) => busy.has(busyKey(n, c)),
-              i2cFiles: testerCtx?.i2cFiles ?? null, i2cDir: testerCtx?.dirs.i2c } : undefined} />
+              i2cFiles: testerCtx?.i2cFiles ?? null, i2cDir: testerCtx?.dirs.i2c } : undefined} />}
         </main>
         {detailsOpen && (
           <DetailsPane node={selected} idx={idx} issues={byNode.get(selected.id) ?? []} active={activeInput} catalog={catalog}
             width={detailsW} onResize={setDetailsW} onClose={() => setDetailsOpen(false)} />
         )}
-      </div>
+      </div>}
 
       <BottomPanel tab={bottomTab} setTab={setBottomTab} height={bottomH} setHeight={setBottomH} issues={issues} idx={idx}
         onIssue={gotoIssue} previewNode={previewNode} wholeDoc={wholeDoc} docJson={docJson} quiet={!revealAll}
@@ -1675,6 +1836,9 @@ function Studio() {
       {assistOpen && <Assistant kb={assist.kb} source={assist.source} ctx={assistCtx} topic={nats?.topic ?? "vision"} app={brand.name}
         onGo={assistGo} onClose={() => setAssistOpen(false)} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
+      {picker && runMode && <ChannelPicker models={pickerModels} initial={picker.initial} shown={wall} remember={picker.remember}
+        subject={wireSubject(TOPIC.channelSelection, nats?.topic)} sending={pickerBusy} error={pickerError} first={picker.first}
+        onConfirm={(sel, rem) => void confirmWall(sel, rem)} onCancel={() => setPicker(null)} />}
       {sheetOpen && <SheetImportDialog onClose={() => setSheetOpen(false)} onOpen={openConverted} />}
       {cmOpen && <ConfigManagerDialog onClose={() => setCmOpen(false)}
         onImported={() => { for (const k of ["project", "tester", "bitfile", "datalogger", "i2c"] as const) void refreshFolder(k); }} />}

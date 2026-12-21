@@ -568,13 +568,14 @@ export async function loadImageFile(path: string): Promise<string> {
 
 /**
  * The current frame of the backend's shared memory (Image Display, every 33 ms). Desktop: the
- * shm_read command; web mode: GET api/shm (only on the PC running Vision Studio).
+ * shm_read command; web mode: GET api/shm (only on the PC running Vision Studio). With `target`
+ * (camera wall): that channel's own memory, `<shared_memory>_<cameraModel>_<channel>`.
  */
-export async function readLiveFrame(sizes: Array<[number, number]>): Promise<LiveFrame> {
+export async function readLiveFrame(sizes: Array<[number, number]>, target?: { cameraModel: string; channel: string }): Promise<LiveFrame> {
   if (isDesktop) {
     const { invoke } = await import("@tauri-apps/api/core");
     let res: unknown;
-    try { res = await invoke<unknown>("shm_read", { sizes }); } catch (e) { throw toError(e); }
+    try { res = await invoke<unknown>("shm_read", { sizes, cameraModel: target?.cameraModel, channel: target?.channel }); } catch (e) { throw toError(e); }
     // raw bytes arrive as an ArrayBuffer; accept a typed array or a number list as well
     const buf = res instanceof ArrayBuffer ? res
       : ArrayBuffer.isView(res) ? (res.buffer as ArrayBuffer).slice(res.byteOffset, res.byteOffset + res.byteLength)
@@ -583,7 +584,8 @@ export async function readLiveFrame(sizes: Array<[number, number]>): Promise<Liv
     if (!buf) throw new Error(`unexpected answer from the shared memory reader (${Object.prototype.toString.call(res)})`);
     return decodeLiveFrame(buf);
   }
-  const r = await fetch(`api/shm?sizes=${encodeURIComponent(sizes.map(([w, h]) => `${w}x${h}`).join(","))}`, { cache: "no-store" });
+  const which = target ? `&camera=${encodeURIComponent(target.cameraModel)}&channel=${encodeURIComponent(target.channel)}` : "";
+  const r = await fetch(`api/shm?sizes=${encodeURIComponent(sizes.map(([w, h]) => `${w}x${h}`).join(","))}${which}`, { cache: "no-store" });
   if (!r.ok) throw new Error(r.status === 404 && !(r.headers.get("content-type") ?? "").includes("text/plain")
     ? `This page has no ${appName()} program behind it to read the live image` : (await r.text()) || `HTTP ${r.status}`);
   if ((r.headers.get("content-type") ?? "").includes("application/json")) {   // no frame (yet): {"error": "…"}

@@ -11,6 +11,14 @@ from playwright.sync_api import sync_playwright
 URL, OUT = sys.argv[1:3]
 
 errors = []
+def leave_picker(page):
+    """After Start the channel picker opens on Open bench: "Not now", then the Classic view (tree and Run pages)."""
+    page.wait_for_selector("[data-testid=channel-picker]", timeout=15000)
+    page.get_by_test_id("channel-picker").get_by_role("button", name="Not now").click()
+    page.wait_for_selector("[data-testid=channel-picker]", state="detached")
+    page.get_by_test_id("bench-view").get_by_role("radio", name="Classic").click()
+
+
 with sync_playwright() as p:
     b = p.chromium.launch()
     page = b.new_page(viewport={"width": 1440, "height": 900})
@@ -70,6 +78,7 @@ with sync_playwright() as p:
     # ---- Run mode: Show me opens the page and highlights the control
     page.locator(".tb", has_text="Start").click()
     page.wait_for_selector(".status-run.run-running", timeout=20000)
+    leave_picker(page)
     art.get_by_test_id("assist-go").nth(2).click()     # step 3: Slave Address on I2C Transaction
     page.wait_for_selector("[data-testid=channel-i2c]")
     page.wait_for_selector(".assist-flash", timeout=3000)
