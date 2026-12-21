@@ -44,7 +44,9 @@ describe("frame error tiles", () => {
   });
 
   it("shows the local time only", () => {
-    expect(localTime(rows[0])).toMatch(/^\d\d:34:36$/);
+    // in the PC's own time zone (not only whole hours from UTC: India is UTC+5:30, Nepal +5:45)
+    const d = new Date("2026-07-30T11:34:36.465Z"), p = (n: number) => String(n).padStart(2, "0");
+    expect(localTime(rows[0])).toBe(`${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`);
     expect(localTime({ timestamp: "garbage", time: NaN, error: "", channel: "" })).toBe("garbage");
   });
 });
