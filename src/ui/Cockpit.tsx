@@ -1,7 +1,14 @@
 /**
- * Open bench › Cockpit: the camera wall (1, 2 or 4 tiles, each a channel's own shared memory,
- * live) and an inspector for the tile clicked: power, voltage and current every 10 s, first
- * valid frame, and a way into the Classic pages of that channel.
+ * Open bench › Cockpit: the camera wall (1, 2 or 4 tiles) and an inspector for the tile clicked:
+ * power, voltage and current every 10 s, first valid frame, and a way into the Classic pages of
+ * that channel.
+ *
+ * Live image (21 December 2026): the backend still writes ONE shared memory, the existing
+ * `[image] shared_memory` (default Local\SharedImageMemory), for the virtual channel chosen with
+ * vision.show.imageDisplay. So the first tile shows it live (the app switches the backend to that
+ * channel) and the other tiles say they need the per-channel memory. The per-channel name
+ * `<shared_memory>_<cameraModel>_<channel>` is agreed and supported by the readers (shm.rs,
+ * readLiveFrame); turn it on in WallTile below once the backend writes it.
  */
 import { useEffect, useRef } from "react";
 import type { CNode } from "../core/model";
@@ -65,9 +72,9 @@ export function Cockpit({ channels, now, selectedKey, onSelect, onPick, inspecto
               <button type="button" className="btn btn-primary" onClick={onPick}>Show channels</button>
             </div>
           : <div className={`wall wall-${layout.slots}`} style={{ gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))` }} data-testid="wall">
-              {channels.map((c) => (
+              {channels.map((c, i) => (
                 <WallTile key={c.key} ch={c} now={now} every={tileEvery(channels.length)} selected={c.key === selectedKey}
-                  onSelect={() => onSelect(c.key)} onImage={() => onClassic("image", c)} />
+                  liveImage={i === 0} onSelect={() => onSelect(c.key)} onImage={() => onClassic("image", c)} />
               ))}
               {Array.from({ length: empty }, (_, i) => (
                 <div key={`empty-${i}`} className="wall-tile wall-empty" data-testid="wall-empty" role="note">
@@ -83,11 +90,18 @@ export function Cockpit({ channels, now, selectedKey, onSelect, onPick, inspecto
   );
 }
 
-function WallTile({ ch, now, every, selected, onSelect, onImage }: {
-  ch: WallChannel; now: number; every: number; selected: boolean; onSelect: () => void; onImage: () => void;
+function WallTile({ ch, now, every, selected, liveImage, onSelect, onImage }: {
+  ch: WallChannel; now: number; every: number; selected: boolean;
+  /** this tile shows the backend's (single) shared memory */
+  liveImage: boolean;
+  onSelect: () => void; onImage: () => void;
 }) {
   const sizes = ch.sizes.length ? ch.sizes : null;
-  const live = useLiveImage(sizes !== null, sizes, { cameraModel: ch.cameraModel, channel: ch.channel }, every);
+  // Per-channel shared memory <shared_memory>_<cameraModel>_<channel>: not written by the backend yet.
+  // When it is, read every tile from its own memory again:
+  //   const live = useLiveImage(sizes !== null, sizes, { cameraModel: ch.cameraModel, channel: ch.channel }, every);
+  // and pass liveImage={true} for every tile in Cockpit above.
+  const live = useLiveImage(liveImage && sizes !== null, sizes, undefined, every);
   const state = channelState(ch.live, now);
   const f = ch.live?.frames[0];
   const hist = f ? ch.live?.history?.[String(f.vc)] : undefined;
@@ -99,8 +113,9 @@ function WallTile({ ch, now, every, selected, onSelect, onImage }: {
         aria-label={`${ch.cameraModel} ${ch.channel}: ${STATE_LABEL[state]}. Select to see its controls; double-click for Image Display`} />
       <div className="tile-image">
         <TileCanvas frame={live.frame} />
-        {!live.frame && <div className="tile-wait">{sizes === null
-          ? "No image size for this channel in the tester"
+        {!live.frame && <div className="tile-wait" data-testid="tile-wait">{!liveImage
+          ? "Live image for one channel only: the backend writes one shared memory for now. Click the tile, then Image Display, to see this channel."
+          : sizes === null ? "No image size for this channel in the tester"
           : live.error ? live.error : "Waiting for the live image…"}</div>}
       </div>
       <div className="tile-top">

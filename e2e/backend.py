@@ -660,6 +660,7 @@ with sync_playwright() as p:
     assert pk.get_by_test_id("picker-layout").inner_text() == "1 channel"
     pk.get_by_test_id("pick-Pass_Camera/Front").click()
     assert pk.get_by_test_id("picker-layout").inner_text() == "2 side by side" and pk.get_by_test_id("picker-count").inner_text() == "2"
+    assert pk.get_by_test_id("picker-one-live").count() == 1, "one live image for now (one shared memory)"
     assert "vision.channel.selection" in pk.get_by_label("Requests that will be sent").inner_text()
     n = len(commands())
     pk.get_by_test_id("picker-ok").click()
@@ -668,12 +669,17 @@ with sync_playwright() as p:
     assert sel == [{"cameraModel": "Capture_Camera", "channels": ["Front"]}, {"cameraModel": "Pass_Camera", "channels": ["Front"]}], sel
     wall = page.get_by_test_id("wall")
     assert wall.locator(".wall-tile").count() == 2 and wall.get_by_test_id("wall-empty").count() == 0
-    # each tile reads its own shared memory (<shared_memory>_<cameraModel>_<channel>) and draws it
+    # the backend writes one shared memory (the existing name): it is switched to the first channel
+    # (vision.show.imageDisplay), whose tile shows it live; the other tile says why it has no image
+    page.wait_for_function("() => [...document.querySelectorAll('.backend-entry')].some(e => e.innerText.includes('Show image – Capture_Camera › Front'))", timeout=10000)
+    assert any(c["subject"] == "vision.show.imageDisplay" and c["payload"]["cameraModel"] == "Capture_Camera" for c in commands()[n:]), commands()[n:]
     try:
-        page.wait_for_function("() => document.querySelectorAll('[data-testid=wall] canvas.tile-canvas:not(.hidden)').length === 2", timeout=15000)
+        page.wait_for_function("() => document.querySelectorAll('[data-testid=wall] canvas.tile-canvas:not(.hidden)').length === 1", timeout=15000)
     except Exception:
         page.screenshot(path=f"{OUT}/open_bench_cockpit_failed.png")
-        raise AssertionError(f"the wall tiles show no image: {wall.inner_text()!r}")
+        raise AssertionError(f"the first wall tile shows no image: {wall.inner_text()!r}")
+    assert page.get_by_test_id("tile-Capture_Camera/Front").locator("canvas.tile-canvas:not(.hidden)").count() == 1
+    assert "one channel only" in page.get_by_test_id("tile-Pass_Camera/Front").get_by_test_id("tile-wait").inner_text()
     page.screenshot(path=f"{OUT}/open_bench_cockpit.png")
     # the inspector controls the clicked tile's channel
     page.get_by_test_id("tile-Pass_Camera/Front").locator(".tile-hit").click()
@@ -692,6 +698,10 @@ with sync_playwright() as p:
     sel = [c["payload"] for c in commands()[n:] if c["subject"] == "vision.channel.selection"]
     assert sel == [{"cameraModel": "Capture_Camera", "channels": ["Front"]}, {"cameraModel": "Pass_Camera", "channels": []}], sel
     assert page.get_by_test_id("wall").locator(".wall-tile").count() == 1
+    # one channel: the whole screen, live from the existing shared memory
+    assert "wall-1" in page.get_by_test_id("wall").get_attribute("class")
+    page.wait_for_selector("[data-testid='tile-Capture_Camera/Front'] canvas.tile-canvas:not(.hidden)", timeout=15000)
+    page.screenshot(path=f"{OUT}/open_bench_cockpit_one.png")
     # All controls → Classic, on that channel's Status page
     page.get_by_test_id("inspector").get_by_role("button", name="All controls").click()
     page.wait_for_selector("[data-testid=channel-status]")

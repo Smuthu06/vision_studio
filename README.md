@@ -373,7 +373,7 @@ topic = vision                   ; first word of every NATS topic
 
 [image]
 shared_memory = Local\SharedImageMemory   ; live image of Run mode › virtual channel › Image Display
-                                          ; camera wall: one per channel, <name>_<cameraModel>_<channel>
+                                          ; camera wall: the same memory for now; later one per channel, <name>_<cameraModel>_<channel>
 ```
 
 * **Topic prefix:** every subject in this README is written with `vision` as its first word. The
@@ -545,8 +545,12 @@ Start now opens **Open bench**, the run workspace, next to **Configure** in the 
   says *No channel chosen*). Confirming sends `vision.channel.selection`, one request per camera model
   (`{"cameraModel": "sample", "channels": ["front", "rear"]}`; `[]` for a camera model that dropped out).
   *Remember for this tester* keeps the choice on this PC. **Show channels** opens it again; **Not now** skips it.
-* **Cockpit:** the chosen channels live, each from its own shared memory
-  (`<[image] shared_memory>_<cameraModel>_<channel>`), with fps, size, bit rate and dropped frames. Click a
+* **Cockpit:** the chosen channels with fps, size, bit rate and dropped frames. **Live image:** the backend
+  still writes one shared memory, `[image] shared_memory` (default `Local\SharedImageMemory`), so the first
+  channel's tile shows it live (Open bench switches the backend to that channel with `vision.show.imageDisplay`)
+  and the other tiles say so; choose one channel for the full-screen live view. The per-channel name
+  `<[image] shared_memory>_<cameraModel>_<channel>` is agreed and the readers support it; it is switched off in
+  `src/ui/Cockpit.tsx` until the backend writes it. Click a
   tile for its controls: power switch, voltage and current (every 10 s), first valid frame, Connect, and
   **Image Display** / **All controls**, which open that channel in Classic.
 * **Classic:** the tree and the Run pages of every node, as before. Cockpit and Classic are one click apart

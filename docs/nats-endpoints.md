@@ -76,7 +76,9 @@ A camera model that had channels on the wall and has none now is sent with `"cha
 can stop writing its images. The reply follows the generic success rules; a refusal keeps the picker open and
 shows the message.
 
-The backend then writes each chosen channel to a shared memory of its own, named
+**For now** (December 2026) the backend writes one shared memory, the existing `[image] shared_memory`: after
+the selection Vision Studio sends `%s.show.imageDisplay` for the first chosen channel and shows that memory in its
+tile. **Planned:** the backend writes each chosen channel to a shared memory of its own, named
 `<[image] shared_memory>_<cameraModel>_<channel>` (default `Local\SharedImageMemory_sample_front`), in the same
 layout as the Image Display memory: 32-bit `0xAARRGGBB` pixels, no header. Width and height come from the tester
 configuration of the channel's first virtual channel, as for Image Display.

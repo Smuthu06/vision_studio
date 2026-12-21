@@ -118,7 +118,9 @@ export function ChannelPicker({ models, initial, shown, remember: rememberInit, 
                   : <div key={i} className="mini-tile empty" data-testid="mini-empty"><Icon name="warning" size={16} /><span>No channel chosen</span><small>This space stays empty</small></div>;
               })}
             </div>
-            <p className="muted small">1 channel fills the screen, 2 sit side by side, 3 or 4 use a 2 × 2 grid. Every tile shows its channel live.</p>
+            <p className="muted small">1 channel fills the screen, 2 sit side by side, 3 or 4 use a 2 × 2 grid.</p>
+            {n > 1 && <p className="picker-note small" data-testid="picker-one-live">For now the backend writes one live image: the first channel is shown live,
+              the others show their frame information. Choose one channel for the full live view.</p>}
             <pre className="picker-payload" aria-label="Requests that will be sent">{requests.length
               ? requests.map((r) => `${subject}  ${JSON.stringify(r)}`).join("\n")
               : `${subject}  (nothing changes)`}</pre>

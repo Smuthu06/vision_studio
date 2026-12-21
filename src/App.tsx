@@ -1597,6 +1597,11 @@ function Studio() {
     setPicker(null);
     setWorkspace("bench");
     setBenchView("cockpit");
+    // the backend writes one shared memory (the existing name) for the virtual channel shown with
+    // vision.show.imageDisplay: switch it to the first channel of the wall, as Classic does on select
+    const first = sel[0] && wallChoices.flatMap((g) => g.channels).find((c) => c.key === sel[0]);
+    const vc = first ? first.node.children.find((v) => v.type === "testerVc") : undefined;
+    if (vc && !multipleDisplayOn(vc, idx, catalog)) void runCommand(vc, "showImage");
   };
   const pickerModels: PickerModel[] = wallChoices.map((g) => ({
     name: g.name, mode: g.mode,
