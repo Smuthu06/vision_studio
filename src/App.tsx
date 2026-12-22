@@ -35,6 +35,8 @@ import {
   vcImageSizes, refreshAllowed, wireSubject, selectionPayload,
 } from "./core/vision";
 import { restoreWall, selectionRequests, wallKey, wallStorageKey } from "./core/channelWall";
+import { SequencePage, type SequenceBench } from "./ui/SequencePage";
+import type { TesterShape } from "./core/sequence";
 import { ChannelPicker, type PickerModel } from "./ui/ChannelPicker";
 import { Cockpit, type WallChannel } from "./ui/Cockpit";
 import { Editor, type FocusRequest } from "./ui/Editor";
@@ -665,19 +667,20 @@ function Studio() {
   const busyKey = (node: CNode, cmd: RunCommand) => `${node.id}:${cmd}`;
   /** Sends one command and logs request and reply. Returns the reply, or null when it didn't get one. */
   /** quiet: a background poll – successes are not logged and failures show no toast (they are logged). */
-  const command = async (title: string, subject: string, payload: unknown, quiet = false): Promise<CommandReply | null> => {
+  /** quiet: log failures only; toastErrors: also show a notification for a failure (sequences check results themselves) */
+  const command = async (title: string, subject: string, payload: unknown, quiet = false, toastErrors = !quiet): Promise<CommandReply | null> => {
     const text = JSON.stringify(payload);
     const r = await natsRequest(subject, text);
     if (!r.ok) {
       log({ level: "error", title: `${title}: ${r.failure.message}`, subject, server: r.failure.server, body: `Request\n${JSON.stringify(payload, null, 2)}` });
-      if (!quiet) toast(`${title}: ${r.failure.message}`, "error");
+      if (toastErrors) toast(`${title}: ${r.failure.message}`, "error");
       return null;
     }
     const reply = readCommandReply(r.reply.payload);
     if (!quiet || !reply.ok)
       log({ level: reply.ok ? "ok" : "error", title: `${title}: ${reply.message}`, subject, server: r.reply.server, elapsedMs: r.reply.elapsedMs,
         body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply\n${reply.pretty}` });
-    if (!reply.ok && !quiet) toast(`${title}: ${reply.message}`, "error");
+    if (!reply.ok && toastErrors) toast(`${title}: ${reply.message}`, "error");
     return reply;
   };
 
@@ -1523,7 +1526,12 @@ function Studio() {
   // Start opens Open bench and asks which channels to watch (max 4, any camera models); the choice
   // goes to the backend as vision.channel.selection. The live image is the backend's one shared
   // memory for now (see Cockpit.tsx). Cockpit (the wall) and Classic (tree and Run pages) are one click apart.
-  const [benchView, setBenchView] = useState<"cockpit" | "classic">(() => (storage.get("vision-studio.benchView") === "classic" ? "classic" : "cockpit"));
+  const [benchView, setBenchView] = useState<"cockpit" | "classic" | "sequence">(() => {
+    const v = storage.get("vision-studio.benchView");
+    return v === "classic" || v === "sequence" ? v : "cockpit";
+  });
+  /** a sequence is running: the view switch and Stop wait for it */
+  const [seqRunning, setSeqRunning] = useState(false);
   useEffect(() => { storage.set("vision-studio.benchView", benchView); }, [benchView]);
   const [wall, setWall] = useState<string[]>([]);            // what the backend was last told
   const [wallSel, setWallSel] = useState<string | null>(null);
@@ -1624,6 +1632,29 @@ function Studio() {
     channels: g.channels.map((c) => ({ key: c.key, channel: c.channel, label: nodeLabel(c.node),
       state: channelState(live[g.cam.id]?.channels[c.channel], now) })),
   }));
+  // ---- Sequence view: the running tester's shape and the bench functions the runner uses
+  const testerShape = useMemo((): TesterShape => ({
+    name: String(root.params.applicationName ?? "") || targetName,
+    cameras: wallChoices.map((g) => ({ name: g.name, channels: g.channels.map((c) => ({
+      name: c.channel, vcs: c.node.children.filter((v) => v.type === "testerVc").map((v) => String(v.params.name ?? "")).filter(Boolean) })) })),
+  }), [wallChoices, targetName, root.params.applicationName]);
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  const seqBench = useMemo((): SequenceBench => ({
+    tester: testerShape,
+    request: (title, subject, payload) => command(title, subject, payload, false, false),
+    frameInfo: (cm, ch) => {
+      const g = wallChoices.find((x) => x.name === cm);
+      return g ? liveRef.current[g.cam.id]?.channels[ch] : undefined;
+    },
+    sizes: (cm, ch) => {
+      const c = wallChoices.find((x) => x.name === cm)?.channels.find((x) => x.channel === ch);
+      const vc = c?.node.children.find((v) => v.type === "testerVc");
+      const s = vc ? vcSizes(vc) : [];
+      return s.length ? s : null;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [testerShape, wallChoices]);
   const wallChannels: WallChannel[] = wall.flatMap((key) => {
     for (const g of wallChoices) {
       const c = g.channels.find((x) => x.key === key);
@@ -1689,11 +1720,14 @@ function Studio() {
         </div>
         {benchShown && (
           <div className="tb-group">
-            <div className="seg view-seg" role="radiogroup" aria-label="Open bench view" data-testid="bench-view">
+            <div className="seg view-seg" role="radiogroup" aria-label="Open bench view" data-testid="bench-view"
+              {...(seqRunning ? { inert: true, title: "A sequence is running – Abort it to leave the Sequence view", "aria-disabled": true } : {})}>
               <button role="radio" aria-checked={benchView === "cockpit"} className={benchView === "cockpit" ? "on" : ""} onClick={() => setBenchView("cockpit")}
                 title="Camera wall: the chosen channels live, with their controls">Cockpit</button>
               <button role="radio" aria-checked={benchView === "classic"} className={benchView === "classic" ? "on" : ""} onClick={() => setBenchView("classic")}
                 title="The tree and the Run pages of every node, as before">Classic</button>
+              <button role="radio" aria-checked={benchView === "sequence"} className={benchView === "sequence" ? "on" : ""} onClick={() => setBenchView("sequence")}
+                title="Run a test sequence (*.sequence.json) on this bench">Sequence</button>
             </div>
           </div>
         )}
@@ -1703,8 +1737,8 @@ function Studio() {
                 title={canRun ? `Start: send the tester configuration to the vision backend (${wireSubject(NATS_LOAD_TESTER, nats?.topic)}${nats ? ` on ${nats.url}` : ""})`
                   : "Start is available for tester configurations"} />
             : <TB icon={run === "running" ? "stop" : "spinner"} label={run === "starting" ? "Starting…" : run === "stopping" ? "Stopping…" : "Stop"}
-                onClick={() => void stop()} disabled={run !== "running"} danger={run === "running"}
-                title={`Stop: tell the vision backend to stop (${wireSubject(TOPIC.stop, nats?.topic)})`} />}
+                onClick={() => void stop()} disabled={run !== "running" || seqRunning} danger={run === "running" && !seqRunning}
+                title={seqRunning ? "A sequence is running – Abort it first" : `Stop: tell the vision backend to stop (${wireSubject(TOPIC.stop, nats?.topic)})`} />}
         </div>
         <span className="spacer" />
         {run !== "idle" && <span className={`hdr-pill run-pill run-${run}`} data-testid="header-run"><span className="run-dot" />
@@ -1764,7 +1798,12 @@ function Studio() {
             onOpenFile={(k, n) => void openNamed(k, n)} />
         </div>
       ) : <>
-      {benchShown && benchView === "cockpit" ? (
+      {benchShown && (
+        <div className="main main-seq" hidden={benchView !== "sequence"}>
+          <SequencePage bench={seqBench} hidden={benchView !== "sequence"} onRunning={setSeqRunning} toast={toast} />
+        </div>
+      )}
+      {benchShown && benchView === "sequence" ? null : benchShown && benchView === "cockpit" ? (
         <div className="main main-cockpit">
           <Cockpit channels={wallChannels} now={now} selectedKey={inspected?.key ?? null} onSelect={setWallSel} onPick={() => openPicker(false)}
             onClassic={openClassic} liveKey={liveKey} onLive={makeLive}

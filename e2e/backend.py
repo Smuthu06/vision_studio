@@ -766,6 +766,87 @@ with sync_playwright() as p:
     assert page.get_by_test_id("bench-view").get_by_role("radio", name="Classic").get_attribute("aria-checked") == "true"
     node("Capture_Camera")                      # where the checks below expect to be
 
+    # ---- Open bench › Sequence: open a sequence, problems first, then run it with operator checks
+    page.evaluate("delete window.showOpenFilePicker; delete window.showSaveFilePicker")
+    bv = page.get_by_test_id("bench-view")
+    bv.get_by_role("radio", name="Sequence").click()
+    sp = page.get_by_test_id("sequence-page")
+    sp.get_by_text("Run a test sequence on this bench").wait_for()
+    seq_dir = os.path.join(os.path.dirname(RECORD.rstrip("/")), "sequences")
+    os.makedirs(seq_dir, exist_ok=True)
+    def seq_file(name, steps, cleanup=()):
+        path = os.path.join(seq_dir, name)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"schemaVersion": 1, "sequenceId": "E2E_SEQ", "title": "E2E smoke", "version": "1.0.0", "tester": "Backend_Bench",
+                       "onStepFail": "continue", "variables": {"cam": "Capture_Camera", "ch": "Front"},
+                       "steps": list(steps), "cleanup": list(cleanup)}, f)
+        return path
+    def open_seq(path):
+        with page.expect_file_chooser() as fc:
+            sp.get_by_test_id("seq-open").first.click()
+        fc.value.set_files(path)
+    CH = {"cameraModel": "${cam}", "channel": "${ch}"}
+    # a file with a mistake: the problems are listed and Run is not offered
+    open_seq(seq_file("bad.sequence.json", [{"id": "a", "feature": "FrameAnalysis", "params": {"cameraModel": "${cam}", "channel": "Rear"}}]))
+    sp.get_by_test_id("seq-problems").get_by_text("Channel “Rear” is not in camera model Capture_Camera").wait_for()
+    assert sp.get_by_test_id("seq-run").count() == 0
+    good = seq_file("smoke.sequence.json", [
+        {"id": "on", "title": "Camera power on", "feature": "HardwareControl", "params": {**CH, "action": "powerOn"}},
+        {"id": "vi", "title": "Voltage and current", "feature": "HardwareControl", "requirementId": "REQ-PWR-01",
+         "params": {**CH, "action": "measurePower"}, "expected": {"voltage": {"min": 11.5, "max": 12.5}}},
+        {"id": "stream", "title": "Stream 1.5 s", "feature": "FrameAnalysis", "params": {**CH, "durationMs": 1500},
+         "expected": {"fps": {"min": 29, "max": 31}, "drops": {"max": 0}, "width": 1920}},
+        {"id": "i2c", "title": "Read sensor ID", "feature": "I2CTransaction",
+         "params": {**CH, "operation": "Read", "slave": "5E", "data": "AC03", "count": 1}, "expected": {"response": "0x37"}},
+        {"id": "look", "title": "Image looks right", "feature": "ImageVisualization", "params": CH,
+         "uiView": {"prompt": "Is the image sharp?", "timeoutMs": 30000}},
+        {"id": "late", "title": "Nobody answers", "feature": "OperatorPrompt", "params": {"message": "Press nothing"}, "uiView": {"timeoutMs": 1500}},
+        {"id": "snap", "title": "Snap image", "feature": "SnapImage", "params": {**CH, "format": "BMP"}},
+    ], [{"id": "off", "title": "Camera power off", "feature": "HardwareControl", "params": {**CH, "action": "powerOff"}}])
+    open_seq(good)
+    page.wait_for_selector("[data-testid=seq-problems]", state="detached")
+    assert sp.get_by_test_id("seq-steps").locator("[data-status=pending]").count() == 8
+    n = len(commands())
+    sp.get_by_test_id("seq-run").click()
+    # while it runs: the view switch and Stop wait for it
+    sp.get_by_test_id("seq-abort").wait_for()
+    assert bv.get_attribute("aria-disabled") == "true"
+    assert page.locator(".tb", has_text="Stop").is_disabled()
+    # the operator check shows the live image; P answers Pass
+    pr = sp.get_by_test_id("seq-prompt")
+    pr.get_by_text("Is the image sharp?").wait_for(timeout=30000)
+    page.wait_for_selector("[data-testid=seq-prompt] canvas.tile-canvas:not(.hidden)", timeout=15000)
+    page.screenshot(path=f"{OUT}/sequence_prompt.png")
+    page.keyboard.press("p")
+    pr.get_by_text("Press nothing").wait_for()
+    sp.get_by_test_id("seq-verdict").wait_for(timeout=30000)
+    status = {k: sp.get_by_test_id(f"seq-step-{k}").get_attribute("data-status") for k in ["on", "vi", "stream", "i2c", "look", "late", "snap", "off"]}
+    assert status == {"on": "passed", "vi": "failed", "stream": "passed", "i2c": "passed", "look": "passed", "late": "skipped",
+                      "snap": "passed", "off": "passed"}, status
+    assert "Failed" in sp.get_by_test_id("seq-verdict").inner_text()
+    assert sp.get_by_test_id("seq-counts").inner_text() == "5 passed · 1 failed · 1 skipped", sp.get_by_test_id("seq-counts").inner_text()
+    subjects = [c["subject"] for c in commands()[n:]]
+    for want in ["vision.channel.powerEnable", "vision.channel.getVoltage", "vision.channel.getCurrent", "vision.channel.sendI2C",
+                 "vision.show.imageDisplay", "vision.channel.frameGrab", "vision.channel.powerDisable"]:
+        assert want in subjects, (want, subjects)
+    assert subjects[-1] == "vision.channel.powerDisable", subjects
+    # the failed step explains itself
+    sp.get_by_test_id("seq-step-vi").click()
+    assert "voltage 9.73 V not 11.5 … 12.5 V" in sp.get_by_test_id("seq-message").inner_text()
+    assert "NOK" in sp.get_by_test_id("seq-measurements").inner_text()
+    sp.get_by_test_id("seq-step-stream").click()
+    assert "1920" in sp.get_by_test_id("seq-measurements").inner_text()
+    page.screenshot(path=f"{OUT}/sequence_result.png")
+    # Save result: a JSON file with every step
+    with page.expect_download() as dl:
+        sp.get_by_test_id("seq-save").click()
+    res = json.loads(open(dl.value.path(), encoding="utf-8").read())
+    assert res["kind"] == "vision-studio.sequence-result" and res["verdict"] == "failed" and res["tester"] == "Backend_Bench", res
+    assert [s["status"] for s in res["steps"]] == list(status.values())
+    assert bv.get_attribute("aria-disabled") is None and page.locator(".tb", has_text="Stop").is_enabled()
+    bv.get_by_role("radio", name="Classic").click()
+    node("Capture_Camera")
+
     # Stop returns to editing, after telling the backend: vision.stop {}
     page.locator(".tb", has_text="Stop").click()
     page.wait_for_selector(".tb:has-text('Start')")

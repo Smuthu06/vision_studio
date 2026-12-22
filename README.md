@@ -570,6 +570,16 @@ no Configure tab: Stop returns to editing.
 * **Camera power** is a switch (on = `powerEnable`, off = `powerDisable`). **Every 10 s** reads voltage and
   current automatically; those reads are written to the Backend tab only when they fail.
 
+### Open bench › Sequence: test sequences
+
+**Sequence** (next to Cockpit and Classic) runs a `*.sequence.json` on the running tester: camera power,
+connect, voltage and current, frame analysis over a time, I2C read/write, snap images, operator checks on the
+live image (Pass / Fail, keys P / F; no answer in time = skipped), with limits per result, retries, timeouts
+and cleanup steps that always run. The file is checked against the running tester before it can run.
+While it runs, the view switch and Stop wait (Pause, Abort). **Save result** writes a JSON file of every step.
+Format and features: [docs/sequences.md](docs/sequences.md). The engine is `src/core/sequenceEngine.ts`
+(no UI, unit-tested); the page is `src/ui/SequencePage.tsx`.
+
 ### Saving and opening: the project folder
 
 **Save** never asks for a file name. It writes `<Project Name>_v<version>.json` into the

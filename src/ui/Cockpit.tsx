@@ -165,7 +165,7 @@ function WallTile({ ch, now, every, selected, liveImage, onSelect, onViewer, onL
 }
 
 /** Draws the newest frame, scaled to the tile by CSS (object-fit: contain). */
-function TileCanvas({ frame }: { frame: LiveFrame | null }) {
+export function TileCanvas({ frame }: { frame: LiveFrame | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
