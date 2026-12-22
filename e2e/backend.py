@@ -688,7 +688,7 @@ with sync_playwright() as p:
     page.get_by_test_id("tile-Pass_Camera/Front").locator(".tile-hit").click(position={"x": 40, "y": 60})
     insp = page.get_by_test_id("inspector")
     assert "PASS_CAMERA" in insp.inner_text().upper()      # the kicker is styled in capitals
-    assert insp.get_by_test_id("insp-frame-info").count() == 1
+    assert insp.get_by_test_id("insp-frame-info").count() == 0     # frame info is on the tile, not repeated here
     insp.get_by_test_id("power-switch").click()
     page.wait_for_function("() => (document.querySelector('[data-testid=insp-power-response]')?.innerText ?? '').includes('power enabled')")
     assert commands()[-1] == {"subject": "vision.channel.powerEnable", "payload": {"cameraModel": "Pass_Camera", "channelName": "Front"}}, commands()[-1]
@@ -732,12 +732,6 @@ with sync_playwright() as p:
     page.wait_for_selector("[data-testid=wall]")
     # Open viewer from the side panel too
     page.get_by_test_id("tile-Capture_Camera/Front").locator(".tile-hit").click(position={"x": 40, "y": 60})
-    # frame information in the side panel: FPS, width, height, frame counter, bit rate, dropped
-    fi = page.get_by_test_id("inspector").get_by_test_id("insp-frame-info")
-    fi.get_by_test_id("fi-fps").first.wait_for(timeout=15000)
-    assert fi.get_by_test_id("fi-width").first.inner_text() not in ("", "—"), fi.inner_text()
-    for t in ("fi-height", "fi-drops"):
-        assert fi.get_by_test_id(t).count() >= 1, t
     page.get_by_test_id("inspector").get_by_test_id("open-viewer").click()
     page.get_by_test_id("channel-viewer").wait_for()
     page.get_by_test_id("viewer-back").click()
@@ -755,6 +749,16 @@ with sync_playwright() as p:
     # one channel: the whole screen, live from the existing shared memory
     assert "wall-1" in page.get_by_test_id("wall").get_attribute("class")
     page.wait_for_selector("[data-testid='tile-Capture_Camera/Front'] canvas.tile-canvas:not(.hidden)", timeout=15000)
+    # the frame-info strip (state, size, bit rate, drops) stays in sight under the image, fps on top
+    page.wait_for_selector("[data-testid='tile-Capture_Camera/Front'] .tile-foot :text('drop')", timeout=15000)
+    assert page.evaluate("""() => {
+        const t = document.querySelector("[data-testid='tile-Capture_Camera/Front']");
+        const f = t.querySelector('.tile-foot').getBoundingClientRect(), r = t.getBoundingClientRect();
+        if (f.height < 10 || f.bottom > r.bottom + 1) return false;
+        const c = t.querySelector('canvas.tile-canvas').getBoundingClientRect();
+        return c.bottom <= f.top + 1;
+    }"""), "frame-info strip hidden on the one-channel wall"
+    assert page.locator("[data-testid='tile-Capture_Camera/Front'] .tile-tag.fps").count() == 1
     page.screenshot(path=f"{OUT}/open_bench_cockpit_one.png")
     # All controls → Classic, on that channel's Status page
     page.get_by_test_id("inspector").get_by_role("button", name="All controls").click()

@@ -110,7 +110,7 @@ export function Cockpit({ channels, now, selectedKey, onSelect, onPick, inspecto
               ))}
             </div>}
       </div>
-      {inspector && <Inspector {...inspector} onClassic={onClassic} now={now} onViewer={() => viewer.onOpen(inspector.ch)} />}
+      {inspector && <Inspector {...inspector} onClassic={onClassic} onViewer={() => viewer.onOpen(inspector.ch)} />}
     </div>
   );
 }
@@ -176,9 +176,9 @@ function TileCanvas({ frame }: { frame: LiveFrame | null }) {
   return <canvas ref={ref} className={`tile-canvas ${frame ? "" : "hidden"}`} />;
 }
 
-function Inspector({ ch, state, onState, cmd, onClassic, now, onViewer }: {
+function Inspector({ ch, state, onState, cmd, onClassic, onViewer }: {
   ch: WallChannel; state: ChannelRun; onState: (p: Partial<ChannelRun>) => void; cmd: Cmd;
-  onClassic: (target: "status" | "image", ch: WallChannel) => void; now: number; onViewer: () => void;
+  onClassic: (target: "status" | "image", ch: WallChannel) => void; onViewer: () => void;
 }) {
   usePoll(state.autoMeasure, () => cmd.onCommand("measurePower"), POWER_POLL_MS);
   const fmt = (v: number | null, d = 2) => (v === null ? "—" : v.toFixed(d));
@@ -202,8 +202,6 @@ function Inspector({ ch, state, onState, cmd, onClassic, now, onViewer }: {
         <button type="button" className="btn btn-sm" onClick={() => onClassic("status", ch)}><Icon name="activity" size={14} />All controls</button>
       </div>
 
-      <FrameInfoCard ch={ch} now={now} />
-
       <section className="insp-card" data-testid="insp-power">
         {internal
           ? <div className="insp-card-head"><b>Camera power</b><span className="spacer" /><PowerSwitch state={state} cmd={cmd} /></div>
@@ -225,33 +223,6 @@ function Inspector({ ch, state, onState, cmd, onClassic, now, onViewer }: {
 
       <I2cCard state={state} onState={onState} cmd={cmd} />
     </aside>
-  );
-}
-
-/** Live frame information of the channel (vision.frameInfo), one block per virtual channel. */
-function FrameInfoCard({ ch, now }: { ch: WallChannel; now: number }) {
-  const state = channelState(ch.live, now);
-  const frames = ch.live?.frames ?? [];
-  const n = (v: number | null | undefined, d = 0) => (v === null || v === undefined ? "—" : d ? v.toFixed(d) : groupDigits(v));
-  return (
-    <section className="insp-card" data-testid="insp-frame-info">
-      <div className="insp-card-head"><b>Frame info</b><span className="spacer" />
-        <span className={`tile-state st-${state}`}><span className="dot" />{STATE_LABEL[state]}</span></div>
-      {frames.length === 0 && <div className="muted small">No frame information yet{ch.live ? "" : " – Connect the channel"}.</div>}
-      {frames.map((f) => (
-        <div key={String(f.vc)} className="fi-block">
-          {frames.length > 1 && <div className="fi-vc mono">VC{String(f.vc)}</div>}
-          <div className="fi-grid">
-            <div><span>FPS</span><b className="mono" data-testid="fi-fps">{n(f.fps, 2)}</b></div>
-            <div><span>Width</span><b className="mono" data-testid="fi-width">{n(f.imageWidth)}</b></div>
-            <div><span>Height</span><b className="mono" data-testid="fi-height">{n(f.imageHeight)}</b></div>
-            <div><span>Frame counter</span><b className="mono">{n(f.frameCounter)}</b></div>
-            <div><span>Bit rate</span><b className="mono">{n(f.bitRate, 2)}<small> Gb/s</small></b></div>
-            <div><span>Dropped</span><b className={`mono ${f.frameDrops ? "warn" : ""}`} data-testid="fi-drops">{n(f.frameDrops)}</b></div>
-          </div>
-        </div>
-      ))}
-    </section>
   );
 }
 

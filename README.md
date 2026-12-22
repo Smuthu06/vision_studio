@@ -546,14 +546,14 @@ no Configure tab: Stop returns to editing.
   says *No channel chosen*). Confirming sends `vision.channel.selection`, one request per camera model
   (`{"cameraModel": "sample", "channels": ["front", "rear"]}`; `[]` for a camera model that dropped out).
   *Remember for this tester* keeps the choice on this PC. **Show channels** opens it again; **Not now** skips it.
-* **Cockpit:** the chosen channels with fps, size, bit rate and dropped frames. **Live image:** the backend
+* **Cockpit:** the chosen channels, each tile with its frame info: fps on top; state, width × height, bit rate,
+  dropped frames and an fps sparkline in the strip under the image (always in sight, whatever the image size). **Live image:** the backend
   still writes one shared memory, `[image] shared_memory` (default `Local\SharedImageMemory`), so one tile is
   live: the first chosen channel, or the one picked with **Show live here** on another tile or opened in the
   viewer (Open bench switches the backend to it with `vision.show.imageDisplay`). Choose one channel for the
   full-screen live view. The per-channel name
   `<[image] shared_memory>_<cameraModel>_<channel>` is agreed and the readers support it; it is switched off in
   `src/ui/Cockpit.tsx` until the backend writes it. Click a tile for its side panel:
-  * **Frame info** per virtual channel: FPS, width, height, frame counter, bit rate, dropped frames.
   * **Camera power** switch – only for a channel with *PoC Mode* **Internal** (otherwise the bench does not
     switch the camera power; in Classic the switch is disabled with the reason). Voltage and current, every 10 s.
   * First valid frame, Connect.
