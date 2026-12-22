@@ -387,7 +387,7 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
       </Card>
       <Card title="Camera power">
         <div className="run-row">
-          <PowerSwitch state={state} cmd={cmd} />
+          <PowerSwitch state={state} cmd={cmd} locked={powerLocked(node.params.pocMode)} />
           <Field label="Response" grow><output className="run-response" data-testid="power-response">{state.powerResponse}</output></Field>
         </div>
       </Card>
@@ -427,16 +427,25 @@ export function ChannelStatus({ node, camera, state, live, now, i2cFiles, i2cDir
   );
 }
 
+/** The bench switches the camera power only with PoC Mode Internal; otherwise why not (else undefined). */
+export function powerLocked(pocMode: unknown): string | undefined {
+  const m = String(pocMode ?? "").trim();
+  return m.toLowerCase() === "internal" ? undefined
+    : `PoC Mode is ${m || "not set"}: the camera power is not switched by the bench (only with PoC Mode Internal)`;
+}
+
 /** Camera power as a switch: one click sends vision.channel.powerEnable / powerDisable. */
-export function PowerSwitch({ state, cmd }: { state: ChannelRun; cmd: Cmd }) {
+export function PowerSwitch({ state, cmd, locked }: { state: ChannelRun; cmd: Cmd;
+  /** why the bench can't switch the power (PoC Mode not Internal) – the switch is disabled */
+  locked?: string }) {
   const busy = cmd.busy("powerOn") || cmd.busy("powerOff");
   const on = state.powered === true;
-  const label = busy ? "Switching…" : state.powered === null ? "Not switched yet" : on ? "On" : "Off";
+  const label = locked ? "Not switchable" : busy ? "Switching…" : state.powered === null ? "Not switched yet" : on ? "On" : "Off";
   return (
     <div className="power-switch">
-      <button type="button" role="switch" aria-checked={on} aria-label="Camera power" data-testid="power-switch" disabled={busy}
+      <button type="button" role="switch" aria-checked={on} aria-label="Camera power" data-testid="power-switch" disabled={busy || !!locked}
         className={`switch ${on ? "on" : ""} ${state.powered === null ? "unknown" : ""}`} onClick={() => cmd.onCommand(on ? "powerOff" : "powerOn")}
-        title={on ? "Switch the camera power off (vision.channel.powerDisable)" : "Switch the camera power on (vision.channel.powerEnable)"}>
+        title={locked ?? (on ? "Switch the camera power off (vision.channel.powerDisable)" : "Switch the camera power on (vision.channel.powerEnable)")}>
         <span className="switch-knob" />
       </button>
       <span className="power-label" data-testid="power-state">{label}</span>
@@ -456,10 +465,8 @@ export function AutoMeasure({ state, onState }: { state: ChannelRun; onState: (p
   );
 }
 
-/** I2C Transaction tab of a channel. */
-export function ChannelI2c({ state, onState, cmd }: { state: ChannelRun; onState: (patch: Partial<ChannelRun>) => void; cmd: Cmd }) {
-  const t = state.i2c;
-  const set = (patch: Partial<I2cTransaction>) => onState({ i2c: { ...t, ...patch } });
+/** What is wrong with an I2C transaction before it can be sent (I2C Transaction tab, Cockpit). */
+export function i2cCheck(t: I2cTransaction) {
   const slaveOk = /^[0-9a-f]{1,2}$/i.test(t.slave) && parseInt(t.slave, 16) <= 0x7f;
   const bytesOk = Number.isInteger(t.bytes) && t.bytes >= 1 && t.bytes <= 256;
   const dataOk = hexBytes(t.input) !== null;
@@ -468,6 +475,14 @@ export function ChannelI2c({ state, onState, cmd }: { state: ChannelRun; onState
     t.operation === "Read" && !bytesOk && "Number of Bytes to Read must be 1–256",
     !dataOk && (t.input.trim() ? "Input Data must be hex bytes, e.g. AC03 or 0xAC 0x03" : "Enter the register address (and the data to write) in Input Data"),
   ].filter(Boolean) as string[];
+  return { slaveOk, dataOk, problems };
+}
+
+/** I2C Transaction tab of a channel. */
+export function ChannelI2c({ state, onState, cmd }: { state: ChannelRun; onState: (patch: Partial<ChannelRun>) => void; cmd: Cmd }) {
+  const t = state.i2c;
+  const set = (patch: Partial<I2cTransaction>) => onState({ i2c: { ...t, ...patch } });
+  const { slaveOk, problems } = i2cCheck(t);
   return (
     <div className="run-status" data-testid="channel-i2c">
       <Card title="I2C transaction">

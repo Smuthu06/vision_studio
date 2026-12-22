@@ -306,7 +306,7 @@ with sync_playwright() as p:
     assert i2c.locator(".btn", has_text="Execute").is_disabled()
     i2c.locator("input[aria-label='Slave address (hex)']").fill("5e")
     i2c.locator("select[aria-label='Register address mode']").select_option("8 Bit")
-    i2c.locator("textarea[aria-label='Input data']").fill("0xAC 0x03")
+    i2c.locator("[aria-label='Input data']").fill("0xAC 0x03")
     i2c.locator("input[aria-label='Number of bytes to read']").fill("2")
     i2c.locator(".btn", has_text="Execute").click()
     page.wait_for_function("() => document.querySelector('[data-testid=i2c-response]').innerText.includes('0x37 (55)')")
@@ -679,15 +679,69 @@ with sync_playwright() as p:
         page.screenshot(path=f"{OUT}/open_bench_cockpit_failed.png")
         raise AssertionError(f"the first wall tile shows no image: {wall.inner_text()!r}")
     assert page.get_by_test_id("tile-Capture_Camera/Front").locator("canvas.tile-canvas:not(.hidden)").count() == 1
-    assert "one channel only" in page.get_by_test_id("tile-Pass_Camera/Front").get_by_test_id("tile-wait").inner_text()
+    assert page.get_by_test_id("tile-Pass_Camera/Front").get_by_test_id("show-live").count() == 1
+    assert page.get_by_test_id("tile-Capture_Camera/Front").get_by_test_id("show-live").count() == 0
     page.screenshot(path=f"{OUT}/open_bench_cockpit.png")
+    # no Configure / Open bench tabs while running: the configuration cannot change
+    assert page.get_by_test_id("workspaces").count() == 0 and page.locator("fieldset.run-locked").count() == 0
     # the inspector controls the clicked tile's channel
-    page.get_by_test_id("tile-Pass_Camera/Front").locator(".tile-hit").click()
+    page.get_by_test_id("tile-Pass_Camera/Front").locator(".tile-hit").click(position={"x": 40, "y": 60})
     insp = page.get_by_test_id("inspector")
     assert "PASS_CAMERA" in insp.inner_text().upper()      # the kicker is styled in capitals
+    assert insp.get_by_test_id("insp-frame-info").count() == 1
     insp.get_by_test_id("power-switch").click()
     page.wait_for_function("() => (document.querySelector('[data-testid=insp-power-response]')?.innerText ?? '').includes('power enabled')")
     assert commands()[-1] == {"subject": "vision.channel.powerEnable", "payload": {"cameraModel": "Pass_Camera", "channelName": "Front"}}, commands()[-1]
+    # I2C from the side panel: Read then Write (vision.channel.sendI2C)
+    i2c = insp.get_by_test_id("insp-i2c")
+    i2c.locator("input[aria-label='Slave address (hex)']").fill("5e")
+    i2c.locator("[aria-label='Input data']").fill("0xAC 0x03")
+    i2c.locator("input[aria-label='Number of bytes to read']").fill("2")
+    i2c.get_by_test_id("insp-i2c-send").click()
+    page.wait_for_function("() => (document.querySelector('[data-testid=insp-i2c-response]')?.innerText ?? '').includes('0x37 (55)')")
+    c = commands()[-1]
+    assert c["subject"] == "vision.channel.sendI2C" and c["payload"]["cameraModel"] == "Pass_Camera", c
+    assert c["payload"]["i2c"][0]["operation"] == "Read" and c["payload"]["i2c"][0]["number_of_bits_to_read"] == 2, c
+    i2c.get_by_role("radio", name="Write").click()
+    assert i2c.locator("input[aria-label='Number of bytes to read']").count() == 0
+    i2c.locator("[aria-label='Input data']").fill("0x10 0x01")
+    i2c.get_by_test_id("insp-i2c-send").click()
+    page.wait_for_function("() => (document.querySelector('[data-testid=insp-i2c-response]')?.innerText ?? '').includes('Completed')")
+    c = commands()[-1]
+    assert c["subject"] == "vision.channel.sendI2C" and c["payload"]["i2c"][0]["operation"] == "Write" and c["payload"]["i2c"][0]["data"] == "1001", c
+    page.screenshot(path=f"{OUT}/open_bench_inspector.png")
+    # Show live here: the backend's one shared memory switches to this channel
+    n = len(commands())
+    page.get_by_test_id("tile-Pass_Camera/Front").get_by_test_id("show-live").click()
+    page.wait_for_function("() => [...document.querySelectorAll('.backend-entry')].some(e => e.innerText.includes('Show image – Pass_Camera'))", timeout=10000)
+    assert any(c["subject"] == "vision.show.imageDisplay" and c["payload"]["cameraModel"] == "Pass_Camera" for c in commands()[n:]), commands()[n:]
+    page.wait_for_selector("[data-testid='tile-Capture_Camera/Front'] [data-testid=show-live]")
+    # the viewer: double-click a tile; overlays, analysis, Save Image, back to the wall
+    page.get_by_test_id("tile-Capture_Camera/Front").locator(".tile-hit").dblclick(position={"x": 40, "y": 60})
+    cv = page.get_by_test_id("channel-viewer")
+    cv.wait_for()
+    page.wait_for_function("() => [...document.querySelectorAll('.backend-entry')].some(e => e.innerText.includes('Show image – Capture_Camera'))", timeout=10000)
+    page.wait_for_function("() => !!document.querySelector('[data-testid=viewer-metrics]') && !document.querySelector('[data-testid=viewer-metrics]').innerText.includes('—')", timeout=15000)
+    cv.get_by_test_id("overlay-clipping").click()
+    assert cv.get_by_test_id("overlay-clipping").get_attribute("aria-pressed") == "true"
+    cv.get_by_test_id("overlay-clipping").click()
+    page.screenshot(path=f"{OUT}/open_bench_viewer.png")
+    cv.get_by_test_id("viewer-save-image").click()
+    page.wait_for_function("() => [...document.querySelectorAll('.backend-entry')].some(e => /Save image/i.test(e.innerText))", timeout=10000)
+    cv.get_by_test_id("viewer-back").click()
+    page.wait_for_selector("[data-testid=wall]")
+    # Open viewer from the side panel too
+    page.get_by_test_id("tile-Capture_Camera/Front").locator(".tile-hit").click(position={"x": 40, "y": 60})
+    # frame information in the side panel: FPS, width, height, frame counter, bit rate, dropped
+    fi = page.get_by_test_id("inspector").get_by_test_id("insp-frame-info")
+    fi.get_by_test_id("fi-fps").first.wait_for(timeout=15000)
+    assert fi.get_by_test_id("fi-width").first.inner_text() not in ("", "—"), fi.inner_text()
+    for t in ("fi-height", "fi-drops"):
+        assert fi.get_by_test_id(t).count() >= 1, t
+    page.get_by_test_id("inspector").get_by_test_id("open-viewer").click()
+    page.get_by_test_id("channel-viewer").wait_for()
+    page.get_by_test_id("viewer-back").click()
+    page.wait_for_selector("[data-testid=wall]")
     # one channel less: the camera model left without channels is told so ([])
     page.get_by_test_id("show-channels").first.click()
     pk.wait_for()
@@ -706,12 +760,6 @@ with sync_playwright() as p:
     page.get_by_test_id("inspector").get_by_role("button", name="All controls").click()
     page.wait_for_selector("[data-testid=channel-status]")
     assert page.get_by_test_id("bench-view").get_by_role("radio", name="Classic").get_attribute("aria-checked") == "true"
-    # Configure while running: the configuration, locked, without Run pages
-    page.get_by_test_id("workspaces").get_by_role("button", name="Configure").click()
-    page.wait_for_selector("fieldset.run-locked")
-    assert page.locator(".run-pages").count() == 0
-    page.get_by_test_id("ws-bench").click()
-    page.wait_for_selector(".run-pages")
     node("Capture_Camera")                      # where the checks below expect to be
 
     # Stop returns to editing, after telling the backend: vision.stop {}
@@ -796,16 +844,21 @@ with sync_playwright() as p:
     assert len(checks) >= 2 and all(c == {"subject": "vision.healthCheck", "payload": {}} for c in checks), checks
     assert "application_active" in health.get_attribute("title") or "Backend running" in health.get_attribute("title"), health.get_attribute("title")
 
-    # Camera Flashing: only after Start; a modal window (toolbar); camera models and channels of the tester
-    flash_btn = page.locator(".tb", has_text="Camera Flashing")
-    assert flash_btn.is_disabled(), "Camera Flashing before Start"
+    # Camera Flashing: only after Start; a modal window (File menu); camera models and channels of the tester
+    def flash_item():
+        page.click("#file-menu-btn")
+        return page.locator(".menu-item", has_text="Camera Flashing")
+    assert page.locator(".tb", has_text="Camera Flashing").count() == 0, "no toolbar button: it is in the File menu"
+    assert flash_item().is_disabled(), "Camera Flashing before Start"
+    page.keyboard.press("Escape")
     n_health = len(open(os.path.join(RECORD, "health.jsonl"), encoding="utf-8").readlines())
     started_at = time.time()
     start_btn(page).click()
     page.wait_for_selector(".tb:has-text('Stop')")
     leave_picker(page)
-    assert flash_btn.is_enabled()
-    flash_btn.click()
+    item = flash_item()
+    assert item.is_enabled()
+    item.click()
     dlg = page.get_by_role("dialog", name="Camera Flashing")
     dlg.wait_for()
     assert page.locator(".flash-backdrop").count() == 1

@@ -43,7 +43,7 @@ All payloads are JSON.
 | 20 | `%s.channel.getCurrent` | Get Current; every 10 s with *Every 10 s* on | `cameraModel`, `channelName` |
 | 21 | `%s.channel.sendI2CFile` | Send file / Flash Boot Loader / Erase Flash | `cameraModel`, `channelName`, `filepath` |
 | 22 | `%s.channel.sendI2C` | I2C Transaction › Execute | `i2c[]`, `cameraModel`, `channelName` |
-| 23 | `%s.channel.flashFW` | Camera Flashing › Flash Firmware | `cameraModel`, `channelName`, `filepath` |
+| 23 | `%s.channel.flashFW` | File › Camera Flashing › Flash Firmware | `cameraModel`, `channelName`, `filepath` |
 | 24 | `%s.channel.frameGrab` | Save Image / Save Raw / Save Multiple | `cameraModels`, `channelName`, `type`, `path` |
 | 25 | `%s.show.imageDisplay` | Selecting a virtual channel / Show Image | `cameraModel`, `channelName`, `virtualChannel` |
 | 26 | `%s.image.refresh` | Refresh Image (Single streaming mode) | `cameraModel`, `channelName` |
@@ -78,7 +78,8 @@ shows the message.
 
 **For now** (December 2026) the backend writes one shared memory, the existing `[image] shared_memory`: after
 the selection Vision Studio sends `%s.show.imageDisplay` for the first chosen channel and shows that memory in its
-tile. **Planned:** the backend writes each chosen channel to a shared memory of its own, named
+tile. **Show live here** on another tile, or opening a channel in the viewer, sends `%s.show.imageDisplay` for
+that channel. **Planned:** the backend writes each chosen channel to a shared memory of its own, named
 `<[image] shared_memory>_<cameraModel>_<channel>` (default `Local\SharedImageMemory_sample_front`), in the same
 layout as the Image Display memory: 32-bit `0xAARRGGBB` pixels, no header. Width and height come from the tester
 configuration of the channel's first virtual channel, as for Image Display.
@@ -358,7 +359,7 @@ All of these except Send file use the same payload:
 
 ---
 
-## 9. Camera Flashing (toolbar, Run mode only)
+## 9. Camera Flashing (File menu, Run mode only)
 
 The steps run in this order; each one lights up when done:
 

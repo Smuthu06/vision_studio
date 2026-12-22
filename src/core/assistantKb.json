@@ -825,7 +825,7 @@
    "id": "camera-power",
    "title": "Switch the camera power on or off",
    "category": "Run mode",
-   "summary": "Each channel can power the camera on or off with one switch.",
+   "summary": "Each channel with PoC Mode Internal can power the camera on or off with one switch.",
    "steps": [
     {
      "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
@@ -841,7 +841,7 @@
      }
     },
     {
-     "text": "In **Camera power**, click the switch: on sends power enable, off sends power disable. **Response** shows the backend's answer.",
+     "text": "In **Camera power**, click the switch: on sends power enable, off sends power disable. **Response** shows the backend's answer. The switch works only when the channel's **PoC Mode** is **Internal**; otherwise it is disabled.",
      "go": {
       "node": "testerChannel",
       "page": "status",
@@ -1921,7 +1921,7 @@
      }
     },
     {
-     "text": "Press **Camera Flashing** in the toolbar.",
+     "text": "Open the **File** menu and choose **Camera Flashing…**.",
      "go": {
       "open": "flash"
      }

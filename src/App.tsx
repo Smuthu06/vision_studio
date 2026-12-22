@@ -22,7 +22,7 @@ import { StartScreen } from "./ui/StartScreen";
 import { readReply, type BackendEntry } from "./ui/BackendLog";
 import {
   COMMAND_TITLE, NOT_YET, i2cPath, newCameraRun, newChannelRun, noLive, type CameraRun, type ChannelRun, type LiveFrames, type PulseRun,
-  type RunCommand, type RunPage, LockedConfig,
+  type RunCommand, type RunPage,
 } from "./ui/RunPanels";
 import { FRAME_SIGNALS, LOG_TITLE, QUERY_TOPIC, buildQuery, frameQuery, parseQueryReply, queryPayload, type LogKind } from "./core/measurements";
 import { DEFAULT_FOLDER, newVcRun, type VcRun } from "./ui/VcPanels";
@@ -1034,7 +1034,9 @@ function Studio() {
           const reply = await command(title, TOPIC.sendI2c,
             sendI2cPayload(camName, chName(node), { operation: t.operation, slave: t.slave, mode: t.mode, data: t.input, count: t.bytes }));
           if (!reply) { patch({ response: "No reply from the backend" }); break; }
-          patch({ response: reply.ok ? i2cResponseText(reply) ?? reply.message : `Refused: ${reply.message}` });
+          const text = reply.ok ? i2cResponseText(reply) ?? reply.message : `Refused: ${reply.message}`;
+          // a Write returns no data: say it was written
+          patch({ response: reply.ok && t.operation === "Write" && (text === "(no data)" || !text) ? "Completed · written" : text });
           break;
         }
         case "saveImage": case "saveRaw": case "saveMultiple": {
@@ -1507,7 +1509,7 @@ function Studio() {
       for (const n of idx.path(node)) expand(n.id);
       select(node.id);
       // while running, nodes and their pages are in Open bench › Classic (the Cockpit has no tree)
-      if (runMode) { setPicker(null); setWorkspace("bench"); setBenchView("classic"); }
+      if (runMode) { setPicker(null); setBenchView("classic"); }
       if (go.page) {
         if (!runMode) return `Selected ${nodeLabel(node)}. This page appears in Run mode: press Start first.`;
         setRunPages((m) => ({ ...m, [want]: go.page }));
@@ -1517,20 +1519,22 @@ function Studio() {
   };
 
 
-  // ---- Open bench: workspaces, the camera wall and its channel picker ------------------------------
+  // ---- Open bench: the camera wall and its channel picker -----------------------------------------
   // Start opens Open bench and asks which channels to watch (max 4, any camera models); the choice
-  // goes to the backend as vision.channel.selection and each channel is read from its own shared
-  // memory. Cockpit (the wall) and Classic (the tree and its Run pages) are one click apart.
-  const [workspace, setWorkspace] = useState<"configure" | "bench">("configure");
+  // goes to the backend as vision.channel.selection. The live image is the backend's one shared
+  // memory for now (see Cockpit.tsx). Cockpit (the wall) and Classic (tree and Run pages) are one click apart.
   const [benchView, setBenchView] = useState<"cockpit" | "classic">(() => (storage.get("vision-studio.benchView") === "classic" ? "classic" : "cockpit"));
   useEffect(() => { storage.set("vision-studio.benchView", benchView); }, [benchView]);
   const [wall, setWall] = useState<string[]>([]);            // what the backend was last told
   const [wallSel, setWallSel] = useState<string | null>(null);
+  const [liveKey, setLiveKey] = useState<string | null>(null);     // the channel in the backend's one shared memory
+  const [viewerKey, setViewerKey] = useState<string | null>(null); // the channel open in the image viewer
   const [picker, setPicker] = useState<{ first: boolean; initial: string[]; remember: boolean } | null>(null);
   const [pickerBusy, setPickerBusy] = useState(false);
   const [pickerError, setPickerError] = useState("");
   const beforeRun = useRef<{ guide: boolean; details: boolean } | null>(null);
-  const benchShown = runMode && workspace === "bench";
+  // while running, the bench is what is shown (the configuration can't change until Stop)
+  const benchShown = runMode;
 
   /** The channels of the running tester, per camera model, for the picker and the wall. */
   const wallChoices = useMemo(() => {
@@ -1557,9 +1561,10 @@ function Studio() {
     beforeRun.current = { guide: guideOpen, details: detailsOpen };
     setGuideOpen(false);
     setDetailsOpen(false);
-    setWorkspace("bench");
     setWall([]);
     setWallSel(null);
+    setLiveKey(null);
+    setViewerKey(null);
     openPicker(true);
   }
   // back to editing: the build guide and Details come back as they were before Start
@@ -1567,10 +1572,11 @@ function Studio() {
   useEffect(() => {
     if (prevRun.current !== "idle" && run === "idle") {
       if (beforeRun.current) { setGuideOpen(beforeRun.current.guide); setDetailsOpen(beforeRun.current.details); beforeRun.current = null; }
-      setWorkspace("configure");
       setPicker(null);
       setWall([]);
       setWallSel(null);
+      setLiveKey(null);
+      setViewerKey(null);
     }
     prevRun.current = run;
   }, [run]);
@@ -1595,13 +1601,23 @@ function Studio() {
     setWall(sel);
     setWallSel((k) => (k && sel.includes(k) ? k : sel[0] ?? null));
     setPicker(null);
-    setWorkspace("bench");
     setBenchView("cockpit");
     // the backend writes one shared memory (the existing name) for the virtual channel shown with
     // vision.show.imageDisplay: switch it to the first channel of the wall, as Classic does on select
-    const first = sel[0] && wallChoices.flatMap((g) => g.channels).find((c) => c.key === sel[0]);
-    const vc = first ? first.node.children.find((v) => v.type === "testerVc") : undefined;
-    if (vc && !multipleDisplayOn(vc, idx, catalog)) void runCommand(vc, "showImage");
+    const keep = liveKey && sel.includes(liveKey) ? liveKey : sel[0] ?? null;
+    if (viewerKey && !sel.includes(viewerKey)) setViewerKey(null);
+    if (keep && keep !== liveKey) {
+      const first = keep && wallChoices.flatMap((g) => g.channels).find((c) => c.key === keep);
+      const vc = first ? first.node.children.find((v) => v.type === "testerVc") : undefined;
+      if (vc && !multipleDisplayOn(vc, idx, catalog)) void runCommand(vc, "showImage");
+    }
+    setLiveKey(keep);
+  };
+  /** Shows a channel in the backend's one shared memory (vision.show.imageDisplay for its first VC). */
+  const makeLive = (ch: WallChannel) => {
+    if (ch.key === liveKey) return;
+    setLiveKey(ch.key);
+    if (ch.vc && !multipleDisplayOn(ch.vc, idx, catalog)) void runCommand(ch.vc, "showImage");
   };
   const pickerModels: PickerModel[] = wallChoices.map((g) => ({
     name: g.name, mode: g.mode,
@@ -1613,7 +1629,7 @@ function Studio() {
       const c = g.channels.find((x) => x.key === key);
       if (!c) continue;
       const vc = c.node.children.find((v) => v.type === "testerVc") ?? null;
-      return [{ key, cameraModel: g.name, channel: c.channel, label: nodeLabel(c.node), node: c.node, vc,
+      return [{ key, cameraModel: g.name, channel: c.channel, label: nodeLabel(c.node), node: c.node, vc, poc: String(c.node.params.pocMode ?? ""),
         sizes: vc ? vcSizes(vc) : [], live: live[g.cam.id]?.channels[c.channel] }];
     }
     return [];
@@ -1631,14 +1647,6 @@ function Studio() {
       {/* ------------------------------------------------ toolbar */}
       <header className="toolbar">
         <div className="brand" data-testid="brand"><AppLogo size={26} /><div><b>{brand.name}</b>{brand.subtitle && <span>{brand.subtitle}</span>}</div></div>
-        {hasDoc && kind === "tester" && (
-          <nav className="ws-tabs" aria-label="Workspace" data-testid="workspaces">
-            <button type="button" className={`ws-tab ${benchShown ? "" : "on"}`} aria-current={benchShown ? undefined : "page"}
-              onClick={() => setWorkspace("configure")} title={runMode ? "The configuration (locked while running)" : "Edit the tester configuration"}>Configure</button>
-            <button type="button" className={`ws-tab ${benchShown ? "on" : ""}`} aria-current={benchShown ? "page" : undefined} disabled={!runMode}
-              onClick={() => setWorkspace("bench")} title={runMode ? "Watch and control the bench" : "Press Start to open the bench"} data-testid="ws-bench">Open bench</button>
-          </nav>
-        )}
         <div className="tb-group">
           <button className="tb" id="file-menu-btn" aria-haspopup="menu" onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
@@ -1657,6 +1665,10 @@ function Studio() {
               { label: "Close", icon: "close", disabled: !hasDoc, hint: "Back to the start screen", onSelect: () => void closeDoc() },
               { kind: "separator" },
               { label: "Validate", icon: "check", shortcut: "F5", disabled: !hasDoc, hint: "Check the whole configuration", onSelect: validate },
+              { label: "Camera Flashing…", icon: "flash", disabled: run !== "running",
+                hint: run === "running" ? "Initialize the SerDes, flash the boot loader, erase the flash memory, flash the firmware"
+                  : canRun ? "Available after Start (the backend needs the tester)" : "Needs a tester configuration – open a tester and press Start",
+                onSelect: () => setFlashOpen(true) },
               { kind: "separator" },
               { label: "Convert Sheet to Project…", icon: "list", hint: "Camera Config Sheet (.xlsx or Google Sheets link) → new project", onSelect: () => setSheetOpen(true) },
               { label: "Config Manager…", icon: "globe", hint: "Shared configuration store: import, upload, versions", onSelect: () => setCmOpen(true) },
@@ -1686,9 +1698,6 @@ function Studio() {
           </div>
         )}
         <div className="tb-group">
-          <TB icon="flash" label="Camera Flashing" onClick={() => setFlashOpen(true)} disabled={run !== "running"}
-            title={run === "running" ? "Camera Flashing: initialize the SerDes, flash the boot loader, erase the flash memory and flash the firmware"
-              : canRun ? "Camera Flashing is available after Start (the backend needs the tester)" : "Camera Flashing needs a tester configuration – open a tester and press Start"} />
           {run === "idle"
             ? <TB icon="play" label="Start" onClick={() => void start()} disabled={!canRun} accent={canRun}
                 title={canRun ? `Start: send the tester configuration to the vision backend (${wireSubject(NATS_LOAD_TESTER, nats?.topic)}${nats ? ` on ${nats.url}` : ""})`
@@ -1758,7 +1767,13 @@ function Studio() {
       {benchShown && benchView === "cockpit" ? (
         <div className="main main-cockpit">
           <Cockpit channels={wallChannels} now={now} selectedKey={inspected?.key ?? null} onSelect={setWallSel} onPick={() => openPicker(false)}
-            onClassic={openClassic}
+            onClassic={openClassic} liveKey={liveKey} onLive={makeLive}
+            viewer={{ key: viewerKey,
+              onOpen: (ch) => { makeLive(ch); setWallSel(ch.key); setViewerKey(ch.key); },
+              onClose: () => setViewerKey(null),
+              onSave: (ch, kind) => { if (ch.vc) void runCommand(ch.vc, kind); },
+              saving: (ch) => !!ch.vc && (busy.has(busyKey(ch.vc, "saveImage")) || busy.has(busyKey(ch.vc, "saveRaw"))),
+              message: (ch) => (ch.vc ? vcRun(ch.vc.id).imageMessage : "") }}
             inspector={inspected ? { ch: inspected, state: channelRun(inspected.node.id), onState: (p) => onChannel(inspected.node.id, p),
               cmd: { onCommand: (c) => void runCommand(inspected.node, c), busy: (c) => busy.has(busyKey(inspected.node, c)) } } : null} />
         </div>
@@ -1781,12 +1796,6 @@ function Studio() {
         }}
           onChangeCapture={(e) => markTouched((e.target as HTMLElement).id ?? "")}
           onBlurCapture={(e) => markTouched((e.target as HTMLElement).id ?? "")}>
-          {runMode && !benchShown ? (
-            <LockedConfig>
-              <Editor node={selected} idx={idx} issues={byNode.get(selected.id) ?? []} mutate={mutate} onNodeMenu={(n, x, y) => openContext(n, x, y)}
-                onSelect={select} focus={focus} toast={toast} detailsOpen={detailsOpen} catalog={catalog} />
-            </LockedConfig>
-          ) :
           <Editor node={selected} idx={idx} issues={byNode.get(selected.id) ?? []} mutate={mutate} onNodeMenu={(n, x, y) => openContext(n, x, y)}
             onSelect={select} focus={focus} toast={toast} detailsOpen={detailsOpen} catalog={catalog}
             run={runMode ? { page: (t) => runPages[t], onPage: (t, p) => setRunPages((m) => ({ ...m, [t]: p })),
@@ -1797,7 +1806,7 @@ function Studio() {
               fault: (id) => faultRuns[id] ?? newFaultRun(), onFault, setFault: (n, on) => void setFault(n, on), faultsOf,
               camera: cameraRun, channel: channelRun, live: (id) => live[id] ?? noLive(), now, onChannel, onPulse,
               onCommand: (n, c) => void runCommand(n, c), busy: (n, c) => busy.has(busyKey(n, c)),
-              i2cFiles: testerCtx?.i2cFiles ?? null, i2cDir: testerCtx?.dirs.i2c } : undefined} />}
+              i2cFiles: testerCtx?.i2cFiles ?? null, i2cDir: testerCtx?.dirs.i2c } : undefined} />
         </main>
         {detailsOpen && (
           <DetailsPane node={selected} idx={idx} issues={byNode.get(selected.id) ?? []} active={activeInput} catalog={catalog}

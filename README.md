@@ -408,7 +408,7 @@ shared_memory = Local\SharedImageMemory   ; live image of Run mode › virtual c
   workers not active*, *not running* (`application_active` false) or *no reply*. The Backend tab
   lists manual checks and changes only. (Web mode answers a failed NATS request with HTTP 200
   and `{kind, message}`, so the browser console stays clean while no backend runs.)
-* **Camera Flashing** (toolbar; **Validate** moved to *File*, F5 still works): a modal window,
+* **Camera Flashing** (*File* menu, next to **Validate**; F5 still validates): a modal window,
   enabled only while running (after Start).
 
   | Control | Subject | Payload |
@@ -538,7 +538,8 @@ WebSocket port. `npm run dev` does the same with the `nats` npm client.
 
 ### Open bench: the camera wall after Start
 
-Start now opens **Open bench**, the run workspace, next to **Configure** in the toolbar:
+Start now opens **Open bench**, the run workspace. The configuration cannot change while running, so there is
+no Configure tab: Stop returns to editing.
 
 * **Channel picker:** first it asks which channels to watch – at most 4, from any camera models. A preview
   shows the screen: 1 channel fills it, 2 sit side by side, 3 or 4 use a 2 × 2 grid (with 3, the fourth tile
@@ -546,16 +547,24 @@ Start now opens **Open bench**, the run workspace, next to **Configure** in the 
   (`{"cameraModel": "sample", "channels": ["front", "rear"]}`; `[]` for a camera model that dropped out).
   *Remember for this tester* keeps the choice on this PC. **Show channels** opens it again; **Not now** skips it.
 * **Cockpit:** the chosen channels with fps, size, bit rate and dropped frames. **Live image:** the backend
-  still writes one shared memory, `[image] shared_memory` (default `Local\SharedImageMemory`), so the first
-  channel's tile shows it live (Open bench switches the backend to that channel with `vision.show.imageDisplay`)
-  and the other tiles say so; choose one channel for the full-screen live view. The per-channel name
+  still writes one shared memory, `[image] shared_memory` (default `Local\SharedImageMemory`), so one tile is
+  live: the first chosen channel, or the one picked with **Show live here** on another tile or opened in the
+  viewer (Open bench switches the backend to it with `vision.show.imageDisplay`). Choose one channel for the
+  full-screen live view. The per-channel name
   `<[image] shared_memory>_<cameraModel>_<channel>` is agreed and the readers support it; it is switched off in
-  `src/ui/Cockpit.tsx` until the backend writes it. Click a
-  tile for its controls: power switch, voltage and current (every 10 s), first valid frame, Connect, and
-  **Image Display** / **All controls**, which open that channel in Classic.
+  `src/ui/Cockpit.tsx` until the backend writes it. Click a tile for its side panel:
+  * **Frame info** per virtual channel: FPS, width, height, frame counter, bit rate, dropped frames.
+  * **Camera power** switch – only for a channel with *PoC Mode* **Internal** (otherwise the bench does not
+    switch the camera power; in Classic the switch is disabled with the reason). Voltage and current, every 10 s.
+  * First valid frame, Connect.
+  * **I2C** Read or Write (`vision.channel.sendI2C`): slave address, 8/16-bit register, data, bytes to read.
+  * **Open viewer** (or double-click the tile) and **All controls** (that channel in Classic).
+* **Viewer:** one channel full size with zoom, pan, pixel readout and 1:1; overlays **Thirds grid**, **Clipping**
+  (red = clipped, blue = crushed) and **Focus peaking**; an RGB histogram and live quality (exposure, contrast,
+  clipped and crushed pixels, sharpness, frozen-frame check), measured on the 8-bit image shown; **Save Image**
+  and **Save RAW**. **Camera wall** goes back.
 * **Classic:** the tree and the Run pages of every node, as before. Cockpit and Classic are one click apart
   in the toolbar; the last one used is remembered.
-* **Configure** while running shows the configuration, locked.
 * On Start the build guide and the Details pane are hidden; Stop brings them back as they were.
 * Run pages open on their first working page; **Configuration** (locked) is the last tab.
 * **Camera power** is a switch (on = `powerEnable`, off = `powerDisable`). **Every 10 s** reads voltage and
