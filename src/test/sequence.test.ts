@@ -208,11 +208,11 @@ describe("SequenceRunner", () => {
   it("times a slow step out", async () => {
     const exec: SeqExec = {
       request: () => new Promise(() => undefined), frameInfo: () => undefined, vcs: () => [], fault: () => undefined, fusaRule: () => undefined,
-      prompt: async () => "pass", sleep: abortableSleep, now: () => Date.now(),
+      prompt: async () => "pass", sleep: async () => undefined, now: () => Date.now(),
     };
     const { seq } = parseSequence(seqText([{ id: "p", feature: "HardwareControl", timeoutMs: 30, params: { cameraModel: "${cam}", channel: "${ch}", action: "powerOn" } }]), TESTER);
     const result = await new SequenceRunner(seq!, exec, { onChange: () => undefined }, "sample").start();
-    expect(result.steps[0]).toMatchObject({ status: "error", message: "Timed out after 0.03 s" });
+    expect(result.steps[0]).toMatchObject({ status: "error", message: "Timed out after 0.03 s: no answer from the backend" });
     expect(result.verdict).toBe("error");
   });
 });
@@ -321,5 +321,32 @@ describe("monitoring, embedded line, faults and FuSa", () => {
     expect(sent[0].subject).toBe("vision.show.imageDisplay");
     expect(res.steps[0]).toMatchObject({ status: "error", message: "Timed out after 0.02 s" });
     expect(closed).toBe(true);
+  });
+});
+
+describe("a step's timeout and a slow backend", () => {
+  const snap = { id: "s", feature: "SnapImage", timeoutMs: 20, params: { ...T, format: "BMP" } };
+  it("waits for the late answer, says that it was only slow and keeps the file", async () => {
+    const order: string[] = [];
+    const { exec } = fakeExec();
+    const slow: SeqExec = { ...exec, now: () => Date.now(), sleep: abortableSleep, request: async (_t, subject) => {
+      order.push(`> ${subject}`);
+      if (subject.endsWith("frameGrab")) await new Promise((r) => setTimeout(r, 60));
+      order.push(`< ${subject}`);
+      return readCommandReply(JSON.stringify({ status: 200, data: { data: [{ channel: "Front", path: "c:\\log\\a.bmp" }] } }));
+    } };
+    const { seq, problems } = parseSequence(seqText([snap, { id: "p", feature: "HardwareControl", params: { ...T, action: "powerOff" } }], { onStepFail: "continue" }), FAULTY);
+    expect(problems).toMatchObject([{ level: "warning", message: expect.stringMatching(/probably too short/) }]);
+    const res = await new SequenceRunner(seq!, slow, { onChange: () => undefined }, "sample").start();
+    expect(res.steps[0].status).toBe("error");
+    expect(res.steps[0].message).toMatch(/^Too slow: the backend did it .*Timeout is 0.02 s/);
+    expect(res.steps[0].files).toEqual(["c:\\log\\a.bmp"]);
+    expect(res.steps[1].status).toBe("passed");
+    // the next request only after the slow one has ended
+    expect(order).toEqual(["> vision.channel.frameGrab", "< vision.channel.frameGrab", "> vision.channel.powerDisable", "< vision.channel.powerDisable"]);
+  });
+  it("refuses a timeout shorter than the step itself", () => {
+    const { problems } = parseSequence(seqText([{ id: "f", feature: "FrameAnalysis", timeoutMs: 1000, params: T }, { id: "w", feature: "Wait", timeoutMs: 500, params: { ms: 100 } }]), FAULTY);
+    expect(problems.map((p) => [p.path, p.level])).toEqual([["steps[0] (f)", "error"]]);
   });
 });

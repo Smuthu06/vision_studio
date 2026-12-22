@@ -10,7 +10,7 @@ import { FEATURES, RESULT_KIND, parseSequence, type Feature, type Problem, type 
 import {
   SequenceRunner, abortableSleep, counts, type PromptAnswer, type RunResult, type SeqExec, type StepResult, type StepStatus,
 } from "../core/sequenceEngine";
-import type { CommandReply, FrameRow } from "../core/vision";
+import { wireSubject, type CommandReply, type FrameRow } from "../core/vision";
 import type { Json } from "../core/schema";
 import { saveFile } from "../platform";
 import { Icon, type UiIconName } from "./icons";
@@ -53,13 +53,15 @@ const stamp = (t: number) => {
 };
 const secs = (a: number | null, b: number | null) => (a === null || b === null ? "" : `${((b - a) / 1000).toFixed(1)} s`);
 
-export function SequencePage({ bench, hidden, onRunning, toast, file, onOpen, onNew, onEdit }: {
+export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onOpen, onNew, onEdit }: {
   bench: SequenceBench;
   hidden: boolean;
   onRunning: (running: boolean) => void;
   toast: (text: string, kind?: "info" | "error") => void;
   /** the opened sequence (App: from the sequence folder, another folder, or the editor) */
   file: SequenceFile | null;
+  /** the topic prefix of the INI, for the request names */
+  topic?: string;
   onOpen: () => void;
   onNew: () => void;
   onEdit: () => void;
@@ -267,7 +269,7 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, onOpen, on
                     <summary>Step definition</summary>
                     <dl>
                       <dt>Feature</dt><dd>{FEATURES[def.feature].label} – {FEATURES[def.feature].summary}</dd>
-                      {FEATURES[def.feature].subjects.length > 0 && <><dt>Requests</dt><dd className="mono small">{FEATURES[def.feature].subjects.join(", ")}</dd></>}
+                      {FEATURES[def.feature].subjects.length > 0 && <><dt>Requests</dt><dd className="mono small">{FEATURES[def.feature].subjects.map((s) => wireSubject(s, topic)).join(", ")}</dd></>}
                       <dt>Parameters</dt><dd><code>{JSON.stringify(def.params)}</code></dd>
                       {Object.keys(def.expected).length > 0 && <><dt>Expected</dt><dd><code>{JSON.stringify(def.expected)}</code></dd></>}
                       <dt>On failure</dt><dd>{def.retries ? `${def.retries} retr${def.retries > 1 ? "ies" : "y"}, then ` : ""}{(def.onFail ?? seq?.onStepFail) === "continue" ? "continue" : "stop the sequence"}{def.timeoutMs ? ` · timeout ${def.timeoutMs / 1000} s` : ""}</dd>

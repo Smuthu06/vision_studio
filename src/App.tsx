@@ -1928,7 +1928,7 @@ function Studio() {
       ) : <>
       {benchShown && (
         <div className="main main-seq" hidden={benchView !== "sequence"}>
-          <SequencePage bench={seqBench} hidden={benchView !== "sequence"} onRunning={setSeqRunning} toast={toast}
+          <SequencePage bench={seqBench} hidden={benchView !== "sequence"} onRunning={setSeqRunning} toast={toast} topic={nats?.topic}
             file={seqFile} onOpen={() => void openSequence(true)}
             onNew={() => void editSequence(newSequence(testerShape, "smoke"), null, false, true)}
             onEdit={() => {
@@ -2031,7 +2031,7 @@ function Studio() {
       {cmOpen && <ConfigManagerDialog onClose={() => setCmOpen(false)}
         onImported={() => { for (const k of ["project", "tester", "sequence", "bitfile", "datalogger", "i2c"] as const) void refreshFolder(k); }} />}
       {seqEdit && <SequenceEditor key={`${seqEdit.forBench}-${seqEditKey(seqEdit.doc)}`} initial={seqEdit.doc} fileName={seqEdit.name} testerFile={seqEdit.testerFile} tester={seqEdit.tester}
-        testerFiles={seqEdit.testerFiles} loadTester={loadTesterShape} onSave={saveSequence} onClose={() => setSeqEdit(null)} handle={seqHandle} />}
+        testerFiles={seqEdit.testerFiles} loadTester={loadTesterShape} topic={nats?.topic} onSave={saveSequence} onClose={() => setSeqEdit(null)} handle={seqHandle} />}
       {seqNew && <NewSequenceDialog testerFiles={seqNew.files} onCreate={(f, t) => void createSequence(f, t)} onCancel={() => setSeqNew(null)} />}
       {seqOpen && <OpenDialog listing={seqOpen.listing} current={seqOpen.forBench ? seqFile?.name ?? null : null} title={seqOpen.forBench ? "Open a sequence to run" : "Open sequence"} onClose={() => setSeqOpen(null)}
         onOpen={(n) => { const o = seqOpen; setSeqOpen(null); void openNamedSequence(n, o.forBench); }}

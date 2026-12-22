@@ -80,6 +80,7 @@ export interface SeqExec {
 
 class Aborted extends Error { constructor() { super("Aborted"); } }
 class Failed extends Error {}
+class TimedOut extends Error {}
 
 /** Sleeps in small slices so Pause and Abort act quickly. */
 export function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
@@ -105,6 +106,8 @@ export class SequenceRunner {
   private paused = false;
   private resumeWait: (() => void) | null = null;
   private aborted = false;
+  /** the request that is waiting for its answer, and when it was sent */
+  private inFlight: { reply: Promise<CommandReply | null>; since: number } | null = null;
   /** faults this run switched on (or tried to) and has not switched off */
   private activeFaults = new Map<string, { cameraModel: string; type: "embeddedLine" | "i2c"; fault: string }>();
 
@@ -198,6 +201,11 @@ export class SequenceRunner {
         if (e instanceof Aborted || signal.aborted) { r.status = "aborted"; r.message = "Aborted"; break; }
         r.status = e instanceof Failed ? "failed" : "error";
         r.message = (e as Error).message;
+        if (e instanceof TimedOut) {
+          cancel();
+          await this.lateAnswer(step, r, signal);
+          if (signal.aborted) { r.status = "aborted"; r.message = "Aborted"; break; }
+        }
       } finally {
         signal.removeEventListener("abort", cancel);
         cancel();
@@ -207,6 +215,26 @@ export class SequenceRunner {
     }
     r.endedAt = this.exec.now();
     this.emit();
+  }
+
+  /**
+   * The step's Timeout has passed while the backend still works on a request. Wait for that answer before the next
+   * step (the backend is busy until then) and say what became of it: a request that was only slow is not a refused one.
+   */
+  private async lateAnswer(step: SeqStep, r: StepResult, signal: AbortSignal) {
+    const f = this.inFlight;
+    if (!f) return;
+    r.message += " – waiting for the backend to finish…";
+    this.emit();
+    const reply = await Promise.race([f.reply.catch(() => null), this.exec.sleep(LATE_MS, signal).then(() => null, () => null)]);
+    this.inFlight = null;
+    const limit = `${(step.timeoutMs ?? 0) / 1000} s`;
+    if (!reply) { r.message = `Timed out after ${limit}: no answer from the backend`; return; }
+    const took = `${round((this.exec.now() - f.since) / 1000, 1)} s`;
+    if (reply.ok) r.files = replyPaths(reply);
+    r.message = reply.ok
+      ? `Too slow: the backend did it (${reply.message}), but answered after ${took} and this step's Timeout is ${limit}. Raise the Timeout or leave it empty`
+      : `Timed out after ${limit}; the backend answered after ${took}: ${reply.message}`;
   }
 
   private check(r: StepResult, step: SeqStep, name: string, value: number | string | null, always = true) {
@@ -219,8 +247,11 @@ export class SequenceRunner {
   /** One request; throws without a reply, and when the step was cancelled meanwhile. */
   private async ask1(signal: AbortSignal, title: string, subject: string, payload: unknown): Promise<CommandReply> {
     if (signal.aborted) throw new Aborted();
-    const reply = await this.exec.request(title, subject, payload);
-    if (signal.aborted) throw new Aborted();
+    const sent = this.exec.request(title, subject, payload);
+    this.inFlight = { reply: sent, since: this.exec.now() };
+    const reply = await sent;
+    if (signal.aborted) throw new Aborted();   // the step has ended meanwhile: lateAnswer reports this one
+    this.inFlight = null;
     if (!reply) throw new Error("No reply from the backend");
     return reply;
   }
@@ -444,7 +475,7 @@ export class SequenceRunner {
 function withTimeout<T>(p: Promise<T>, ms: number | undefined, signal: AbortSignal): Promise<T> {
   if (!ms) return p;
   return new Promise<T>((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error(`Timed out after ${ms / 1000} s`)), ms);
+    const t = setTimeout(() => reject(new TimedOut(`Timed out after ${ms / 1000} s`)), ms);
     p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
     signal.addEventListener("abort", () => clearTimeout(t), { once: true });
   });
@@ -475,6 +506,8 @@ export function i2cBytes(reply: CommandReply): number[] | null {
   return bytes.length === resp.length ? bytes : null;
 }
 
+/** How long a late answer is waited for at most (the NATS timeout of the INI usually ends it earlier). */
+const LATE_MS = 30000;
 /** Rows read from the monitoring log for one step. */
 const LOG_ROWS = 5000;
 /** The reply as text again, for the parsers of the Run pages (pretty: the plain text when it is not an object). */

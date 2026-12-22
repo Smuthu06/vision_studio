@@ -14,6 +14,7 @@ import {
   changeFeature, docToText, duplicateStep, insertStep, makeStep, moveStep, problemRef, removeStep, renameVariable, resolved, sameRef,
   sequenceFileName, stepJson, updateStep, variableUses, type DocStep, type Section, type SeqDoc, type StepRef,
 } from "../core/sequenceDoc";
+import { wireSubject } from "../core/vision";
 import { Icon, type UiIconName } from "./icons";
 import { useOverlay } from "./overlays";
 
@@ -30,7 +31,7 @@ const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform
 const MOD = isMac ? "⌘" : "Ctrl+";
 const isStep = (s: Sel): s is StepRef => typeof s === "object";
 
-export function SequenceEditor({ initial, fileName, testerFile, tester: firstTester, testerFiles, loadTester, onSave, onClose, handle }: {
+export function SequenceEditor({ initial, fileName, testerFile, tester: firstTester, testerFiles, loadTester, topic, onSave, onClose, handle }: {
   initial: SeqDoc;
   /** null: not saved yet */
   fileName: string | null;
@@ -39,6 +40,8 @@ export function SequenceEditor({ initial, fileName, testerFile, tester: firstTes
   tester: TesterShape | null;
   testerFiles: string[];
   loadTester: (file: string) => Promise<TesterShape>;
+  /** the topic prefix of the INI, for the request names */
+  topic?: string;
   /** writes the file; null when it was not written */
   onSave: (doc: SeqDoc) => Promise<string | null>;
   onClose: () => void;
@@ -211,7 +214,7 @@ export function SequenceEditor({ initial, fileName, testerFile, tester: firstTes
         </main>
 
         <aside className="se-side">
-          {step ? <StepInfo step={step} /> : <div className="se-info"><h4>File</h4><code>{target}</code>
+          {step ? <StepInfo step={step} topic={topic} /> : <div className="se-info"><h4>File</h4><code>{target}</code>
             <p className="muted small">Saved in the sequence folder. The Config Manager can share it with other benches.</p></div>}
         </aside>
       </div>
@@ -427,7 +430,7 @@ function StepForm({ doc, at, step, tester, change, problems, actions }: {
           <Row label="On failure" id="se-onfail"><select id="se-onfail" className="inp sel" value={step.onFail ?? ""} onChange={(e) => set("onFail", e.target.value)}>
             <option value="">As the sequence ({doc.onStepFail === "continue" ? "continue" : "stop"})</option><option value="stop">Stop the sequence</option><option value="continue">Continue</option></select></Row>
           <Row label="Retries" id="se-retries"><Num id="se-retries" value={step.retries} onChange={(n) => set("retries", n)} placeholder="0" /></Row>
-          <Row label="Timeout (ms)" id="se-timeout" hint="Empty: no limit"><Num id="se-timeout" value={step.timeoutMs} onChange={(n) => set("timeoutMs", n)} placeholder="none" /></Row>
+          <Row label="Timeout (ms)" id="se-timeout" hint="Empty: no own limit. The step ends with an error when it takes longer"><Num id="se-timeout" value={step.timeoutMs} onChange={(n) => set("timeoutMs", n)} placeholder="none" /></Row>
           <Row label="Requirement ID" id="se-req"><input id="se-req" className="inp" value={step.requirementId ?? ""} onChange={(e) => set("requirementId", e.target.value)} /></Row>
           <Row label="Step ID" id="se-id" hint="Unique; used in the result file">
             <input id="se-id" className="inp" defaultValue={step.id ?? ""} key={String(step.id)} spellCheck={false} onBlur={(e) => { if (e.target.value.trim() !== (step.id ?? "")) set("id", e.target.value.trim()); }}
@@ -541,12 +544,12 @@ function VariablesForm({ doc, change }: { doc: SeqDoc; change: Change }) {
 }
 
 // ------------------------------------------------------------------------------ right
-function StepInfo({ step }: { step: DocStep }) {
+function StepInfo({ step, topic }: { step: DocStep; topic?: string }) {
   const f = step.feature && Object.hasOwn(FEATURES, step.feature) ? FEATURES[step.feature as Feature] : null;
   return (
     <div className="se-info">
       {f && <><h4>{f.label}</h4><p className="small">{f.summary}</p>
-        {f.subjects.length > 0 && <><h4>Requests</h4><ul className="se-subjects">{f.subjects.map((s) => <li key={s}><code>{s}</code></li>)}</ul></>}</>}
+        {f.subjects.length > 0 && <><h4>Requests</h4><ul className="se-subjects">{f.subjects.map((s) => <li key={s}><code>{wireSubject(s, topic)}</code></li>)}</ul></>}</>}
       <h4>This step in the file</h4>
       <pre className="se-json" data-testid="se-json">{JSON.stringify(stepJson(step), null, 2)}</pre>
     </div>

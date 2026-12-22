@@ -73,6 +73,26 @@ with sync_playwright() as p:
     assert f"{TOPIC}.show.imageDisplay" in subjects, subjects
     assert all(s.startswith(f"{TOPIC}.") for s in subjects), subjects
     page.screenshot(path=f"{OUT}/topic_prefix.png")
+
+    # Sequence view and editor: request names with the prefix of the INI, as they are sent
+    page.get_by_test_id("bench-view").get_by_role("radio", name="Sequence").click()
+    page.get_by_test_id("seq-new").click()
+    ed = page.get_by_test_id("sequence-editor")
+    ed.get_by_test_id("se-step-snap").click()
+    assert ed.locator(".se-subjects").inner_text() == f"{TOPIC}.channel.frameGrab", ed.locator(".se-subjects").inner_text()
+    ed.locator("#se-timeout").fill("1000")
+    assert "probably too short" in ed.get_by_test_id("se-problems").inner_text()
+    ed.locator("#se-timeout").fill("")
+    ed.get_by_test_id("se-step-stream").click()
+    assert ed.locator(".se-subjects").inner_text().startswith(f"{TOPIC}.frameInfo."), ed.locator(".se-subjects").inner_text()
+    ed.get_by_test_id("se-save").click()
+    page.wait_for_function("() => document.querySelector('[data-testid=se-save]').disabled")
+    ed.get_by_test_id("se-close").click()
+    sp = page.get_by_test_id("sequence-page")
+    sp.get_by_test_id("seq-step-snap").click()
+    sp.get_by_text("Step definition").click()
+    text = sp.get_by_test_id("seq-detail").inner_text()
+    assert f"{TOPIC}.channel.frameGrab" in text and "vision." not in text, text
     b.close()
 
 assert not errors, errors

@@ -79,7 +79,7 @@ measurements and limits.
 | `params` | object | per feature |
 | `expected` | object | result name → limit `{ "min", "max", "equals" }`; a bare value means `equals` |
 | `uiView` | `{ "prompt", "timeoutMs" }` | operator check; no answer within `timeoutMs` = **skipped** (not passed, does not fail the run) |
-| `timeoutMs` | optional | the step fails with an error after this time |
+| `timeoutMs` | optional | the step ends with an error when it takes longer, even if the backend finishes the request later (the message then says so). Leave it out for no own limit; saving an image can take several seconds |
 | `retries` | default 0 | a failed step is tried again |
 | `onFail` | `"stop"` / `"continue"` | overrides `onStepFail` |
 | `disabled` | `true` | listed, not run |

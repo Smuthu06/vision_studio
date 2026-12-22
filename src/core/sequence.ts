@@ -265,6 +265,8 @@ export const FEATURES: Record<Feature, FeatureSpec> = {
   },
 };
 
+/** a frame grab took 2.5 s on a real bench */
+const SNAP_MS = 5000;
 /** The results a step with these parameters can check. */
 export const checksFor = (feature: Feature, p: Params): string[] => FEATURES[feature].checksFor?.(p) ?? Object.keys(FEATURES[feature].checks);
 
@@ -418,11 +420,19 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
       } : undefined;
       if (s.onFail !== undefined && s.onFail !== "continue" && s.onFail !== "stop") err(where, "onFail is \"continue\" or \"stop\"");
 
+      const timeoutMs = num("timeoutMs");
+      if (timeoutMs) {
+        const lasts = feature === "Wait" ? params.ms : feature === "FrameAnalysis" ? params.durationMs ?? 5000
+          : feature === "I2CMonitoring" && isCheck(params) ? params.durationMs ?? 10000 : 0;
+        if (isNum(lasts) && lasts >= timeoutMs) err(where, `timeoutMs (${timeoutMs}) must be longer than the step itself (${lasts} ms)`);
+        if (feature === "SnapImage" && timeoutMs < SNAP_MS) warn(where, `Saving an image takes the backend some seconds: a Timeout of ${timeoutMs / 1000} s is probably too short (${SNAP_MS / 1000} s or more, or none)`);
+      }
+
       const step: SeqStep = {
         id, title: String(s.title ?? "") || `${spec.label} ${i + 1}`, feature: feature as Feature,
         intent: typeof s.intent === "string" ? s.intent : undefined,
         requirementId: s.requirementId === undefined ? undefined : String(s.requirementId),
-        params, expected, uiView, timeoutMs: num("timeoutMs"), retries: num("retries") ?? 0,
+        params, expected, uiView, timeoutMs, retries: num("retries") ?? 0,
         onFail: s.onFail === "continue" || s.onFail === "stop" ? s.onFail : undefined,
         disabled: s.disabled === true,
       };
