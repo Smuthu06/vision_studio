@@ -4,7 +4,7 @@
  *   Import     browse the store (Project Code › Project Name › Host Name › Version › Configuration),
  *              read the version's Readme, import its files into this PC's configuration folders.
  *   Upload     Project Code, Project Name, Host Name, Description, Version + the project, tester,
- *              I2C (and optional FPGA bit) files + Readme → a new version in the store.
+ *              I2C (and optional FPGA bit and test sequence) files + Readme → a new version in the store.
  *   Passwords  the Super user and Admin passwords (kept hashed in the store's Users folder).
  *
  * Roles (password at the bottom): none = User (browse, import) · Super user = + upload · Admin = + delete.
@@ -18,8 +18,8 @@ export interface CmNode { id: string; name: string; folder: boolean; size?: numb
 interface Status { account: string; root: { id: string; name: string; link?: string | null }; passwordsSet: boolean }
 type Role = "user" | "superuser" | "admin";
 type Tab = "import" | "upload" | "passwords";
-type Slot = "project" | "tester" | "i2c" | "bitfile";
-interface LocalFiles { project: string[]; tester: string[]; i2c: string[]; bitfile: string[]; projectDir?: string; testerDir?: string; i2cDir?: string; bitfileDir?: string }
+type Slot = "project" | "tester" | "i2c" | "bitfile" | "sequence";
+interface LocalFiles { project: string[]; tester: string[]; i2c: string[]; bitfile: string[]; sequence?: string[]; sequenceDir?: string; projectDir?: string; testerDir?: string; i2cDir?: string; bitfileDir?: string }
 interface PlanFile { name: string; type: string; path: string; folder?: string; exists: boolean; size?: number | null }
 interface ImportPlan { plan: PlanFile[]; skipped: { name: string; why: string }[]; folders: Record<string, string> }
 interface ImportResult { conflicts?: { name: string; type: string; path: string }[]; imported?: { name: string; type: string; path: string }[]; skipped?: { name: string; why: string }[] }
@@ -31,8 +31,9 @@ const SLOTS: { slot: Slot; label: string; required: boolean; ext: string[]; filt
   { slot: "tester", label: "Tester Configuration", required: true, ext: ["json"], filter: "Tester configuration (.json)" },
   { slot: "i2c", label: "I2C Configuration", required: true, ext: ["txt"], filter: "I2C configuration (.txt)" },
   { slot: "bitfile", label: "FPGA Bit file (Optional)", required: false, ext: ["lvbitx", "bit"], filter: "FPGA bit file (.lvbitx)" },
+  { slot: "sequence", label: "Test Sequence (Optional)", required: false, ext: ["json"], filter: "Test sequence (.sequence.json)" },
 ];
-const TYPE_LABEL: Record<string, string> = { project: "Project", tester: "Tester", i2c: "I2C", bitfile: "FPGA bit file" };
+const TYPE_LABEL: Record<string, string> = { project: "Project", tester: "Tester", i2c: "I2C", bitfile: "FPGA bit file", sequence: "Sequence" };
 
 const BAD_CHARS = /[/\\:*?"<>|\u0000-\u001f]/;
 export function nameProblem(label: string, v: string): string | null {
@@ -261,7 +262,7 @@ export function ConfigManagerDialog({ onClose, onImported }: { onClose: () => vo
                         title={role === "admin" ? "Move to the Drive trash" : "Only an Admin can delete – unlock with the Admin password"}>
                         <Icon name={busy === "delete" ? "spinner" : "trash"} size={15} className={busy === "delete" ? "spin" : undefined} />Delete</button>
                       <button className="btn btn-primary" onClick={() => void doImport()} disabled={!!busy || !importable} data-testid="cm-import"
-                        title={importable ? "Copy the files into this PC's project, tester, I2C and FPGA bit file folders" : "Choose a version first"}>
+                        title={importable ? "Copy the files into this PC's project, tester, sequence, I2C and FPGA bit file folders" : "Choose a version first"}>
                         <Icon name={busy === "import" ? "spinner" : "download"} size={15} className={busy === "import" ? "spin" : undefined} />Import</button>
                     </div>
                   </>}
@@ -338,7 +339,7 @@ function PlanBox({ p }: { p: ImportPlan | "loading" | { error: string } | undefi
   if ("error" in p) return <div className="cm-readme cm-error">{p.error}</div>;
   return (
     <div className="cm-plan" data-testid="cm-plan">
-      {p.plan.length === 0 ? <div className="muted">No project, tester, I2C or FPGA bit files in this version.</div> : (
+      {p.plan.length === 0 ? <div className="muted">No project, tester, sequence, I2C or FPGA bit files in this version.</div> : (
         <table className="cm-plan-table">
           <thead><tr><th>File</th><th>Type</th><th>Copied to (folder from the INI)</th></tr></thead>
           <tbody>
@@ -389,7 +390,7 @@ function UploadTab({ tree, role, password, busy, setBusy, setMessage, onUploaded
   setMessage: (m: { kind: "ok" | "error" | "info"; text: string } | null) => void; onUploaded: (path: string) => Promise<void>;
 }) {
   const [f, setF] = useState({ projectCode: "", projectName: "", hostName: "", description: "", version: "" });
-  const [files, setFiles] = useState<Record<Slot, string[]>>({ project: [""], tester: [""], i2c: [""], bitfile: [""] });
+  const [files, setFiles] = useState<Record<Slot, string[]>>({ project: [""], tester: [""], i2c: [""], bitfile: [""], sequence: [""] });
   const [readme, setReadme] = useState("");
   const [local, setLocal] = useState<LocalFiles | null>(null);
   const [tried, setTried] = useState(false);

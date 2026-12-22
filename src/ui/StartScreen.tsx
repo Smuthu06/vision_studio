@@ -2,6 +2,7 @@ import type { ProjectListing } from "../platform";
 import { AppLogo, Icon, NodeIcon } from "./icons";
 import { useBranding } from "../branding";
 
+type Kind = "project" | "tester" | "sequence";
 /**
  * Shown when no configuration is open (at start-up and after File › Close): nothing is created
  * until the user chooses to create or open a project or tester configuration.
@@ -9,16 +10,17 @@ import { useBranding } from "../branding";
 interface Props {
   project: ProjectListing | null | undefined;   // undefined = still loading, null = no folder access
   tester: ProjectListing | null | undefined;
-  onNew: (kind: "project" | "tester") => void;
-  onOpen: (kind: "project" | "tester") => void;
-  onOpenFile: (kind: "project" | "tester", name: string) => void;
+  sequence: ProjectListing | null | undefined;
+  onNew: (kind: Kind) => void;
+  onOpen: (kind: Kind) => void;
+  onOpenFile: (kind: Kind, name: string) => void;
   onSample: () => void;
 }
 
 const RECENT = 6;
 const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
 
-export function StartScreen({ project, tester, onNew, onOpen, onOpenFile, onSample }: Props) {
+export function StartScreen({ project, tester, sequence, onNew, onOpen, onOpenFile, onSample }: Props) {
   const brand = useBranding();
   return (
     <div className="start" data-testid="start-screen">
@@ -36,6 +38,9 @@ export function StartScreen({ project, tester, onNew, onOpen, onOpenFile, onSamp
         <Column kind="tester" title="Tester configuration" icon="tester" listing={tester}
           text="The bench set-up (modes, camera models, channels, bit files) for one project configuration."
           onNew={onNew} onOpen={onOpen} onOpenFile={onOpenFile} />
+        <Column kind="sequence" title="Test sequence" icon="fusa" listing={sequence}
+          text="The steps to run on a bench: power, measure, check frames and I2C, inject faults, ask the operator."
+          onNew={onNew} onOpen={onOpen} onOpenFile={onOpenFile} />
       </div>
       <button className="btn btn-ghost start-sample" onClick={onSample}><Icon name="sample" size={15} />Open the sample project</button>
     </div>
@@ -43,10 +48,10 @@ export function StartScreen({ project, tester, onNew, onOpen, onOpenFile, onSamp
 }
 
 function Column({ kind, title, icon, text, listing, onNew, onOpen, onOpenFile }: {
-  kind: "project" | "tester"; title: string; icon: "project" | "tester"; text: string; listing: ProjectListing | null | undefined;
+  kind: Kind; title: string; icon: "project" | "tester" | "fusa"; text: string; listing: ProjectListing | null | undefined;
 } & Pick<Props, "onNew" | "onOpen" | "onOpenFile">) {
   const files = [...(listing?.files ?? [])].sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0)).slice(0, RECENT);
-  const label = kind === "project" ? "Project" : "Tester";
+  const label = kind === "project" ? "Project" : kind === "tester" ? "Tester" : "Sequence";
   return (
     <section className="card start-card" data-kind={kind}>
       <div className="start-card-head">
@@ -59,7 +64,7 @@ function Column({ kind, title, icon, text, listing, onNew, onOpen, onOpenFile }:
       </div>
       {listing && (
         <div className="start-recent">
-          <div className="start-recent-title muted">{files.length ? "Recent in the folder" : "The folder has no configurations yet"}</div>
+          <div className="start-recent-title muted">{files.length ? "Recent in the folder" : `The folder has no ${kind === "sequence" ? "sequences" : "configurations"} yet`}</div>
           {files.map((f) => (
             <button key={f.name} className="start-file" onClick={() => onOpenFile(kind, f.name)} title={`Open ${f.name}`}>
               <NodeIcon name={icon} size={16} /><span className="start-file-name">{f.name}</span><span className="muted">{when(f.modified)}</span>

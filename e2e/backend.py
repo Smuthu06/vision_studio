@@ -772,25 +772,29 @@ with sync_playwright() as p:
     bv.get_by_role("radio", name="Sequence").click()
     sp = page.get_by_test_id("sequence-page")
     sp.get_by_text("Run a test sequence on this bench").wait_for()
-    seq_dir = os.path.join(os.path.dirname(RECORD.rstrip("/")), "sequences")
+    seq_dir = os.path.join(BENCH, "configurations", "sequence_configuration")      # [app] sequence_dir
     os.makedirs(seq_dir, exist_ok=True)
-    def seq_file(name, steps, cleanup=()):
-        path = os.path.join(seq_dir, name)
+    def seq_file(folder, name, steps, cleanup=()):
+        path = os.path.join(folder, name)
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"schemaVersion": 1, "sequenceId": "E2E_SEQ", "title": "E2E smoke", "version": "1.0.0", "tester": "Backend_Bench",
                        "onStepFail": "continue", "variables": {"cam": "Capture_Camera", "ch": "Front"},
                        "steps": list(steps), "cleanup": list(cleanup)}, f)
         return path
-    def open_seq(path):
-        with page.expect_file_chooser() as fc:
-            sp.get_by_test_id("seq-open").first.click()
-        fc.value.set_files(path)
+    dlg = page.locator(".open-dialog")
     CH = {"cameraModel": "${cam}", "channel": "${ch}"}
     # a file with a mistake: the problems are listed and Run is not offered
-    open_seq(seq_file("bad.sequence.json", [{"id": "a", "feature": "FrameAnalysis", "params": {"cameraModel": "${cam}", "channel": "Rear"}}]))
+    # (from another folder, with Browse…)
+    bad = seq_file(os.path.dirname(RECORD.rstrip("/\\")), "bad.sequence.json", [{"id": "a", "feature": "FrameAnalysis", "params": {"cameraModel": "${cam}", "channel": "Rear"}}])
+    sp.get_by_test_id("seq-open").click()
+    with page.expect_file_chooser() as fc:
+        dlg.get_by_role("button", name="Browse…").click()
+    fc.value.set_files(bad)
     sp.get_by_test_id("seq-problems").get_by_text("Channel “Rear” is not in camera model Capture_Camera").wait_for()
     assert sp.get_by_test_id("seq-run").count() == 0
-    good = seq_file("smoke.sequence.json", [
+    PASS = {"cameraModel": "Pass_Camera"}
+    EL_FAULT, I2C_FAULT = EL_FAULTS[0]["faultName"], I2C_FAULTS[0]["faultName"]
+    seq_file(seq_dir, "smoke.sequence.json", [
         {"id": "on", "title": "Camera power on", "feature": "HardwareControl", "params": {**CH, "action": "powerOn"}},
         {"id": "vi", "title": "Voltage and current", "feature": "HardwareControl", "requirementId": "REQ-PWR-01",
          "params": {**CH, "action": "measurePower"}, "expected": {"voltage": {"min": 11.5, "max": 12.5}}},
@@ -802,10 +806,21 @@ with sync_playwright() as p:
          "uiView": {"prompt": "Is the image sharp?", "timeoutMs": 30000}},
         {"id": "late", "title": "Nobody answers", "feature": "OperatorPrompt", "params": {"message": "Press nothing"}, "uiView": {"timeoutMs": 1500}},
         {"id": "snap", "title": "Snap image", "feature": "SnapImage", "params": {**CH, "format": "BMP"}},
+        {"id": "mon", "title": "Monitoring on", "feature": "I2CMonitoring", "params": {**CH, "action": "start"}},
+        {"id": "log", "title": "Counters stay low", "feature": "I2CMonitoring", "params": {**CH, "action": "check", "log": "errorCount", "durationMs": 1500},
+         "expected": {"failed": 0, "rows": {"min": 1}}},
+        {"id": "el", "title": "Embedded line", "feature": "EmbeddedLine", "params": {**CH, "item": "Exposure, long"},
+         "expected": {"data": "01F4", "value": {"min": 400, "max": 600}, "bitErrors": 1}},
+        {"id": "fusa", "title": "Decoder reaction", "feature": "FusaCheck", "params": {**CH, "rule": "Decoder Test"}, "expected": {"timeMs": {"max": 30}}},
+        {"id": "fusa2", "title": "Failing reaction", "feature": "FusaCheck", "params": {**CH, "rule": "Fail_Check"}},
+        {"id": "f1", "title": "I2C fault on", "feature": "FaultInjection", "params": {**PASS, "type": "i2c", "fault": I2C_FAULT, "action": "enable"}},
+        {"id": "f2", "title": "I2C fault off", "feature": "FaultInjection", "params": {**PASS, "type": "i2c", "fault": I2C_FAULT, "action": "disable"}},
+        {"id": "f3", "title": "Embedded line fault on", "feature": "FaultInjection", "params": {**PASS, "type": "embeddedLine", "fault": EL_FAULT, "action": "enable"}},
     ], [{"id": "off", "title": "Camera power off", "feature": "HardwareControl", "params": {**CH, "action": "powerOff"}}])
-    open_seq(good)
+    sp.get_by_test_id("seq-open").click()
+    dlg.locator(".open-row", has_text="smoke.sequence.json").dblclick()
     page.wait_for_selector("[data-testid=seq-problems]", state="detached")
-    assert sp.get_by_test_id("seq-steps").locator("[data-status=pending]").count() == 8
+    assert sp.get_by_test_id("seq-steps").locator("[data-status=pending]").count() == 16
     n = len(commands())
     sp.get_by_test_id("seq-run").click()
     # while it runs: the view switch and Stop wait for it
@@ -820,16 +835,21 @@ with sync_playwright() as p:
     page.keyboard.press("p")
     pr.get_by_text("Press nothing").wait_for()
     sp.get_by_test_id("seq-verdict").wait_for(timeout=30000)
-    status = {k: sp.get_by_test_id(f"seq-step-{k}").get_attribute("data-status") for k in ["on", "vi", "stream", "i2c", "look", "late", "snap", "off"]}
-    assert status == {"on": "passed", "vi": "failed", "stream": "passed", "i2c": "passed", "look": "passed", "late": "skipped",
-                      "snap": "passed", "off": "passed"}, status
+    auto = f"auto-off:Pass_Camera:embeddedLine:{EL_FAULT}"        # the fault the sequence left on is switched off by itself
+    status = {k: sp.get_by_test_id(f"seq-step-{k}").get_attribute("data-status") for k in
+              ["on", "vi", "stream", "i2c", "look", "late", "snap", "mon", "log", "el", "fusa", "fusa2", "f1", "f2", "f3", "off", auto]}
+    assert {k: v for k, v in status.items() if v != "passed"} == {"vi": "failed", "late": "skipped", "fusa2": "failed"}, status
     assert "Failed" in sp.get_by_test_id("seq-verdict").inner_text()
-    assert sp.get_by_test_id("seq-counts").inner_text() == "5 passed · 1 failed · 1 skipped", sp.get_by_test_id("seq-counts").inner_text()
+    assert sp.get_by_test_id("seq-counts").inner_text() == "12 passed · 2 failed · 1 skipped", sp.get_by_test_id("seq-counts").inner_text()
     subjects = [c["subject"] for c in commands()[n:]]
     for want in ["vision.channel.powerEnable", "vision.channel.getVoltage", "vision.channel.getCurrent", "vision.channel.sendI2C",
-                 "vision.show.imageDisplay", "vision.channel.frameGrab", "vision.channel.powerDisable"]:
+                 "vision.show.imageDisplay", "vision.channel.frameGrab", "vision.channel.powerDisable", "vision.channel.i2cCheck",
+                 "vision.measurements.query_measurements", "vision.image.getELInfo", "vision.channel.fusaCheck"]:
         assert want in subjects, (want, subjects)
-    assert subjects[-1] == "vision.channel.powerDisable", subjects
+    assert subjects[-2:] == ["vision.channel.powerDisable", "vision.faultInjection.setEmbeddedLineFault"], subjects
+    faults = [c["payload"] for c in commands()[n:] if c["subject"].startswith("vision.faultInjection.")]
+    assert [f["enableFault"] for f in faults] == [True, False, True, False], faults
+    assert faults[0]["cameraModel"] == "Pass_Camera" and faults[0]["fault"][0]["faultName"] == I2C_FAULT and faults[-1]["fault"]["faultName"] == EL_FAULT, faults
     # the failed step explains itself
     sp.get_by_test_id("seq-step-vi").click()
     assert "voltage 9.73 V not 11.5 … 12.5 V" in sp.get_by_test_id("seq-message").inner_text()
@@ -844,6 +864,29 @@ with sync_playwright() as p:
     assert res["kind"] == "vision-studio.sequence-result" and res["verdict"] == "failed" and res["tester"] == "Backend_Bench", res
     assert [s["status"] for s in res["steps"]] == list(status.values())
     assert bv.get_attribute("aria-disabled") is None and page.locator(".tb", has_text="Stop").is_enabled()
+    # Edit: the sequence editor over the running bench, checked against the running tester; saving updates the view
+    sp.get_by_test_id("seq-edit").click()
+    ed = page.get_by_test_id("sequence-editor")
+    ed.wait_for()
+    assert ed.get_by_test_id("se-check").inner_text() == "Ready to run"
+    ed.get_by_test_id("se-step-vi").click()
+    lim = ed.get_by_test_id("se-limit-voltage")
+    lim.get_by_label("Voltage: min").fill("9")
+    page.screenshot(path=f"{OUT}/sequence_editor_bench.png")
+    ed.get_by_test_id("se-settings").click()
+    ed.locator("#se-s-version").fill("1.1.0")
+    ed.get_by_test_id("se-save").click()
+    page.wait_for_selector(".toast:has-text('E2E_SEQ_v1.1.0.sequence.json')")
+    ed.get_by_test_id("se-close").click()
+    ed.wait_for(state="detached")
+    assert "E2E_SEQ_v1.1.0.sequence.json" in sp.inner_text() and sp.get_by_test_id("seq-verdict").count() == 0, "the edited file is loaded, the old result gone"
+    with open(os.path.join(seq_dir, "E2E_SEQ_v1.1.0.sequence.json"), encoding="utf-8") as f:
+        assert json.load(f)["steps"][1]["expected"]["voltage"] == {"min": 9, "max": 12.5}
+    # the Cockpit follows what the sequence did: power off, the shown channel is the live one
+    bv.get_by_role("radio", name="Cockpit").click()
+    page.get_by_test_id("tile-Capture_Camera/Front").locator(".tile-hit").click(position={"x": 40, "y": 60})
+    assert page.get_by_test_id("inspector").get_by_test_id("power-switch").get_attribute("aria-checked") == "false"
+    assert page.get_by_test_id("tile-Capture_Camera/Front").get_by_test_id("show-live").count() == 0
     bv.get_by_role("radio", name="Classic").click()
     node("Capture_Camera")
 

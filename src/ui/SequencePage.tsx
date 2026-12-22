@@ -6,20 +6,27 @@
  * Cockpit or Classic. While a sequence runs, App locks the view switch and Stop.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FEATURES, exampleSequence, parseSequence, type Problem, type Sequence, type TesterShape } from "../core/sequence";
+import { FEATURES, RESULT_KIND, parseSequence, type Feature, type Problem, type Sequence, type TesterShape } from "../core/sequence";
 import {
   SequenceRunner, abortableSleep, counts, type PromptAnswer, type RunResult, type SeqExec, type StepResult, type StepStatus,
 } from "../core/sequenceEngine";
 import type { CommandReply, FrameRow } from "../core/vision";
-import { openFile, saveFile } from "../platform";
+import type { Json } from "../core/schema";
+import { saveFile } from "../platform";
 import { Icon, type UiIconName } from "./icons";
 import { TileCanvas } from "./Cockpit";
+import { FEATURE_ICON } from "./SequenceEditor";
 import { useLiveImage } from "./VcPanels";
+
+/** own: it is in the sequence folder */
+export interface SequenceFile { name: string; text: string; own: boolean }
 
 export interface SequenceBench {
   tester: TesterShape;
   request(title: string, subject: string, payload: unknown): Promise<CommandReply | null>;
   frameInfo(cameraModel: string, channel: string): { at: number; frames: FrameRow[] } | undefined;
+  fault(cameraModel: string, type: "embeddedLine" | "i2c", name: string): Json | undefined;
+  fusaRule(cameraModel: string, name: string): Json | undefined;
   /** image sizes of the channel's first VC (for the live picture in operator checks) */
   sizes(cameraModel: string, channel: string): Array<[number, number]> | null;
 }
@@ -46,13 +53,17 @@ const stamp = (t: number) => {
 };
 const secs = (a: number | null, b: number | null) => (a === null || b === null ? "" : `${((b - a) / 1000).toFixed(1)} s`);
 
-export function SequencePage({ bench, hidden, onRunning, toast }: {
+export function SequencePage({ bench, hidden, onRunning, toast, file, onOpen, onNew, onEdit }: {
   bench: SequenceBench;
   hidden: boolean;
   onRunning: (running: boolean) => void;
   toast: (text: string, kind?: "info" | "error") => void;
+  /** the opened sequence (App: from the sequence folder, another folder, or the editor) */
+  file: SequenceFile | null;
+  onOpen: () => void;
+  onNew: () => void;
+  onEdit: () => void;
 }) {
-  const [file, setFile] = useState<{ name: string; text: string } | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
   const [running, setRunning] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -70,21 +81,8 @@ export function SequencePage({ bench, hidden, onRunning, toast }: {
   useEffect(() => { onRunning(running); }, [running, onRunning]);
   useEffect(() => () => runner.current?.abort(), []);
 
-  const open = async () => {
-    const f = await openFile();
-    if (!f) return;
-    setFile({ name: f.name, text: f.text });
-    setResult(null);
-    setPicked(null);
-  };
-  const saveExample = async () => {
-    const saved = await saveFile(exampleSequence(bench.tester), "example.sequence.json", null, true);
-    if (saved) {
-      setFile({ name: saved.name, text: exampleSequence(bench.tester) });
-      setResult(null);
-      toast(`Example saved as ${saved.name}${saved.downloaded ? " (downloaded)" : ""} – edit it, then Open it again`, "info");
-    }
-  };
+  // another file, or the same one edited: the old result does not belong to it
+  useEffect(() => { setResult(null); setPicked(null); }, [file]);
 
   const start = useCallback(async () => {
     if (!seq || running) return;
@@ -92,6 +90,8 @@ export function SequencePage({ bench, hidden, onRunning, toast }: {
       request: (t, s, p) => benchRef.current.request(t, s, p),
       frameInfo: (cm, ch) => benchRef.current.frameInfo(cm, ch),
       vcs: (cm, ch) => benchRef.current.tester.cameras.find((c) => c.name === cm)?.channels.find((c) => c.name === ch)?.vcs ?? [],
+      fault: (cm, type, name) => benchRef.current.fault(cm, type, name),
+      fusaRule: (cm, name) => benchRef.current.fusaRule(cm, name),
       prompt: (req, signal) => new Promise<PromptAnswer>((resolve) => {
         let done = false;
         const answer = (a: PromptAnswer) => {
@@ -134,7 +134,7 @@ export function SequencePage({ bench, hidden, onRunning, toast }: {
 
   const saveResult = async () => {
     if (!result) return;
-    const text = `${JSON.stringify({ schemaVersion: 1, kind: "vision-studio.sequence-result", file: file?.name, ...result }, null, 2)}\n`;
+    const text = `${JSON.stringify({ schemaVersion: 1, kind: RESULT_KIND, file: file?.name, ...result }, null, 2)}\n`;
     const saved = await saveFile(text, `${result.sequenceId}_${stamp(result.startedAt)}_result.json`, null, true);
     if (saved) toast(`Result saved as ${saved.name}`, "info");
   };
@@ -178,8 +178,8 @@ export function SequencePage({ bench, hidden, onRunning, toast }: {
           </div>
         )}
         <span className="spacer" />
-        {!running && <button type="button" className="btn btn-sm" onClick={() => void open()} data-testid="seq-open"><Icon name="folder" size={14} />Open…</button>}
-        {!running && !file && <button type="button" className="btn btn-sm" onClick={() => void saveExample()} data-testid="seq-example"><Icon name="wand" size={14} />Example…</button>}
+        {!running && <button type="button" className="btn btn-sm" onClick={onOpen} data-testid="seq-open"><Icon name="folder" size={14} />Open…</button>}
+        {!running && file && <button type="button" className="btn btn-sm" onClick={onEdit} data-testid="seq-edit"><Icon name="gear" size={14} />Edit</button>}
         {!running && result?.endedAt && <button type="button" className="btn btn-sm" onClick={() => void saveResult()} data-testid="seq-save"><Icon name="save" size={14} />Save result</button>}
         {running && <button type="button" className="btn btn-sm" onClick={pause} data-testid="seq-pause"><Icon name={paused ? "play" : "pause"} size={14} />{paused ? "Resume" : "Pause"}</button>}
         {running && <button type="button" className="btn btn-sm btn-danger" onClick={abort} data-testid="seq-abort"><Icon name="stop" size={14} />Abort</button>}
@@ -198,7 +198,7 @@ export function SequencePage({ bench, hidden, onRunning, toast }: {
 
       {problems.length > 0 && (
         <div className={`seq-problems ${errors.length ? "has-errors" : ""}`} data-testid="seq-problems">
-          <b>{errors.length ? `${errors.length} problem${errors.length > 1 ? "s" : ""} – fix the file and open it again` : "Warnings"}</b>
+          <b>{errors.length ? `${errors.length} problem${errors.length > 1 ? "s" : ""} – choose Edit to fix ${errors.length > 1 ? "them" : "it"}` : "Warnings"}</b>
           <ul>{problems.map((p, i) => <li key={i} className={p.level}><Icon name={p.level === "error" ? "error" : "warning"} size={13} />
             {p.path && <code>{p.path}</code>} {p.message}</li>)}</ul>
         </div>
@@ -208,11 +208,11 @@ export function SequencePage({ bench, hidden, onRunning, toast }: {
         <div className="seq-empty">
           <Icon name="route" size={36} />
           <b>Run a test sequence on this bench</b>
-          <p className="muted">Open a <code>*.sequence.json</code>. Each step powers, connects, measures, reads I2C, snaps images or asks the operator – checked against limits.
-            Steps are checked against the running tester first.</p>
+          <p className="muted">Each step powers, connects, measures, reads I2C, injects a fault, snaps an image or asks the operator, and its results are checked against limits.
+            The file is checked against the running tester first.</p>
           <div className="row-gap">
-            <button type="button" className="btn btn-primary" onClick={() => void open()}><Icon name="folder" size={15} />Open sequence…</button>
-            <button type="button" className="btn" onClick={() => void saveExample()}><Icon name="wand" size={15} />Save an example for this tester…</button>
+            <button type="button" className="btn btn-primary" onClick={onOpen}><Icon name="folder" size={15} />Open sequence…</button>
+            <button type="button" className="btn" onClick={onNew} data-testid="seq-new"><Icon name="plus" size={15} />New sequence for this tester</button>
           </div>
         </div>
       ) : steps.length > 0 && (
@@ -228,7 +228,7 @@ export function SequencePage({ bench, hidden, onRunning, toast }: {
                     <span className={`seq-ico st-${s.status}`}><Icon name={STATUS[s.status].icon} size={14} className={s.status === "running" ? "spin" : undefined} /></span>
                     <span className="seq-step-text">
                       <span className="seq-step-title">{s.cleanup ? "" : `${steps.filter((x, j) => !x.cleanup && j <= i).length}. `}{s.title}</span>
-                      <span className="seq-step-sub muted small">{FEATURES[s.feature as keyof typeof FEATURES]?.label ?? s.feature}{s.requirementId ? ` · ${s.requirementId}` : ""}</span>
+                      <span className="seq-step-sub muted small"><Icon name={FEATURE_ICON[s.feature as Feature] ?? "help"} size={11} /> {FEATURES[s.feature as keyof typeof FEATURES]?.label ?? s.feature}{s.requirementId ? ` · ${s.requirementId}` : ""}</span>
                     </span>
                     <span className="mono small muted">{secs(s.startedAt, s.endedAt)}</span>
                   </button>
@@ -254,7 +254,7 @@ export function SequencePage({ bench, hidden, onRunning, toast }: {
                     <thead><tr><th>Result</th><th>Measured</th><th>Limit</th><th /></tr></thead>
                     <tbody>{shown.measurements.map((m) => (
                       <tr key={m.name} className={m.ok === false ? "bad" : ""}>
-                        <td>{m.name}</td>
+                        <td>{FEATURES[shown.feature as Feature]?.checks[m.name]?.label ?? m.name}</td>
                         <td className="mono">{m.value === null ? "—" : String(m.value)}{m.value !== null && m.unit && m.unit !== "hex" ? <small> {m.unit}</small> : null}</td>
                         <td className="mono muted">{m.limit || "not checked"}</td>
                         <td>{m.ok === true ? <span className="ok">OK</span> : m.ok === false ? <span className="bad">NOK</span> : ""}</td>

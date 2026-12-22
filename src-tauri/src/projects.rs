@@ -4,6 +4,7 @@
 //! |--------------|------------------|-----------|--------------------------|
 //! | `project`    | `project_dir`    | `*.json`  | yes – `<project>_v<version>.json` |
 //! | `tester`     | `tester_dir`     | `*.json`  | yes – `<tester>_v<version>.json`  |
+//! | `sequence`   | `sequence_dir`   | `*.json`  | yes – `<sequence ID>_v<version>.sequence.json` |
 //! | `bitfile`    | `bitfile_dir`    | `*.lvbitx`| no (listed for the Bit File dropdown) |
 //! | `datalogger` | `datalogger_dir` | `*.json`  | no (listed for the Datalogger dropdown) |
 //! | `i2c`        | `i2c_dir`        | `*.txt`   | no (listed for the I2C Initialisation File dropdown) |
@@ -74,6 +75,7 @@ pub struct ProjectDir {
 pub struct Folders {
     pub project: ProjectDir,
     pub tester: ProjectDir,
+    pub sequence: ProjectDir,
     pub bitfile: ProjectDir,
     pub datalogger: ProjectDir,
     pub i2c: ProjectDir,
@@ -84,6 +86,7 @@ impl Folders {
         match kind {
             "project" => Ok(&self.project),
             "tester" => Ok(&self.tester),
+            "sequence" => Ok(&self.sequence),
             "bitfile" => Ok(&self.bitfile),
             "datalogger" => Ok(&self.datalogger),
             "i2c" => Ok(&self.i2c),

@@ -156,6 +156,11 @@ pub fn check_version(v: &str) -> Result<String, String> {
     }
 }
 
+/// A test sequence (docs/sequences.md): sequenceId + steps. A saved run result has both too, but also a "kind".
+fn is_sequence(j: &Value) -> bool {
+    j.get("sequenceId").is_some() && j.get("steps").is_some_and(Value::is_array) && j.get("kind").is_none()
+}
+
 /// What a file is, for Import: from manifest.json, else from its name / content.
 pub fn classify(name: &str, peek: impl FnOnce() -> Option<Vec<u8>>) -> &'static str {
     let lower = name.to_ascii_lowercase();
@@ -167,6 +172,10 @@ pub fn classify(name: &str, peek: impl FnOnce() -> Option<Vec<u8>>) -> &'static 
     }
     if lower.ends_with(".json") {
         if let Some(Ok(j)) = peek().map(|b| serde_json::from_slice::<Value>(&b)) {
+            // first: a sequence also names its "tester" (and may name a "project")
+            if is_sequence(&j) {
+                return "sequence";
+            }
             if j.get("project").is_some() {
                 return "project";
             }
@@ -227,7 +236,7 @@ pub struct UploadReq {
     pub files: HashMap<String, Vec<String>>,
 }
 
-const SLOTS: [(&str, &str, bool); 4] = [("project", "Project Configuration", true), ("tester", "Tester Configuration", true), ("i2c", "I2C Configuration", true), ("bitfile", "FPGA Bit file", false)];
+const SLOTS: [(&str, &str, bool); 5] = [("project", "Project Configuration", true), ("tester", "Tester Configuration", true), ("i2c", "I2C Configuration", true), ("bitfile", "FPGA Bit file", false), ("sequence", "Test Sequence", false)];
 
 /// The checked upload: fields and files (slot, path, name, bytes). No Drive access.
 #[allow(clippy::type_complexity)]
@@ -268,6 +277,13 @@ pub fn check_upload(r: &UploadReq) -> Result<([String; 5], Vec<(String, PathBuf,
                 match serde_json::from_slice::<Value>(&bytes) {
                     Ok(j) if j.get(key).is_some() || (slot == "tester" && j.get("tester").is_some()) => {}
                     Ok(_) => errs.push(format!("{label}: {fname} is not a {slot} configuration (no \"{key}\" key)")),
+                    Err(e) => errs.push(format!("{label}: {fname} is not valid JSON ({e})")),
+                }
+            }
+            if slot == "sequence" {
+                match serde_json::from_slice::<Value>(&bytes) {
+                    Ok(j) if is_sequence(&j) => {}
+                    Ok(_) => errs.push(format!("{label}: {fname} is not a test sequence (no \"sequenceId\" and \"steps\")")),
                     Err(e) => errs.push(format!("{label}: {fname} is not valid JSON ({e})")),
                 }
             }
@@ -447,7 +463,7 @@ impl ConfigManager {
 
     fn local_files(&self) -> Value {
         let mut out = serde_json::Map::new();
-        for (kind, exts) in [("project", &[".json"][..]), ("tester", &[".json"]), ("i2c", &[".txt"]), ("bitfile", &[".lvbitx", ".bit"])] {
+        for (kind, exts) in [("project", &[".json"][..]), ("tester", &[".json"]), ("sequence", &[".json"]), ("i2c", &[".txt"]), ("bitfile", &[".lvbitx", ".bit"])] {
             let mut list = Vec::new();
             if let Some(dir) = self.dest_dir(kind) {
                 if let Ok(rd) = std::fs::read_dir(&dir) {
@@ -502,14 +518,14 @@ impl ConfigManager {
             }
             match self.dest_dir(&kind) {
                 Some(dir) if kind != "datalogger" => plan.push((f.clone(), kind, dir.join(&f.name))),
-                _ => skipped.push(json!({ "name": format!("{path}{}", f.name), "why": "not a project, tester, I2C or FPGA bit file" })),
+                _ => skipped.push(json!({ "name": format!("{path}{}", f.name), "why": "not a project, tester, sequence, I2C or FPGA bit file" })),
             }
         }
         if plan.is_empty() && !dry_run {
-            return Err("Nothing to import: no project, tester, I2C or FPGA bit files under the selected folder".into());
+            return Err("Nothing to import: no project, tester, sequence, I2C or FPGA bit files under the selected folder".into());
         }
         if dry_run {
-            let folders: serde_json::Map<String, Value> = ["project", "tester", "i2c", "bitfile"].iter()
+            let folders: serde_json::Map<String, Value> = ["project", "tester", "sequence", "i2c", "bitfile"].iter()
                 .filter_map(|k| self.dest_dir(k).map(|d| (k.to_string(), json!(d.display().to_string())))).collect();
             let files: Vec<Value> = plan.iter().map(|(f, k, t)| json!({ "name": f.name, "type": k, "path": t.display().to_string(), "folder": t.parent().map(|p| p.display().to_string()), "exists": t.exists(), "size": f.size })).collect();
             return Ok(json!({ "plan": files, "skipped": skipped, "folders": folders }));
@@ -717,6 +733,8 @@ mod tests {
         assert_eq!(classify("DES.txt", || None), "i2c");
         assert_eq!(classify("p.json", || Some(br#"{"project":{}}"#.to_vec())), "project");
         assert_eq!(classify("t.json", || Some(br#"{"cameraTester":{}}"#.to_vec())), "tester");
+        assert_eq!(classify("s.json", || Some(br#"{"sequenceId":"A","tester":"b","project":"c","steps":[]}"#.to_vec())), "sequence", "not a tester or project");
+        assert_eq!(classify("r.json", || Some(br#"{"kind":"vision-studio.sequence-result","sequenceId":"A","steps":[]}"#.to_vec())), "other", "a run result is not a sequence");
         assert_eq!(classify("x.json", || Some(b"{}".to_vec())), "other");
         assert_eq!(classify("x.pdf", || None), "other");
     }
@@ -749,11 +767,14 @@ mod tests {
         files.insert("project".to_string(), vec![p.display().to_string()]);
         files.insert("tester".to_string(), vec![t.display().to_string()]);
         files.insert("i2c".to_string(), vec![i.display().to_string(), i.display().to_string()]);
+        files.insert("sequence".to_string(), vec![p.display().to_string().replace("p.json", "q.json")]);
+        std::fs::write(dir.join("q.json"), br#"{"project":{}}"#).unwrap();
         let r = UploadReq { password: String::new(), project_code: "1ST251791".into(), project_name: "MSIL".into(), host_name: "CHE7".into(), description: "DV_8CH".into(), version: "1.0".into(), readme: String::new(), files };
         let e = check_upload(&r).unwrap_err();
         assert!(e.contains("Version '1.0'"), "{e}");
         assert!(e.contains("not a tester configuration"), "{e}");
         assert!(e.contains("already chosen"), "{e}");
+        assert!(e.contains("not a test sequence"), "{e}");
         assert!(!e.contains("FPGA"), "the bit file is optional: {e}");
     }
 }

@@ -6,9 +6,9 @@
  *   GET  /api/ui-config                     the Settings lists (ui_config.json)
  *   GET  /api/assistant-kb                  the bench's Assistant entries ([app] assistant_kb): {path, text | null, error}
  *   PUT  /api/ui-config      {text, baseModified}            → 409 when changed meanwhile
- *   GET  /api/files/<kind>                  folder listing  (project, tester, bitfile, datalogger, i2c)
+ *   GET  /api/files/<kind>                  folder listing  (project, tester, sequence, bitfile, datalogger, i2c)
  *   GET  /api/files/<kind>/<name>           file text
- *   PUT  /api/files/<kind>/<name>[?overwrite=1]  {text}      project / tester only, this PC only
+ *   PUT  /api/files/<kind>/<name>[?overwrite=1]  {text}      project / tester / sequence only, this PC only
  *   GET  /api/nats                          NATS server, timeout ([nats]) and topic prefix ([Topic Name] topic)
  *   POST /api/nats/request   {subject, payload}  request/reply (vision.loadTesterConfig), this PC only
  *   GET  /api/nats/subscribe?subject=vision.frameInfo.<cm>.<ch|*>  server-sent events, this PC only
@@ -33,7 +33,7 @@ import type { Plugin } from "vite";
 import { manualFor } from "../src/core/manuals";
 import { REQUEST_SUBJECTS } from "../src/core/vision";
 
-type Kind = "project" | "tester" | "bitfile" | "datalogger" | "i2c";
+type Kind = "project" | "tester" | "sequence" | "bitfile" | "datalogger" | "i2c";
 interface Folder { dir: string; ext: string; writable: boolean }
 
 const DEFAULTS: Record<string, string> = {
@@ -41,6 +41,7 @@ const DEFAULTS: Record<string, string> = {
   assistant_kb: "assistant_kb.json",
   project_dir: "configurations/project_configuration",
   tester_dir: "configurations/tester_configuration",
+  sequence_dir: "configurations/sequence_configuration",
   bitfile_dir: "configurations/fpga_bitfile",
   datalogger_dir: "configurations/datalogger_configuration",
   i2c_dir: "configurations/i2c_configuration",
@@ -73,6 +74,7 @@ export function benchConfig(root: string) {
   const folders: Record<Kind, Folder> = {
     project: { dir: at(app.project_dir), ext: ".json", writable: true },
     tester: { dir: at(app.tester_dir), ext: ".json", writable: true },
+    sequence: { dir: at(app.sequence_dir), ext: ".json", writable: true },
     bitfile: { dir: at(app.bitfile_dir), ext: ".lvbitx", writable: false },
     datalogger: { dir: at(app.datalogger_dir), ext: ".json", writable: false },
     i2c: { dir: at(app.i2c_dir), ext: ".txt", writable: false },

@@ -93,27 +93,32 @@ with sync_playwright() as p:
     up.locator("#cm-desc").fill("MSIL_SVC_1MP_DV_8CH")
     up.get_by_role("button", name="Next").click()
     assert up.locator("#cm-version").input_value() == "1.0.0"
+    SEQ = CFG / "sequence_configuration" / "SMOKE_01_v1.0.0.sequence.json"
+    SEQ.parent.mkdir(exist_ok=True)
+    SEQ.write_text(json.dumps({"schemaVersion": 1, "sequenceId": "SMOKE_01", "version": "1.0.0", "tester": "Backend_Bench", "project": "sample",
+                               "steps": [{"id": "w", "feature": "Wait", "params": {"ms": 1}}]}))
     files = {"Project Configuration 1": CFG / "project_configuration" / "sample_v1.0.0.json",
              "Tester Configuration 1": CFG / "tester_configuration" / "Backend_Bench_v1.0.0.json",
              "I2C Configuration 1": I2C_DIR / "front_init.txt",
-             "FPGA Bit file (Optional) 1": FPGA_DIR / "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx"}
+             "FPGA Bit file (Optional) 1": FPGA_DIR / "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx",
+             "Test Sequence (Optional) 1": SEQ}
     for label, f in files.items():
         up.get_by_label(label, exact=True).fill(str(f))
     up.locator("textarea").fill("this is a basic configuration for MSIL SVC 1.3MP file\nDV build, 8 channels")
     page.screenshot(path=f"{OUT}/cm_upload.png")
     up.get_by_test_id("cm-upload-btn").click()
-    page.wait_for_selector("[data-testid=cm-message]:has-text('Uploaded 1ST251791/MSIL_SVC_1.3MP/CHE7-L24413/1.0.0/MSIL_SVC_1MP_DV_8CH (4 files)')", timeout=30000)
+    page.wait_for_selector("[data-testid=cm-message]:has-text('Uploaded 1ST251791/MSIL_SVC_1.3MP/CHE7-L24413/1.0.0/MSIL_SVC_1MP_DV_8CH (5 files)')", timeout=30000)
 
     items = state()
     leaf = [i for i in items if i["name"] == "MSIL_SVC_1MP_DV_8CH" and not i["gone"]][0]
     assert path_of(items, leaf) == "1ST251791/MSIL_SVC_1.3MP/CHE7-L24413/1.0.0/MSIL_SVC_1MP_DV_8CH"
     names = sorted(i["name"] for i in items if leaf["id"] in i["parents"])
-    assert names == sorted(["sample_v1.0.0.json", "Backend_Bench_v1.0.0.json", "front_init.txt", "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx", "Readme.txt", "manifest.json"]), names
+    assert names == sorted(["sample_v1.0.0.json", "Backend_Bench_v1.0.0.json", "front_init.txt", SEQ.name, "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx", "Readme.txt", "manifest.json"]), names
     up_lv = [i for i in items if i["name"].endswith(".lvbitx") and leaf["id"] in i["parents"]][0]
     assert int(up_lv["size"]) == files["FPGA Bit file (Optional) 1"].stat().st_size
     man = json.loads([i for i in items if i["name"] == "manifest.json"][0]["content"])
     assert {f["name"]: f["type"] for f in man["files"]} == {"sample_v1.0.0.json": "project", "Backend_Bench_v1.0.0.json": "tester",
-                                                             "front_init.txt": "i2c", "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx": "bitfile"}, man
+                                                             "front_init.txt": "i2c", SEQ.name: "sequence", "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx": "bitfile"}, man
     assert man["version"] == "1.0.0" and man["role"] == "superuser"
     index = [i for i in items if i["name"] == "Configuration Index"][0]
     assert index["mimeType"] == "application/vnd.google-apps.spreadsheet" and "ROOT" in index["parents"]
@@ -144,6 +149,8 @@ with sync_playwright() as p:
     assert rows["FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx"][1].startswith(str(FPGA_DIR)), rows
     assert rows["sample_v1.0.0.json"][1].startswith(str(CFG / "project_configuration")), rows
     assert rows["Backend_Bench_v1.0.0.json"][1].startswith(str(CFG / "tester_configuration")), rows
+    assert rows[SEQ.name][0] == "Sequence" and rows[SEQ.name][1].startswith(str(SEQ.parent)), rows
+    SEQ.unlink()
     assert "replaces existing" in rows["front_init.txt"][1]
     i2c = I2C_DIR / "front_init.txt"
     original = i2c.read_bytes()
@@ -158,7 +165,8 @@ with sync_playwright() as p:
     dlg = page.locator(".modal-backdrop:not(.cm-backdrop)")
     assert "front_init.txt" in dlg.inner_text()
     page.get_by_role("button", name="Replace").click()
-    page.wait_for_selector("[data-testid=cm-message]:has-text('Imported 4 files')")
+    page.wait_for_selector("[data-testid=cm-message]:has-text('Imported 5 files')")
+    assert json.loads(SEQ.read_text())["sequenceId"] == "SMOKE_01"
     assert i2c.read_bytes() == original, "restored from the store"
     assert (FPGA_DIR / "FPGA_4IN4OUT_NI1487_Universal_v10.0.0.lvbitx").stat().st_size == int(up_lv["size"])
     assert not (CFG / "i2c_configuration").exists() and not (CFG / "fpga_bitfile").exists(), "only the INI folders are used"

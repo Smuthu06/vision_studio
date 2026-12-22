@@ -24,14 +24,12 @@ describe("parseSequence", () => {
     expect(parseSequence("{").problems[0].message).toMatch(/Not valid JSON/);
     const { seq, problems } = parseSequence(seqText([
       { id: "a", feature: "Teleport", params: {} },
-      { id: "b", feature: "FaultInjection", params: {} },
       { id: "c", feature: "HardwareControl", params: { cameraModel: "${cam}", channel: "${nope}" } },
       { id: "c", feature: "Wait", params: { ms: "soon" } },
     ]), TESTER);
     expect(seq).toBeNull();
     const text = problems.map((p) => p.message).join("\n");
     expect(text).toMatch(/Unknown feature “Teleport”/);
-    expect(text).toMatch(/FaultInjection comes with the sequence editor/);
     expect(text).toMatch(/parameter action is missing/);
     expect(text).toMatch(/Variable \$\{nope\} is not defined/);
     expect(text).toMatch(/Step id “c” is used twice/);
@@ -51,7 +49,7 @@ describe("parseSequence", () => {
     expect(text).toMatch(/error: Camera model “Other” is not in tester “sample”/);
     expect(text).toMatch(/error: Channel “Rear” is not in camera model Capture_Camera/);
     expect(text).toMatch(/Frame analysis cannot check “voltage”/);
-    expect(text).toMatch(/Action powerOn does not measure voltage/);
+    expect(text).toMatch(/Camera power on does not measure voltage/);
     expect(text).toMatch(/Virtual channel “Raw” is not in/);
     expect(text).toMatch(/fps: min is larger than max/);
     expect(text).toMatch(/warning: Written for tester “other”/);
@@ -87,6 +85,8 @@ function fakeExec(opts: { answers?: Record<string, unknown>; prompt?: PromptAnsw
     },
     frameInfo: () => (opts.frames ? { at: t, frames: opts.frames() } : undefined),
     vcs: () => ["Image"],
+    fault: (_cm, _t, name) => ({ faultName: name }),
+    fusaRule: (_cm, name) => ({ faultName: name }),
     async prompt() { return opts.prompt ?? "pass"; },
     async sleep(ms, signal) { if (signal.aborted) throw new Error("Aborted"); t += ms; },
     now: () => t,
@@ -189,7 +189,7 @@ describe("SequenceRunner", () => {
     let runner: SequenceRunner | null = null;
     const exec: SeqExec = {
       async request(_t, subject) { sent.push(subject); return readCommandReply('{"status":200}'); },
-      frameInfo: () => undefined, vcs: () => [],
+      frameInfo: () => undefined, vcs: () => [], fault: () => undefined, fusaRule: () => undefined,
       prompt: async () => "pass",
       sleep: (ms, signal) => { if (ms >= 1000) setTimeout(() => runner?.abort(), 5); return abortableSleep(Math.min(ms, 50), signal); },
       now: () => Date.now(),
@@ -207,12 +207,119 @@ describe("SequenceRunner", () => {
 
   it("times a slow step out", async () => {
     const exec: SeqExec = {
-      request: () => new Promise(() => undefined), frameInfo: () => undefined, vcs: () => [],
+      request: () => new Promise(() => undefined), frameInfo: () => undefined, vcs: () => [], fault: () => undefined, fusaRule: () => undefined,
       prompt: async () => "pass", sleep: abortableSleep, now: () => Date.now(),
     };
     const { seq } = parseSequence(seqText([{ id: "p", feature: "HardwareControl", timeoutMs: 30, params: { cameraModel: "${cam}", channel: "${ch}", action: "powerOn" } }]), TESTER);
     const result = await new SequenceRunner(seq!, exec, { onChange: () => undefined }, "sample").start();
     expect(result.steps[0]).toMatchObject({ status: "error", message: "Timed out after 0.03 s" });
     expect(result.verdict).toBe("error");
+  });
+});
+
+// ------------------------------------------------------------------------------ the later step types
+const FAULTY: TesterShape = { name: "sample", cameras: [{ ...TESTER.cameras[0], elFaults: ["CRC"], i2cFaults: ["NACK"], fusaRules: ["Reaction_1"] }] };
+const T = { cameraModel: "${cam}", channel: "${ch}" };
+const runWith = async (steps: unknown[], exec: SeqExec, extra: Record<string, unknown> = {}) => {
+  const { seq, problems } = parseSequence(seqText(steps, { onStepFail: "continue", ...extra }), FAULTY);
+  expect(problems).toEqual([]);
+  return new SequenceRunner(seq!, exec, { onChange: () => undefined }, "sample").start();
+};
+
+describe("monitoring, embedded line, faults and FuSa", () => {
+  it("checks parameters, results and names", () => {
+    const { problems } = parseSequence(seqText([
+      { id: "a", feature: "FaultInjection", params: { cameraModel: "${cam}", type: "i2c", fault: "CRC", action: "enable" } },
+      { id: "b", feature: "FusaCheck", params: { ...T, rule: "Nope" } },
+      { id: "c", feature: "I2CMonitoring", params: { ...T, action: "start" }, expected: { failed: 0 } },
+      { id: "d", feature: "EmbeddedLine", params: T, expected: { value: { max: 1 } } },
+      { id: "e", feature: "OperatorPrompt", params: { message: "?", channel: "Front" } },
+      { id: "f", feature: "Wait", params: { ms: "${t}" } },
+      { id: "g", feature: "I2CTransaction", params: { ...T, operation: "Write", slave: "5E", data: "10" }, expected: { response: "1" } },
+      { id: "h", feature: "Wait", params: { ms: -1 } },
+      { id: "i", feature: "toString", params: {} },
+    ], { variables: { cam: "Capture_Camera", ch: "Front", t: "50" } }), FAULTY);
+    const at = (i: number) => problems.filter((p) => p.path.startsWith(`steps[${i}]`)).map((p) => p.message).join("\n");
+    expect(at(0)).toMatch(/“CRC” is not among the I2C faults/);
+    expect(at(1)).toMatch(/“Nope” is not among the reaction analysis rules/);
+    expect(at(2)).toMatch(/Start continuous monitoring does not measure failed/);
+    expect(at(3)).toMatch(/give the parameter item/);
+    expect(at(4)).toMatch(/channel together with cameraModel/);
+    expect(at(5)).toBe("");                                // a number from a variable
+    expect(at(6)).toMatch(/A Write returns no data/);
+    expect(at(7)).toMatch(/ms must be 0 or more/);
+    expect(at(8)).toMatch(/Unknown feature “toString”/);
+  });
+
+  it("only warns about faults when the project file is missing, and refuses a result file", () => {
+    const { seq, problems } = parseSequence(seqText([{ id: "a", feature: "FaultInjection", params: { cameraModel: "${cam}", type: "i2c", fault: "X", action: "enable" } }]), TESTER);
+    expect(seq).not.toBeNull();
+    expect(problems.map((p) => p.level)).toEqual(["warning"]);
+    expect(parseSequence('{"kind":"vision-studio.sequence-result","sequenceId":"A","steps":[]}').problems[0].message).toMatch(/saved result of a run/);
+  });
+
+  it("switches faults off by itself after a failure, but not twice", async () => {
+    const { exec, sent } = fakeExec({ answers: { "vision.channel.powerEnable": { code: 500 }, "vision.faultInjection.setEmbeddedLineFault": {}, "vision.faultInjection.setI2CFault": {} } });
+    const res = await runWith([
+      { id: "a", feature: "FaultInjection", params: { cameraModel: "${cam}", type: "embeddedLine", fault: "CRC", action: "enable" } },
+      { id: "b", feature: "FaultInjection", params: { cameraModel: "${cam}", type: "i2c", fault: "NACK", action: "enable" } },
+      { id: "c", feature: "FaultInjection", params: { cameraModel: "${cam}", type: "i2c", fault: "NACK", action: "disable" } },
+      { id: "d", feature: "HardwareControl", params: { ...T, action: "powerOn" } },
+    ], exec, { onStepFail: "stop" });
+    expect(res.verdict).toBe("failed");
+    expect(res.steps.map((s) => s.status)).toEqual(["passed", "passed", "passed", "failed", "passed"]);
+    expect(res.steps[4]).toMatchObject({ cleanup: true, title: "Switch off fault “CRC”" });
+    const el = sent.filter((s) => s.subject.endsWith("setEmbeddedLineFault")).map((s) => s.payload as { enableFault: boolean; fault: { faultName: string } });
+    expect(el.map((p) => [p.fault.faultName, p.enableFault])).toEqual([["CRC", true], ["CRC", false]]);
+    expect(sent.filter((s) => s.subject.endsWith("setI2CFault"))).toHaveLength(2);
+  });
+
+  it("still switches a fault off when the answer to switching it on got lost", async () => {
+    let n = 0;
+    const { exec } = fakeExec();
+    const res = await runWith([{ id: "a", feature: "FaultInjection", params: { cameraModel: "${cam}", type: "i2c", fault: "NACK", action: "enable" } }],
+      { ...exec, request: async () => (n++ ? readCommandReply("{}") : null) });
+    expect(res.steps.map((s) => s.status)).toEqual(["error", "passed"]);
+  });
+
+  it("FuSa: verdict, reaction time and data; no verdict is an error", async () => {
+    const go = (answer: unknown) => runWith([{ id: "f", feature: "FusaCheck", params: { ...T, rule: "Reaction_1" }, expected: { timeMs: { max: 30 }, data: "DEBA" } }],
+      fakeExec({ answers: { "vision.channel.fusaCheck": answer } }).exec);
+    expect((await go({ fusa_time: 22, status: "passed", data: "DEBA", code: 200 })).steps[0]).toMatchObject({ status: "passed", message: "Reaction_1: passed in 22 ms" });
+    expect((await go({ fusa_time: 37, status: "passed", data: "DEBA", code: 200 })).steps[0].message).toMatch(/timeMs 37 ms not ≤ 30 ms/);
+    expect((await go({ fusa_time: 22, status: "failed", data: "DEBA", code: 200 })).steps[0].status).toBe("failed");
+    expect((await go({ code: 500, message: "worker not running" })).steps[0]).toMatchObject({ status: "error", message: "worker not running" });
+  });
+
+  it("embedded line: an item, its number and the bitwise errors", async () => {
+    const answer = { code: 200, response: { EL_Response: [{ Name: "Exposure", "EL Data": "0x01F4", "Calculated Value": "500 us" }],
+      "Bitwise Monitoring": [{ Name: "Ci", "Hex Value": "AD", "Binary Value": "1", Errors: ["fr"] }, { Name: "S", "Hex Value": "00", "Binary Value": "0", Errors: [] }] } };
+    const go = (params: object, expected: object) => runWith([{ id: "e", feature: "EmbeddedLine", params: { ...T, ...params }, expected }], fakeExec({ answers: { "vision.image.getELInfo": answer } }).exec);
+    expect((await go({ item: "exposure" }, { value: { min: 400, max: 600 }, data: "01F4", bitErrors: 1 })).steps[0].status).toBe("passed");
+    expect((await go({}, { bitErrors: 0 })).steps[0].status).toBe("failed");
+    expect((await go({ item: "Gain" }, {})).steps[0].message).toMatch(/“Gain” is not in the embedded line \(Exposure\)/);
+  });
+
+  it("monitoring: only rows logged during the step count", async () => {
+    const row = (t: number, v: number, status = "Passed", name = "CRC errors") => ({ timestamp: `2026-12-22 10:00:0${t}.000000`, measurement_type: `Front_${name}`, measurement_value: v,
+      status, device: "Front", metadata: { config: { "Error Description": name } } });
+    const old = [row(1, 3, "Failed"), row(0, 1)];
+    const now = [row(4, 9), row(3, 7, "Failed"), row(3, 5, "Passed", "Lock"), row(2, 4), ...old];
+    const mk = () => { let q = 0; const { exec } = fakeExec(); return { ...exec, request: async () => readCommandReply(JSON.stringify(q++ ? now : old.slice(0, 1))) }; };
+    const res = await runWith([{ id: "m", feature: "I2CMonitoring", params: { ...T, action: "check", log: "errorCount", signal: "crc errors", durationMs: 3000 }, expected: { failed: 1, rows: 3, increase: 5, max: 9 } }], mk());
+    expect(res.steps[0].message).toBe("3 rows in 3 s · failed: CRC errors");
+    expect(res.steps[0].status).toBe("passed");
+    const none = await runWith([{ id: "m", feature: "I2CMonitoring", params: { ...T, action: "check", log: "errorCount", signal: "Nope" } }], mk());
+    expect(none.steps[0].message).toMatch(/“Nope” was not logged; the log has CRC errors, Lock/);
+  });
+
+  it("an operator check with a channel shows that channel first; a step timeout closes the question", async () => {
+    const { exec, sent } = fakeExec();
+    let closed = false;
+    const res = await runWith([{ id: "q", feature: "OperatorPrompt", timeoutMs: 20, params: { message: "?", ...T } }], { ...exec,
+      prompt: (_r, signal) => new Promise((resolve) => signal.addEventListener("abort", () => { closed = true; resolve("aborted"); })) });
+    expect(sent[0].subject).toBe("vision.show.imageDisplay");
+    expect(res.steps[0]).toMatchObject({ status: "error", message: "Timed out after 0.02 s" });
+    expect(closed).toBe(true);
   });
 });

@@ -35,8 +35,11 @@ import {
   vcImageSizes, refreshAllowed, wireSubject, selectionPayload,
 } from "./core/vision";
 import { restoreWall, selectionRequests, wallKey, wallStorageKey } from "./core/channelWall";
-import { SequencePage, type SequenceBench } from "./ui/SequencePage";
+import { SequencePage, type SequenceBench, type SequenceFile } from "./ui/SequencePage";
+import { NewSequenceDialog, SequenceEditor, type SequenceEditorHandle } from "./ui/SequenceEditor";
 import type { TesterShape } from "./core/sequence";
+import { docFromText, docToText, isSequenceText, newSequence, sequenceFileName, type SeqDoc } from "./core/sequenceDoc";
+import { findFault, findFusaRule, testerShapeOf } from "./core/testerShape";
 import { ChannelPicker, type PickerModel } from "./ui/ChannelPicker";
 import { Cockpit, type WallChannel } from "./ui/Cockpit";
 import { Editor, type FocusRequest } from "./ui/Editor";
@@ -71,6 +74,10 @@ const KIND_LABEL: Record<"project" | "tester", string> = { project: "project", t
 
 const DRAFT_KEY = "vision-studio.draft";
 /** Document changes refused in Run mode (opening / closing another configuration ends the run instead). */
+/** one editor per opened document (saving keeps it) */
+const seqKeys = new WeakMap<SeqDoc, number>();
+let seqKeyCount = 0;
+const seqEditKey = (d: SeqDoc) => { if (!seqKeys.has(d)) seqKeys.set(d, ++seqKeyCount); return seqKeys.get(d); };
 const LOCKED_ACTIONS = new Set<Action["type"]>(["mutate", "mutateDoc", "add", "delete", "duplicate", "undo", "redo"]);
 const CATALOG_KEY = "vision-studio.catalog";
 
@@ -328,7 +335,15 @@ function Studio() {
     return false;
   }, [confirm]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => guardClose(() => stateRef.current.dirty, askDiscard), [askDiscard]);
+  /** the running tester, for the sequence editor */
+  const testerShapeRef = useRef<TesterShape | null>(null);
+  // ---- sequence editor: lies over the application; the open project or tester stays behind it
+  const seqHandle = useRef<SequenceEditorHandle | null>(null);
+  const [seqEdit, setSeqEdit] = useState<{ doc: SeqDoc; name: string | null; own: boolean; testerFile: string | null; tester: TesterShape | null; testerFiles: string[]; forBench: boolean } | null>(null);
+  const seqEditRef = useRef(seqEdit);
+  seqEditRef.current = seqEdit;
+  useEffect(() => guardClose(() => stateRef.current.dirty || !!seqHandle.current?.dirty(),
+    async () => (!seqHandle.current || await seqHandle.current.askClose()) && await askDiscard()), [askDiscard]);
 
   // ---- tree / structure actions -------------------------------------------
   const expand = (id: string) => setCollapsed((s) => { if (!s.has(id)) return s; const n = new Set(s); n.delete(id); return n; });
@@ -679,7 +694,7 @@ function Studio() {
     const reply = readCommandReply(r.reply.payload);
     if (!quiet || !reply.ok)
       log({ level: reply.ok ? "ok" : "error", title: `${title}: ${reply.message}`, subject, server: r.reply.server, elapsedMs: r.reply.elapsedMs,
-        body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply\n${reply.pretty}` });
+        body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply\n${reply.pretty.length > 20000 ? `${reply.pretty.slice(0, 20000)}\n… (${reply.pretty.length} characters)` : reply.pretty}` });
     if (!reply.ok && toastErrors) toast(`${title}: ${reply.message}`, "error");
     return reply;
   };
@@ -1184,6 +1199,7 @@ function Studio() {
 
   // ---- files ------------------------------------------------------------------
   const load = (text: string, name: string | null, handle: unknown) => {
+    if (isSequenceText(text)) { void openSequenceText(text, name, false, false); return; }
     try {
       const doc = documentFromText(text);
       dispatch({ type: "load", doc, fileName: name, handle });
@@ -1211,7 +1227,7 @@ function Studio() {
     setCollapsed(new Set());
     storage.remove(DRAFT_KEY);
     resetValidationView(false);
-    void refreshFolder("project"); void refreshFolder("tester");
+    void refreshFolder("project"); void refreshFolder("tester"); void refreshFolder("sequence");
   };
   /** Start screen: open a file of the project / tester folder directly. */
   const openNamed = async (k: "project" | "tester", name: string) => {
@@ -1223,7 +1239,99 @@ function Studio() {
   const refreshFolder = async (k: FolderKind) => {
     try { const l = await listFolder(k); setFolders((f) => ({ ...f, [k]: l })); return l; } catch { return null; }
   };
-  useEffect(() => { void refreshFolder("project"); void refreshFolder("tester"); }, []);
+  useEffect(() => { void refreshFolder("project"); void refreshFolder("tester"); void refreshFolder("sequence"); }, []);
+
+  // ---- test sequences (docs/sequences.md): new, open, save; `forBench`: chosen on the Sequence view of the running bench
+  const [seqFile, setSeqFile] = useState<SequenceFile | null>(null);
+  const [seqNew, setSeqNew] = useState<{ files: string[]; forBench: boolean } | null>(null);
+  const [seqOpen, setSeqOpen] = useState<{ listing: ProjectListing; forBench: boolean } | null>(null);
+  const testerFileNames = async () => (await refreshFolder("tester"))?.files.map((f) => f.name) ?? [];
+  /** What a tester file offers a sequence; its project file gives the faults and FuSa rules. */
+  const loadTesterShape = async (file: string): Promise<TesterShape> => {
+    const l = await refreshFolder("tester");
+    if (!l) throw new Error("the tester folder is not available");
+    const d = documentFromText(await readProject(l, file));
+    if (d.root.type !== "tester") throw new Error("not a tester configuration");
+    const projectFile = String(d.root.params.project ?? "");
+    let project: TesterContext["project"] = { name: projectFile, root: null };
+    try {
+      const pl = projectFile ? await refreshFolder("project") : null;
+      const p = pl ? documentFromText(await readProject(pl, projectFile)) : null;
+      if (p?.root.type === "project") project = { name: projectFile, root: p.root };
+    } catch { /* faults and rules are then not checked */ }
+    return testerShapeOf(d.root, { ...catalogRef.current, ctx: { projectFiles: null, project, bitfiles: null, dataloggers: null, dirs: {} } });
+  };
+  const editSequence = async (doc: SeqDoc, name: string | null, own: boolean, forBench: boolean, wanted?: string | null) => {
+    if (seqEditRef.current && !(await seqHandle.current?.askClose())) return;
+    const files = await testerFileNames();
+    // the tester it is written for: the newest file of that name; for the running bench, the tester running now
+    const prefix = doc.tester ? configFileName({ type: "tester", params: { applicationName: doc.tester } }).replace(/\.json$/i, "_v").toLowerCase() : null;
+    const file = wanted !== undefined ? wanted : (prefix && files.find((f) => f.toLowerCase().startsWith(prefix))) || null;
+    const running = forBench && testerShapeRef.current && (!doc.tester || doc.tester === testerShapeRef.current.name) ? testerShapeRef.current : null;
+    let tester = running, testerFile = running ? stateRef.current.fileName ?? file : file;
+    if (!running && file) try { tester = await loadTesterShape(file); } catch (e) { testerFile = null; toast(`${file}: ${(e as Error).message}`, "error"); }
+    setSeqEdit({ doc: tester && !doc.tester && !name ? { ...doc, tester: tester.name } : doc, name, own, testerFile, tester, testerFiles: files, forBench });
+  };
+  const openSequenceText = async (text: string, name: string | null, own: boolean, forBench: boolean) => {
+    // the bench shows the problems of a file itself, also of one that is no sequence
+    if (forBench) { setSeqFile({ name: name ?? "sequence", text, own }); return; }
+    try { await editSequence(docFromText(text), name, own, false); }
+    catch (e) { toast(`Could not open ${name ?? "file"}: ${(e as Error).message}`, "error"); }
+  };
+  const openNamedSequence = async (name: string, forBench: boolean) => {
+    const l = await refreshFolder("sequence");
+    if (!l) return;
+    try { await openSequenceText(await readProject(l, name), name, true, forBench); }
+    catch (e) { toast(`Open failed: ${(e as Error).message}`, "error"); }
+  };
+  const browseSequence = async (forBench: boolean, dir?: string) => {
+    try { const f = await browseFile(dir); if (f) await openSequenceText(f.text, f.name, false, forBench); }
+    catch (e) { toast(`Open failed: ${(e as Error).message}`, "error"); }
+  };
+  const openSequence = async (forBench: boolean) => {
+    const listing = await refreshFolder("sequence");
+    if (listing) setSeqOpen({ listing, forBench }); else await browseSequence(forBench);
+  };
+  const createSequence = async (testerFile: string | null, template: "smoke" | "empty") => {
+    setSeqNew(null);
+    let shape: TesterShape | undefined;
+    if (testerFile) try { shape = await loadTesterShape(testerFile); } catch (e) { toast(`${testerFile}: ${(e as Error).message}`, "error"); }
+    const doc = newSequence(shape, template);
+    await editSequence(shape ? doc : { ...doc, tester: undefined }, null, false, false, testerFile);
+  };
+  /** Writes `<sequence ID>_v<version>.sequence.json`; returns its name, or null when it was not written. */
+  const saveSequence = async (doc: SeqDoc): Promise<string | null> => {
+    const name = sequenceFileName(doc), text = docToText(doc);
+    const open = seqEditRef.current;
+    const folder = await refreshFolder("sequence");
+    let written: string | null = null;
+    if (!folder?.canSave) {
+      const r = await confirm({ title: "Can't save to the sequence folder", confirmLabel: "Download a copy instead",
+        message: folder ? <>Only the PC running {brand.name} may write to <code>{folder.dir}</code>.</> : <>This page is not served by {brand.name}, so it cannot reach the sequence folder.</> });
+      if (r !== "confirm" || !(await downloadJson(text, name))) return null;
+      written = name;
+      toast(`Downloaded ${name} (not saved to the sequence folder)`, "info");
+    } else {
+      const own = !!open?.own && open.name?.toLowerCase() === name.toLowerCase();
+      const ask = async () => (await confirm({ title: `Replace ${name}?`, confirmLabel: "Replace", danger: true,
+        message: <>A sequence with this ID and version is already saved in <code>{folder.dir}</code>. To keep both, change the version first.</> })) === "confirm";
+      const exists = folder.files.some((f) => f.name.toLowerCase() === name.toLowerCase());
+      if (exists && !own && !(await ask())) return null;
+      let saved;
+      try { saved = await saveProject(folder, name, text, own || exists); }
+      catch (e) {
+        if (!(e instanceof ProjectFileError) || e.kind !== "exists") throw e;
+        if (!(await ask())) return null;
+        saved = await saveProject(folder, name, text, true);
+      }
+      written = saved.name;
+      toast(`Saved ${saved.path}`, "success");
+      void refreshFolder("sequence");
+    }
+    setSeqEdit((s) => (s ? { ...s, name: written, own: !!folder?.canSave } : s));
+    if (open?.forBench) setSeqFile({ name: written, text, own: !!folder?.canSave });
+    return written;
+  };
 
   /** File › New › Tester: pick the project first; cancelling ends the request. */
   const newTester = async () => {
@@ -1428,7 +1536,7 @@ function Studio() {
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       const h = handlers.current;
-      if (flashOpenRef.current) return;   // Camera Flashing is modal: no editor shortcuts behind it
+      if (flashOpenRef.current || seqEditRef.current) return;   // Camera Flashing and the sequence editor have their own keys
       const run = (name: string) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur?.(); h[name](); };
       if (e.key === "F5" || (mod && e.key === "Enter")) return run("validate");
       if (e.key === "F1") { e.preventDefault(); h.details(); return; }
@@ -1452,8 +1560,11 @@ function Studio() {
     setDragOver(false);
     const f = e.dataTransfer.files?.[0];
     if (!f) return;
+    const text = await f.text();
+    if (isSequenceText(text)) { if (!seqRunning) await openSequenceText(text, f.name, false, runMode && benchView === "sequence" && !seqEditRef.current); return; }
+    if (seqEditRef.current) { toast(`${f.name} is not a test sequence`, "error"); return; }
     if (!(await askDiscard())) return;
-    load(await f.text(), f.name, null);
+    load(text, f.name, null);
   };
 
   const startSidebarDrag = (e: React.MouseEvent) => {
@@ -1633,16 +1744,30 @@ function Studio() {
       state: channelState(live[g.cam.id]?.channels[c.channel], now) })),
   }));
   // ---- Sequence view: the running tester's shape and the bench functions the runner uses
-  const testerShape = useMemo((): TesterShape => ({
-    name: String(root.params.applicationName ?? "") || targetName,
-    cameras: wallChoices.map((g) => ({ name: g.name, channels: g.channels.map((c) => ({
-      name: c.channel, vcs: c.node.children.filter((v) => v.type === "testerVc").map((v) => String(v.params.name ?? "")).filter(Boolean) })) })),
-  }), [wallChoices, targetName, root.params.applicationName]);
+  const testerShape = useMemo((): TesterShape => { const t = testerShapeOf(root, catalog); return { ...t, name: t.name || targetName }; }, [root, catalog, targetName]);
+  testerShapeRef.current = runMode ? testerShape : null;
+  /** What a sequence changed on the bench shows in the Cockpit and in Classic too: power, connection, the live channel. */
+  const followSequence = (subject: string, p: Record<string, unknown>, reply: CommandReply) => {
+    const cm = String(p.cameraModel ?? p.cameraModels ?? "");
+    const names = Array.isArray(p.channelNames) ? p.channelNames.map(String) : [String(p.channelName ?? "")];
+    const nodes = wallChoices.filter((g) => g.name === cm).flatMap((g) => g.channels).filter((c) => names.includes(c.channel));
+    for (const c of nodes) {
+      if (subject === TOPIC.powerEnable || subject === TOPIC.powerDisable) onChannel(c.node.id, { powered: subject === TOPIC.powerEnable, powerResponse: reply.message });
+      if (subject === TOPIC.connect) { const ms = firstFrames(reply, names)[c.channel]; onChannel(c.node.id, { connected: true, ...(ms !== undefined ? { firstFrameMs: ms } : {}) }); }
+      if (subject === TOPIC.showImage) setLiveKey(c.key);
+    }
+  };
   const liveRef = useRef(live);
   liveRef.current = live;
   const seqBench = useMemo((): SequenceBench => ({
     tester: testerShape,
-    request: (title, subject, payload) => command(title, subject, payload, false, false),
+    request: async (title, subject, payload) => {
+      const reply = await command(title, subject, payload, false, false);
+      if (reply?.ok) followSequence(subject, payload as Record<string, unknown>, reply);
+      return reply;
+    },
+    fault: (cm, type, name) => findFault(root, catalog, cm, type, name),
+    fusaRule: (cm, name) => findFusaRule(root, catalog, cm, name),
     frameInfo: (cm, ch) => {
       const g = wallChoices.find((x) => x.name === cm);
       return g ? liveRef.current[g.cam.id]?.channels[ch] : undefined;
@@ -1654,7 +1779,7 @@ function Studio() {
       return s.length ? s : null;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [testerShape, wallChoices]);
+  }), [testerShape, wallChoices, root, catalog]);
   const wallChannels: WallChannel[] = wall.flatMap((key) => {
     for (const g of wallChoices) {
       const c = g.channels.find((x) => x.key === key);
@@ -1685,10 +1810,12 @@ function Studio() {
               { kind: "submenu", label: "New", icon: "file", items: [
                 { label: "Project", nodeIcon: "project", hint: "Project configuration", shortcut: `${isDesktop ? MOD : "Alt+" + MOD}N`, onSelect: () => void newDoc() },
                 { label: "Tester", nodeIcon: "tester", hint: "Tester configuration for a project", onSelect: () => void newTester() },
+                { label: "Sequence", nodeIcon: "fusa", hint: "Test sequence for a tester", disabled: seqRunning, onSelect: () => void testerFileNames().then((files) => setSeqNew({ files, forBench: false })) },
               ] },
               { kind: "submenu", label: "Open", icon: "folder", items: [
                 { label: "Project…", nodeIcon: "project", hint: "From the project configuration folder", shortcut: kind === "project" ? `${MOD}O` : undefined, onSelect: () => void open("project") },
                 { label: "Tester…", nodeIcon: "tester", hint: "From the tester configuration folder", shortcut: kind === "tester" ? `${MOD}O` : undefined, onSelect: () => void open("tester") },
+                { label: "Sequence…", nodeIcon: "fusa", hint: "From the sequence folder, to edit it", disabled: seqRunning, onSelect: () => void openSequence(false) },
               ] },
               { label: "Open sample project", icon: "sample", onSelect: () => void openSample() },
               { kind: "separator" },
@@ -1793,14 +1920,22 @@ function Studio() {
       {/* ------------------------------------------------ main */}
       {!hasDoc ? (
         <div className="main main-start">
-          <StartScreen project={folders.project} tester={folders.tester} onSample={() => void openSample()}
-            onNew={(k) => void (k === "project" ? newDoc() : newTester())} onOpen={(k) => void open(k)}
-            onOpenFile={(k, n) => void openNamed(k, n)} />
+          <StartScreen project={folders.project} tester={folders.tester} sequence={folders.sequence} onSample={() => void openSample()}
+            onNew={(k) => void (k === "project" ? newDoc() : k === "tester" ? newTester() : testerFileNames().then((files) => setSeqNew({ files, forBench: false })))}
+            onOpen={(k) => void (k === "sequence" ? openSequence(false) : open(k))}
+            onOpenFile={(k, n) => void (k === "sequence" ? openNamedSequence(n, false) : openNamed(k, n))} />
         </div>
       ) : <>
       {benchShown && (
         <div className="main main-seq" hidden={benchView !== "sequence"}>
-          <SequencePage bench={seqBench} hidden={benchView !== "sequence"} onRunning={setSeqRunning} toast={toast} />
+          <SequencePage bench={seqBench} hidden={benchView !== "sequence"} onRunning={setSeqRunning} toast={toast}
+            file={seqFile} onOpen={() => void openSequence(true)}
+            onNew={() => void editSequence(newSequence(testerShape, "smoke"), null, false, true)}
+            onEdit={() => {
+              if (!seqFile) return;
+              try { void editSequence(docFromText(seqFile.text), seqFile.name, seqFile.own, true); }
+              catch (e) { toast(`${seqFile.name} cannot be edited here: ${(e as Error).message}`, "error"); }
+            }} />
         </div>
       )}
       {benchShown && benchView === "sequence" ? null : benchShown && benchView === "cockpit" ? (
@@ -1894,7 +2029,13 @@ function Studio() {
         onConfirm={(sel, rem) => void confirmWall(sel, rem)} onCancel={() => setPicker(null)} />}
       {sheetOpen && <SheetImportDialog onClose={() => setSheetOpen(false)} onOpen={openConverted} />}
       {cmOpen && <ConfigManagerDialog onClose={() => setCmOpen(false)}
-        onImported={() => { for (const k of ["project", "tester", "bitfile", "datalogger", "i2c"] as const) void refreshFolder(k); }} />}
+        onImported={() => { for (const k of ["project", "tester", "sequence", "bitfile", "datalogger", "i2c"] as const) void refreshFolder(k); }} />}
+      {seqEdit && <SequenceEditor key={`${seqEdit.forBench}-${seqEditKey(seqEdit.doc)}`} initial={seqEdit.doc} fileName={seqEdit.name} testerFile={seqEdit.testerFile} tester={seqEdit.tester}
+        testerFiles={seqEdit.testerFiles} loadTester={loadTesterShape} onSave={saveSequence} onClose={() => setSeqEdit(null)} handle={seqHandle} />}
+      {seqNew && <NewSequenceDialog testerFiles={seqNew.files} onCreate={(f, t) => void createSequence(f, t)} onCancel={() => setSeqNew(null)} />}
+      {seqOpen && <OpenDialog listing={seqOpen.listing} current={seqOpen.forBench ? seqFile?.name ?? null : null} title={seqOpen.forBench ? "Open a sequence to run" : "Open sequence"} onClose={() => setSeqOpen(null)}
+        onOpen={(n) => { const o = seqOpen; setSeqOpen(null); void openNamedSequence(n, o.forBench); }}
+        onBrowse={() => { const o = seqOpen; setSeqOpen(null); void browseSequence(o.forBench, o.listing.files.length ? o.listing.dir : undefined); }} />}
       {flashOpen && kind === "tester" && <FlashDialog cameras={flashCameras} command={command} topic={nats?.topic} onClose={() => setFlashOpen(false)} />}
       {pickProject && <PickProjectDialog dir={pickProject.dir} files={pickProject.files} error={pickProject.error}
         onPick={createTester} onCancel={() => setPickProject(null)} />}

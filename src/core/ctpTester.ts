@@ -42,7 +42,7 @@ const stable = (fresh: Json, kept: Json): Json => {
   return out;
 };
 const without = (o: Json, keys: string[]) => Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => !keys.includes(k)));
-const isPassthrough = (mode: Json) => /^passthrough/i.test(String(mode ?? ""));
+export const isPassthrough = (mode: Json) => /^passthrough/i.test(String(mode ?? ""));
 const baseName = (p: Json) => String(p ?? "").split(/[\\/]/).pop() ?? "";
 
 /** dir + file with the separator the folder uses (C:\…\x.lvbitx on Windows). */

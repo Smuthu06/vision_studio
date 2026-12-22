@@ -2,12 +2,15 @@
 
 A sequence is a list of steps that Vision Studio runs on the running tester: power, connect, measure,
 read I2C, watch the frame information, show an image to the operator, snap images. Each result is
-checked against limits. Sequences are kept in the CTP Configuration Manager like project and tester
-files.
+checked against limits. Sequences are saved in the sequence folder (`[app] sequence_dir`) and shared through
+the CTP Configuration Manager like project and tester files (slot *Test Sequence*, optional).
+
+**Write one:** File › New › Sequence. The editor fills its lists from the tester you choose and shows every
+problem while you type; the file format below is what it saves.
 
 **Run one:** Start the tester → **Sequence** (next to Cockpit and Classic) → **Open…** → **Run**.
 The file is checked against the running tester first; a file with errors lists them and cannot run.
-**Example…** saves a sequence written for the running tester's first channel to start from.
+**Edit** opens it in the editor; **New sequence for this tester** starts from a smoke test for its first channel.
 
 While a sequence runs, the view switch and **Stop** wait for it: **Pause** holds before the next step,
 **Abort** stops the current step. The **cleanup** steps always run, also after a failure or Abort.
@@ -90,12 +93,20 @@ Results without a limit are still shown and saved ("not checked").
 | `HardwareControl` | `cameraModel`, `channel`, `action`: `powerOn`, `powerOff`, `connect`, `measurePower`, `firstFrame` | `voltage` V, `current` A (measurePower); `firstFrameMs` (connect, firstFrame) | `channel.powerEnable` / `powerDisable` / `connect` / `getVoltage` + `getCurrent` / `getFirstFrame` |
 | `FrameAnalysis` | `cameraModel`, `channel`, `vc` (number, default first), `durationMs` (default 5000) | `fps` (average), `fpsMin`, `width`, `height`, `bitRate` Gb/s, `drops` (new dropped frames during the step) | listens to `frameInfo.<cameraModel>.<channel>`; the channel must be connected |
 | `I2CTransaction` | `cameraModel`, `channel`, `operation` `Read`/`Write`, `slave` (hex), `data` (hex bytes: register, and the data for a Write), `mode` `8 Bit`/`16 Bit` (default 16), `count` (bytes to read, default 1) | `response` (hex bytes, e.g. `"0x37 0x02"`) | `channel.sendI2C` |
+| `I2CMonitoring` | `cameraModel`, `channel`, `action`: `start`, `stop`, `check`. For `check`: `log` `registers` (default) / `errorCount` / `temperature`, `signal` (one register, counter or sensor by its name in the log; default all), `durationMs` (default 10000) | for `check`, over the rows logged during the step: `failed` (rows with status failed), `rows`, `min`, `max`, and for `errorCount` `increase` (largest rise of one counter) | `channel.i2cCheck`; `measurements.query_measurements` |
+| `EmbeddedLine` | `cameraModel`, `channel`, `action` `read` (default) / `save`; read: `item` (name as in Embedded Line Info); save: `position`, `lines` | `data` (hex) and `value` of the item, `items`, `bitErrors` (bitwise items with errors) | `image.getELInfo` / `image.saveEL` |
+| `FaultInjection` | `cameraModel` (PassthroughMode), `type` `embeddedLine` / `i2c`, `fault` (its name in the project's Passthrough Faults), `action` `enable` / `disable` | – | `faultInjection.setEmbeddedLineFault` / `setI2CFault` |
+| `FusaCheck` | `cameraModel`, `channel`, `rule` (fault name of the project's reaction analysis rule) | passes when the backend reports passed; `timeMs`, `data` (hex) | `channel.fusaCheck` |
 | `SnapImage` | `cameraModel`, `channel`, `format` `BMP` / `RAW` / `BMP+RAW` (default), `path` (folder on the backend PC) | – | `channel.frameGrab` (`Image`, `Raw_BigEndian`) |
 | `ImageVisualization` | `cameraModel`, `channel`, `vc` (VC name, default first); with `uiView.prompt` the operator answers Pass / Fail on the live image | operator | `show.imageDisplay` |
 | `OperatorPrompt` | `message`; optional `cameraModel` + `channel` to show that channel's live image | operator | – |
 | `Wait` | `ms` | – | – |
 
-Coming with the sequence editor: `I2CMonitoring`, `EmbeddedLine`, `FaultInjection`, `FusaCheck`.
+**Faults never stay on:** a fault that the sequence switched on and did not switch off again (also after a failure or
+Abort) is switched off after the cleanup steps, shown as an extra cleanup step *Switch off fault …*.
+
+`I2CMonitoring` › `check` fails when nothing was logged during the step: monitoring must run (`start`, or Classic).
+A number parameter can be a variable too: `"durationMs": "${time}"`.
 
 The operator answers with the buttons or the keys **P** (Pass) and **F** (Fail).
 

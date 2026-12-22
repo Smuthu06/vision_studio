@@ -133,6 +133,7 @@ mode = web
 ui_config = ui_config.json
 project_dir = configurations/project_configuration
 tester_dir = configurations/tester_configuration
+sequence_dir = configurations/sequence_configuration
 bitfile_dir = fpga_bitfile
 datalogger_dir = datalogger_configuration
 i2c_dir = configurations/i2c_configuration

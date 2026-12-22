@@ -19,9 +19,11 @@
  */
 
 export const SEQUENCE_SCHEMA_VERSION = 1;
+/** "kind" of a saved run result (a sequence has none) */
+export const RESULT_KIND = "vision-studio.sequence-result";
 
 export type Feature =
-  | "HardwareControl" | "FrameAnalysis" | "I2CTransaction" | "SnapImage"
+  | "HardwareControl" | "FrameAnalysis" | "I2CTransaction" | "I2CMonitoring" | "EmbeddedLine" | "FaultInjection" | "FusaCheck" | "SnapImage"
   | "ImageVisualization" | "OperatorPrompt" | "Wait";
 
 export interface Limit { min?: number; max?: number; equals?: number | string }
@@ -55,23 +57,61 @@ export interface Sequence {
 
 export interface Problem { path: string; message: string; level: "error" | "warning" }
 
-/** What the running tester offers: camera models, their channels and each channel's virtual channels. */
-export interface TesterShape { name: string; cameras: Array<{ name: string; channels: Array<{ name: string; vcs: string[] }> }> }
+/**
+ * What a tester offers: camera models, their channels and each channel's virtual channels, and the
+ * project's faults and FuSa rules by name (missing while the project file is not available).
+ */
+export interface TesterCameraShape {
+  name: string;
+  channels: Array<{ name: string; vcs: string[] }>;
+  elFaults?: string[];
+  i2cFaults?: string[];
+  fusaRules?: string[];
+}
+export interface TesterShape { name: string; cameras: TesterCameraShape[] }
 
 // ------------------------------------------------------------------------------ feature catalog
-interface FeatureSpec {
+type Params = Record<string, unknown>;
+
+/** One parameter of a feature. The sequence editor builds its forms from these. */
+export interface ParamSpec {
   label: string;
-  /** what it does, for the runner and the docs */
+  required?: boolean;
+  type: "string" | "number";
+  oneOf?: string[];
+  /** texts of the oneOf values in the editor */
+  labels?: Record<string, string>;
+  /** the tester offers the values */
+  source?: "camera" | "channel" | "vc" | "fault" | "fusaRule";
+  /** used when the parameter is missing (shown in the editor) */
+  default?: string | number;
+  unit?: string;
+  hint?: string;
+  /** a number may not be below this */
+  min?: number;
+  /** only for these other parameters, e.g. count for operation Read */
+  when?: (p: Params) => boolean;
+}
+
+export interface FeatureSpec {
+  label: string;
+  /** what it does, for the runner, the editor and the docs */
   summary: string;
   /** NATS requests it sends (without the topic prefix) */
   subjects: string[];
-  /** parameters: required ones first */
-  params: Record<string, { required?: boolean; type: "string" | "number"; oneOf?: string[] }>;
-  /** results it can check (keys of "expected") with their unit */
-  checks: Record<string, string>;
+  params: Record<string, ParamSpec>;
+  /** results it can check (keys of "expected"): unit and text */
+  checks: Record<string, { label: string; unit: string }>;
+  /** the results these parameters give; default: all of `checks` */
+  checksFor?: (p: Params) => string[];
   /** needs a camera model + channel of the tester */
   channel: boolean;
 }
+
+const CAMERA: ParamSpec = { label: "Camera Model", required: true, type: "string", source: "camera" };
+const CHANNEL: ParamSpec = { label: "Channel", required: true, type: "string", source: "channel" };
+const isCheck = (p: Params) => (p.action ?? "check") === "check";
+const isSave = (p: Params) => p.action === "save";
 
 export const FEATURES: Record<Feature, FeatureSpec> = {
   HardwareControl: {
@@ -80,10 +120,12 @@ export const FEATURES: Record<Feature, FeatureSpec> = {
     subjects: ["vision.channel.powerEnable", "vision.channel.powerDisable", "vision.channel.connect",
       "vision.channel.getVoltage", "vision.channel.getCurrent", "vision.channel.getFirstFrame"],
     params: {
-      cameraModel: { required: true, type: "string" }, channel: { required: true, type: "string" },
-      action: { required: true, type: "string", oneOf: ["powerOn", "powerOff", "connect", "measurePower", "firstFrame"] },
+      cameraModel: CAMERA, channel: CHANNEL,
+      action: { label: "Action", required: true, type: "string", oneOf: ["powerOn", "powerOff", "connect", "measurePower", "firstFrame"],
+        labels: { powerOn: "Camera power on", powerOff: "Camera power off", connect: "Connect", measurePower: "Measure voltage and current", firstFrame: "Measure first valid frame" } },
     },
-    checks: { voltage: "V", current: "A", firstFrameMs: "ms" },
+    checks: { voltage: { label: "Voltage", unit: "V" }, current: { label: "Current", unit: "A" }, firstFrameMs: { label: "First valid frame", unit: "ms" } },
+    checksFor: (p) => ({ measurePower: ["voltage", "current"], firstFrame: ["firstFrameMs"], connect: ["firstFrameMs"] } as Record<string, string[]>)[String(p.action)] ?? [],
     channel: true,
   },
   FrameAnalysis: {
@@ -91,10 +133,15 @@ export const FEATURES: Record<Feature, FeatureSpec> = {
     summary: "Watches the live frame information for a while and checks fps, size, bit rate and dropped frames",
     subjects: ["vision.frameInfo.<cameraModel>.<channel> (listens)"],
     params: {
-      cameraModel: { required: true, type: "string" }, channel: { required: true, type: "string" },
-      vc: { type: "number" }, durationMs: { type: "number" },
+      cameraModel: CAMERA, channel: CHANNEL,
+      vc: { label: "Virtual channel number", type: "number", min: 0, hint: "Empty: the first one" },
+      durationMs: { label: "Duration", type: "number", default: 5000, unit: "ms", min: 1 },
     },
-    checks: { fps: "fps", fpsMin: "fps", width: "px", height: "px", bitRate: "Gb/s", drops: "frames" },
+    checks: {
+      fps: { label: "Frame rate (average)", unit: "fps" }, fpsMin: { label: "Frame rate (lowest)", unit: "fps" },
+      width: { label: "Width", unit: "px" }, height: { label: "Height", unit: "px" },
+      bitRate: { label: "Bit rate", unit: "Gb/s" }, drops: { label: "Dropped frames during the step", unit: "frames" },
+    },
     channel: true,
   },
   I2CTransaction: {
@@ -102,11 +149,78 @@ export const FEATURES: Record<Feature, FeatureSpec> = {
     summary: "One I2C read or write; a read can check the bytes returned",
     subjects: ["vision.channel.sendI2C"],
     params: {
-      cameraModel: { required: true, type: "string" }, channel: { required: true, type: "string" },
-      operation: { required: true, type: "string", oneOf: ["Read", "Write"] }, slave: { required: true, type: "string" },
-      data: { required: true, type: "string" }, mode: { type: "string", oneOf: ["8 Bit", "16 Bit"] }, count: { type: "number" },
+      cameraModel: CAMERA, channel: CHANNEL,
+      operation: { label: "Operation", required: true, type: "string", oneOf: ["Read", "Write"] },
+      slave: { label: "Slave address (hex)", required: true, type: "string", hint: "e.g. 5E" },
+      mode: { label: "Register address", type: "string", oneOf: ["8 Bit", "16 Bit"], default: "16 Bit" },
+      data: { label: "Register, and data to write (hex)", required: true, type: "string", hint: "e.g. AC03, or 0xAC 0x03" },
+      count: { label: "Bytes to read", type: "number", default: 1, min: 1, when: (p) => p.operation !== "Write" },
     },
-    checks: { response: "hex" },
+    checks: { response: { label: "Bytes read", unit: "hex" } },
+    checksFor: (p) => (p.operation === "Write" ? [] : ["response"]),
+    channel: true,
+  },
+  I2CMonitoring: {
+    label: "I2C monitoring",
+    summary: "Starts or stops the continuous monitoring of a channel, or checks what its log recorded during the step",
+    subjects: ["vision.channel.i2cCheck", "vision.measurements.query_measurements"],
+    params: {
+      cameraModel: CAMERA, channel: CHANNEL,
+      action: { label: "Action", required: true, type: "string", oneOf: ["start", "stop", "check"],
+        labels: { start: "Start continuous monitoring", stop: "Stop continuous monitoring", check: "Check the log" } },
+      log: { label: "Log", type: "string", oneOf: ["registers", "errorCount", "temperature"], default: "registers", when: isCheck,
+        labels: { registers: "Register monitoring", errorCount: "Error count", temperature: "Temperature" } },
+      signal: { label: "Signal", type: "string", hint: "Empty: all. Otherwise a register, counter or sensor name as in the log", when: isCheck },
+      durationMs: { label: "Duration", type: "number", default: 10000, unit: "ms", min: 1, when: isCheck, hint: "Only rows logged in this time count" },
+    },
+    checks: {
+      failed: { label: "Failed rows", unit: "rows" }, rows: { label: "Rows logged", unit: "rows" },
+      min: { label: "Lowest value", unit: "" }, max: { label: "Highest value", unit: "" },
+      increase: { label: "Largest rise of a counter", unit: "" },
+    },
+    checksFor: (p) => (!isCheck(p) ? [] : p.log === "errorCount" ? ["failed", "rows", "min", "max", "increase"] : ["failed", "rows", "min", "max"]),
+    channel: true,
+  },
+  EmbeddedLine: {
+    label: "Embedded line",
+    summary: "Reads the embedded line information and checks one item and the bitwise errors, or saves lines",
+    subjects: ["vision.image.getELInfo", "vision.image.saveEL"],
+    params: {
+      cameraModel: CAMERA, channel: CHANNEL,
+      action: { label: "Action", type: "string", oneOf: ["read", "save"], default: "read", labels: { read: "Read the embedded line", save: "Save lines" } },
+      item: { label: "Item", type: "string", hint: "Name as in Embedded Line Info, e.g. Frame Counter", when: (p) => !isSave(p) },
+      position: { label: "Line position", type: "number", default: 0, min: 0, when: isSave },
+      lines: { label: "Number of frames", type: "number", default: 1, min: 1, when: isSave },
+    },
+    checks: {
+      data: { label: "Item: data", unit: "hex" }, value: { label: "Item: calculated value", unit: "" },
+      items: { label: "Items read", unit: "" }, bitErrors: { label: "Bitwise items with errors", unit: "" },
+    },
+    checksFor: (p) => (isSave(p) ? [] : p.item ? ["data", "value", "items", "bitErrors"] : ["items", "bitErrors"]),
+    channel: true,
+  },
+  FaultInjection: {
+    label: "Fault injection",
+    summary: "Switches a fault of the project on or off. A fault still on when the sequence ends is switched off",
+    subjects: ["vision.faultInjection.setEmbeddedLineFault", "vision.faultInjection.setI2CFault"],
+    params: {
+      cameraModel: CAMERA,
+      type: { label: "Type", required: true, type: "string", oneOf: ["embeddedLine", "i2c"], labels: { embeddedLine: "Embedded line fault", i2c: "I2C fault" } },
+      fault: { label: "Fault", required: true, type: "string", source: "fault", hint: "Fault name in the project’s Passthrough Faults" },
+      action: { label: "Action", required: true, type: "string", oneOf: ["enable", "disable"], labels: { enable: "Switch on", disable: "Switch off" } },
+    },
+    checks: {},
+    channel: false,
+  },
+  FusaCheck: {
+    label: "FuSa check",
+    summary: "Checks one reaction analysis rule of the project; passes when the backend reports it passed",
+    subjects: ["vision.channel.fusaCheck"],
+    params: {
+      cameraModel: CAMERA, channel: CHANNEL,
+      rule: { label: "Rule", required: true, type: "string", source: "fusaRule", hint: "Fault name of the reaction analysis rule" },
+    },
+    checks: { timeMs: { label: "Reaction time", unit: "ms" }, data: { label: "Data", unit: "hex" } },
     channel: true,
   },
   SnapImage: {
@@ -114,25 +228,30 @@ export const FEATURES: Record<Feature, FeatureSpec> = {
     summary: "Saves the current frame as BMP and/or RAW on the backend PC",
     subjects: ["vision.channel.frameGrab"],
     params: {
-      cameraModel: { required: true, type: "string" }, channel: { required: true, type: "string" },
-      format: { type: "string", oneOf: ["BMP", "RAW", "BMP+RAW"] }, path: { type: "string" },
+      cameraModel: CAMERA, channel: CHANNEL,
+      format: { label: "Format", type: "string", oneOf: ["BMP", "RAW", "BMP+RAW"], default: "BMP+RAW" },
+      path: { label: "Folder on the backend PC", type: "string", hint: "Empty: the backend’s own folder" },
     },
     checks: {},
     channel: true,
   },
   ImageVisualization: {
     label: "Show image",
-    summary: "Shows a virtual channel live; with a prompt the operator judges the image (Pass / Fail)",
+    summary: "Shows a virtual channel live; with a question the operator judges the image (Pass / Fail)",
     subjects: ["vision.show.imageDisplay"],
-    params: { cameraModel: { required: true, type: "string" }, channel: { required: true, type: "string" }, vc: { type: "string" } },
+    params: { cameraModel: CAMERA, channel: CHANNEL, vc: { label: "Virtual channel", type: "string", source: "vc", hint: "Empty: the first one" } },
     checks: {},
     channel: true,
   },
   OperatorPrompt: {
     label: "Operator check",
     summary: "Asks the operator; Pass or Fail, no answer in time = skipped",
-    subjects: [],
-    params: { message: { required: true, type: "string" }, cameraModel: { type: "string" }, channel: { type: "string" } },
+    subjects: ["vision.show.imageDisplay (with a channel)"],
+    params: {
+      message: { label: "Question", required: true, type: "string" },
+      cameraModel: { ...CAMERA, required: false, hint: "Optional: shows this channel’s live image with the question" },
+      channel: { ...CHANNEL, required: false, when: (p) => !!p.cameraModel },
+    },
     checks: {},
     channel: false,
   },
@@ -140,15 +259,16 @@ export const FEATURES: Record<Feature, FeatureSpec> = {
     label: "Wait",
     summary: "Waits a number of milliseconds",
     subjects: [],
-    params: { ms: { required: true, type: "number" } },
+    params: { ms: { label: "Time", required: true, type: "number", unit: "ms", min: 0 } },
     checks: {},
     channel: false,
   },
 };
 
+/** The results a step with these parameters can check. */
+export const checksFor = (feature: Feature, p: Params): string[] => FEATURES[feature].checksFor?.(p) ?? Object.keys(FEATURES[feature].checks);
+
 export const FEATURE_NAMES = Object.keys(FEATURES) as Feature[];
-/** features of the proposal that come with the sequence editor */
-const LATER = new Set(["I2CMonitoring", "EmbeddedLine", "FaultInjection", "FusaCheck"]);
 
 // ------------------------------------------------------------------------------ variables
 /** "${name}" in strings → the variable's value; unknown names stay as they are (and are reported). */
@@ -183,6 +303,7 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
     return { seq: null, problems };
   }
   if (!isObj(j)) { err("", "A sequence is a JSON object"); return { seq: null, problems }; }
+  if (j.kind === RESULT_KIND) { err("", "This is the saved result of a run, not a sequence"); return { seq: null, problems }; }
 
   const sv = j.schemaVersion ?? SEQUENCE_SCHEMA_VERSION;
   if (sv !== SEQUENCE_SCHEMA_VERSION) err("schemaVersion", `schemaVersion ${String(sv)} is not supported (this Vision Studio reads ${SEQUENCE_SCHEMA_VERSION})`);
@@ -225,20 +346,25 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
       if (ids.has(id)) err(where, `Step id “${id}” is used twice`);
       ids.add(id);
       const feature = String(s.feature ?? "");
-      if (!(feature in FEATURES)) {
-        err(where, LATER.has(feature) ? `Feature ${feature} comes with the sequence editor; not supported by this runner yet`
-          : feature ? `Unknown feature “${feature}” (one of ${FEATURE_NAMES.join(", ")})` : "feature is missing");
+      if (!Object.hasOwn(FEATURES, feature)) {
+        err(where, feature ? `Unknown feature “${feature}” (one of ${FEATURE_NAMES.join(", ")})` : "feature is missing");
         return [];
       }
       const spec = FEATURES[feature as Feature];
       const unknownVars = new Set<string>();
       const params = isObj(s.params) ? substitute(s.params, variables, unknownVars) : {};
+      if (typeof s.uiView === "object" && s.uiView) substitute((s.uiView as Record<string, unknown>).prompt, variables, unknownVars);
       if (s.params !== undefined && !isObj(s.params)) err(where, "params is an object");
       for (const v of unknownVars) err(where, `Variable \${${v}} is not defined in variables`);
       for (const [name, p] of Object.entries(spec.params)) {
-        const v = params[name];
+        let v = params[name];
+        // "${ms}" in a number parameter: the variable's value as a number
+        const raw = isObj(s.params) ? s.params[name] : undefined;
+        if (p.type === "number" && typeof raw === "string" && raw.includes("${") && typeof v === "string" && v.trim() && Number.isFinite(Number(v)))
+          v = params[name] = Number(v);
         if (v === undefined || v === "") { if (p.required) err(where, `${spec.label}: parameter ${name} is missing`); continue; }
         if (p.type === "number" && !isNum(v)) err(where, `${spec.label}: ${name} must be a number`);
+        else if (p.min !== undefined && (v as number) < p.min) err(where, `${spec.label}: ${name} must be ${p.min} or more`);
         if (p.type === "string" && typeof v !== "string") err(where, `${spec.label}: ${name} must be text`);
         if (p.oneOf && !p.oneOf.includes(String(v))) err(where, `${spec.label}: ${name} is one of ${p.oneOf.join(", ")}`);
       }
@@ -248,7 +374,7 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
           err(where, "I2C data must be hex bytes, e.g. \"AC03\" or \"0xAC 0x03\"");
         if (typeof params.slave === "string" && !/^(0x)?[0-9a-f]{1,2}$/i.test(params.slave.trim())) err(where, "I2C slave is a hex address, e.g. \"5E\"");
       }
-      if (feature === "OperatorPrompt" && params.cameraModel && !params.channel) err(where, "Operator check: give channel together with cameraModel");
+      if (feature === "OperatorPrompt" && !!params.cameraModel !== !!params.channel) err(where, "Operator check: give channel together with cameraModel");
 
       const expected: Record<string, Limit> = {};
       if (s.expected !== undefined) {
@@ -273,12 +399,11 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
           expected[k] = lim;
         }
       }
-      if (feature === "I2CTransaction" && expected.response && params.operation === "Write") err(where, "A Write returns no data: remove expected.response");
-      if (feature === "HardwareControl") {
-        const allowed: Record<string, string[]> = { measurePower: ["voltage", "current"], firstFrame: ["firstFrameMs"], connect: ["firstFrameMs"] };
-        for (const k of Object.keys(expected))
-          if (!(allowed[String(params.action)] ?? []).includes(k)) err(where, `Action ${String(params.action)} does not measure ${k}`);
-      }
+      const measured = checksFor(feature as Feature, params);
+      for (const k of Object.keys(expected)) if (!measured.includes(k))
+        err(where, feature === "I2CTransaction" ? "A Write returns no data: remove expected.response"
+          : feature === "EmbeddedLine" && !isSave(params) ? `${k} belongs to one item: give the parameter item`
+          : `${spec.params.action?.labels?.[String(params.action)] ?? spec.label} does not measure ${k}`);
 
       const num = (k: "timeoutMs" | "retries"): number | undefined => {
         const v = s[k];
@@ -301,7 +426,7 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
         onFail: s.onFail === "continue" || s.onFail === "stop" ? s.onFail : undefined,
         disabled: s.disabled === true,
       };
-      if (tester && spec.channel || (tester && feature === "OperatorPrompt" && params.cameraModel)) checkTarget(step, tester, where, err);
+      if (tester && params.cameraModel) checkTarget(step, tester, where, err, warn);
       return [step];
     });
   };
@@ -317,16 +442,29 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
   };
 }
 
-function checkTarget(step: SeqStep, tester: TesterShape, where: string, err: (p: string, m: string) => void) {
+function checkTarget(step: SeqStep, tester: TesterShape, where: string, err: (p: string, m: string) => void, warn: (p: string, m: string) => void) {
   const cm = String(step.params.cameraModel ?? "");
   const chn = String(step.params.channel ?? "");
   const cam = tester.cameras.find((c) => c.name === cm);
   if (!cam) { err(where, `Camera model “${cm}” is not in tester “${tester.name}” (${tester.cameras.map((c) => c.name).join(", ") || "none"})`); return; }
+  if (step.feature === "FaultInjection") {
+    const names = step.params.type === "i2c" ? cam.i2cFaults : cam.elFaults;
+    const f = String(step.params.fault ?? "");
+    if (!names) warn(where, `Fault “${f}” could not be checked: the tester’s project file is not available`);
+    else if (f && !names.includes(f)) err(where, `Fault “${f}” is not among the ${step.params.type === "i2c" ? "I2C" : "embedded line"} faults of ${cm} (${names.join(", ") || "none"})`);
+    return;
+  }
+  if (!chn) return;           // reported as missing already
   const ch = cam.channels.find((c) => c.name === chn);
   if (!ch) { err(where, `Channel “${chn}” is not in camera model ${cm} (${cam.channels.map((c) => c.name).join(", ") || "none"})`); return; }
   const vc = step.params.vc;
   if (step.feature === "ImageVisualization" && typeof vc === "string" && vc && !ch.vcs.includes(vc))
     err(where, `Virtual channel “${vc}” is not in ${cm} › ${chn} (${ch.vcs.join(", ") || "none"})`);
+  if (step.feature === "FusaCheck") {
+    const r = String(step.params.rule ?? "");
+    if (!cam.fusaRules) warn(where, `Rule “${r}” could not be checked: the tester’s project file is not available`);
+    else if (r && !cam.fusaRules.includes(r)) err(where, `Rule “${r}” is not among the reaction analysis rules of ${cm} (${cam.fusaRules.join(", ") || "none"})`);
+  }
   if (step.feature === "ImageVisualization" && !ch.vcs.length) err(where, `${cm} › ${chn} has no virtual channel to show`);
 }
 

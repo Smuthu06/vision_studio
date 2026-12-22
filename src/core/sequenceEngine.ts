@@ -7,8 +7,14 @@ import {
 } from "./sequence";
 import {
   TOPIC, channelPayload, connectPayload, firstFrames, frameGrabPayload, i2cResponseText, replyNumber,
-  replyPaths, sendI2cPayload, showImagePayload, type CommandReply, type FrameRow, type GrabType,
+  i2cCheckPayload, imagePayload, readElInfo, replyPaths, saveElPayload, sendI2cPayload, showImagePayload, type CommandReply, type FrameRow, type GrabType,
 } from "./vision";
+import { elFaultPayload, i2cFaultPayload, parseFaultReply } from "./faultInjection";
+import { fusaPayload, parseFusaReply } from "./fusa";
+import {
+  QUERY_TOPIC, buildQuery, errorCountView, failed as rowFailed, parseQueryReply, queryPayload, registerView, showTime, signalName, type LogKind, type LogRow,
+} from "./measurements";
+import type { Json } from "./schema";
 
 export type StepStatus = "pending" | "running" | "passed" | "failed" | "skipped" | "error" | "aborted";
 export type Verdict = "passed" | "failed" | "aborted" | "error";
@@ -60,6 +66,10 @@ export interface SeqExec {
   frameInfo(cameraModel: string, channel: string): { at: number; frames: FrameRow[] } | undefined;
   /** the virtual channels of a channel, by name, as in the tester */
   vcs(cameraModel: string, channel: string): string[];
+  /** a fault of the project's camera model, by name (undefined: not there) */
+  fault(cameraModel: string, type: "embeddedLine" | "i2c", name: string): Json | undefined;
+  /** a reaction analysis rule of the project's camera model, by its fault name */
+  fusaRule(cameraModel: string, name: string): Json | undefined;
   /** asks the operator; resolves when answered, timed out or aborted */
   prompt(req: { stepId: string; message: string; timeoutMs: number | null; cameraModel?: string; channel?: string }, signal: AbortSignal): Promise<PromptAnswer>;
   sleep(ms: number, signal: AbortSignal): Promise<void>;
@@ -95,17 +105,23 @@ export class SequenceRunner {
   private paused = false;
   private resumeWait: (() => void) | null = null;
   private aborted = false;
+  /** faults this run switched on (or tried to) and has not switched off */
+  private activeFaults = new Map<string, { cameraModel: string; type: "embeddedLine" | "i2c"; fault: string }>();
 
   constructor(private seq: Sequence, private exec: SeqExec, private hooks: RunnerHooks, tester: string) {
-    const mk = (s: SeqStep, cleanup: boolean): StepResult => ({
-      id: s.id, title: s.title, feature: s.feature, requirementId: s.requirementId, cleanup,
-      status: "pending", message: s.disabled ? "Disabled in the sequence" : "", measurements: [], attempts: 0,
-      startedAt: null, endedAt: null, files: [],
-    });
+    const mk = this.newResult;
     this.result = {
       sequenceId: seq.sequenceId, title: seq.title, version: seq.version, tester,
       startedAt: exec.now(), endedAt: null, verdict: null,
       steps: [...seq.steps.map((s) => mk(s, false)), ...seq.cleanup.map((s) => mk(s, true))],
+    };
+  }
+
+  private newResult(s: SeqStep, cleanup: boolean): StepResult {
+    return {
+      id: s.id, title: s.title, feature: s.feature, requirementId: s.requirementId, cleanup,
+      status: "pending", message: s.disabled ? "Disabled in the sequence" : "", measurements: [], attempts: 0,
+      startedAt: null, endedAt: null, files: [],
     };
   }
 
@@ -139,6 +155,14 @@ export class SequenceRunner {
     const cleanupSignal = new AbortController().signal;
     for (let i = 0; i < this.seq.cleanup.length; i++)
       await this.runStep(this.seq.cleanup[i], this.result.steps[this.seq.steps.length + i], cleanupSignal);
+    // safety: no fault stays on after the sequence, whatever failed or was aborted
+    for (const f of [...this.activeFaults.values()]) {
+      const step: SeqStep = { id: `auto-off:${f.cameraModel}:${f.type}:${f.fault}`, title: `Switch off fault “${f.fault}”`, feature: "FaultInjection",
+        params: { ...f, action: "disable" }, expected: {}, retries: 1 };
+      const r = this.newResult(step, true);
+      this.result.steps.push(r);
+      await this.runStep(step, r, cleanupSignal);
+    }
     this.result.endedAt = this.exec.now();
     this.result.verdict = verdictOf(this.result.steps, this.aborted);
     this.emit();
@@ -157,8 +181,13 @@ export class SequenceRunner {
       r.files = [];
       r.message = attempt > 1 ? `Attempt ${attempt} of ${tries}…` : "";
       this.emit();
+      // a timed-out attempt is cancelled too: its question closes and it sends nothing more
+      const attemptCtl = new AbortController();
+      const cancel = () => attemptCtl.abort();
+      signal.addEventListener("abort", cancel, { once: true });
+      if (signal.aborted) cancel();
       try {
-        const outcome = await withTimeout(this.feature(step, r, signal), step.timeoutMs, signal);
+        const outcome = await withTimeout(this.feature(step, r, attemptCtl.signal), step.timeoutMs, signal);
         r.status = outcome.status;
         r.message = outcome.message;
         if (r.measurements.some((m) => m.ok === false)) {
@@ -169,6 +198,9 @@ export class SequenceRunner {
         if (e instanceof Aborted || signal.aborted) { r.status = "aborted"; r.message = "Aborted"; break; }
         r.status = e instanceof Failed ? "failed" : "error";
         r.message = (e as Error).message;
+      } finally {
+        signal.removeEventListener("abort", cancel);
+        cancel();
       }
       if (r.status !== "failed" && r.status !== "error") break;
       if (attempt < tries) { try { await this.exec.sleep(500, signal); } catch { r.status = "aborted"; r.message = "Aborted"; break; } }
@@ -179,14 +211,21 @@ export class SequenceRunner {
 
   private check(r: StepResult, step: SeqStep, name: string, value: number | string | null, always = true) {
     const lim: Limit | undefined = step.expected[name];
-    const unit = FEATURES[step.feature].checks[name] ?? "";
+    const unit = FEATURES[step.feature].checks[name]?.unit ?? "";
     if (!lim && !always) return;
     r.measurements.push({ name, value, unit, limit: lim ? limitText(lim, unit) : "", ok: lim ? meets(value, lim) : null });
   }
 
-  private async send(title: string, subject: string, payload: unknown): Promise<CommandReply> {
+  /** One request; throws without a reply, and when the step was cancelled meanwhile. */
+  private async ask1(signal: AbortSignal, title: string, subject: string, payload: unknown): Promise<CommandReply> {
+    if (signal.aborted) throw new Aborted();
     const reply = await this.exec.request(title, subject, payload);
+    if (signal.aborted) throw new Aborted();
     if (!reply) throw new Error("No reply from the backend");
+    return reply;
+  }
+  private async send(signal: AbortSignal, title: string, subject: string, payload: unknown): Promise<CommandReply> {
+    const reply = await this.ask1(signal, title, subject, payload);
     if (!reply.ok) throw new Failed(`Refused: ${reply.message}`);
     return reply;
   }
@@ -195,7 +234,7 @@ export class SequenceRunner {
     const p = step.params;
     const cm = String(p.cameraModel ?? "");
     const ch = String(p.channel ?? "");
-    const where = cm ? `${cm} › ${ch}` : "";
+    const where = ch ? `${cm} › ${ch}` : cm;
     const title = `Sequence · ${step.title}${where ? ` – ${where}` : ""}`;
     switch (step.feature) {
       case "Wait":
@@ -205,23 +244,23 @@ export class SequenceRunner {
       case "HardwareControl": {
         const action = String(p.action);
         if (action === "powerOn" || action === "powerOff") {
-          const reply = await this.send(title, action === "powerOn" ? TOPIC.powerEnable : TOPIC.powerDisable, channelPayload(cm, ch));
+          const reply = await this.send(signal, title, action === "powerOn" ? TOPIC.powerEnable : TOPIC.powerDisable, channelPayload(cm, ch));
           return { status: "passed", message: reply.message };
         }
         if (action === "connect") {
-          const reply = await this.send(title, TOPIC.connect, connectPayload(cm, [ch]));
+          const reply = await this.send(signal, title, TOPIC.connect, connectPayload(cm, [ch]));
           const ms = firstFrames(reply, [ch])[ch] ?? null;
           this.check(r, step, "firstFrameMs", ms);
           return { status: "passed", message: ms === null ? reply.message : `Connected · first frame ${ms} ms` };
         }
         if (action === "firstFrame") {
-          const reply = await this.send(title, TOPIC.getFirstFrame, channelPayload(cm, ch));
+          const reply = await this.send(signal, title, TOPIC.getFirstFrame, channelPayload(cm, ch));
           this.check(r, step, "firstFrameMs", replyNumber(reply, "first frame", "firstFrame", "first_frame"));
           return { status: "passed", message: reply.message };
         }
         // measurePower
-        const v = await this.send(`${title} (voltage)`, TOPIC.getVoltage, channelPayload(cm, ch));
-        const c = await this.send(`${title} (current)`, TOPIC.getCurrent, channelPayload(cm, ch));
+        const v = await this.send(signal, `${title} (voltage)`, TOPIC.getVoltage, channelPayload(cm, ch));
+        const c = await this.send(signal, `${title} (current)`, TOPIC.getCurrent, channelPayload(cm, ch));
         this.check(r, step, "voltage", replyNumber(v, "voltage", "Voltage"));
         this.check(r, step, "current", replyNumber(c, "current", "Current"));
         return { status: "passed", message: "Measured" };
@@ -258,7 +297,7 @@ export class SequenceRunner {
 
       case "I2CTransaction": {
         const op = p.operation === "Write" ? "Write" : "Read";
-        const reply = await this.send(title, TOPIC.sendI2c, sendI2cPayload(cm, ch, {
+        const reply = await this.send(signal, title, TOPIC.sendI2c, sendI2cPayload(cm, ch, {
           operation: op, slave: String(p.slave), mode: p.mode === "8 Bit" ? "8 Bit" : "16 Bit", data: String(p.data),
           count: op === "Read" ? Number(p.count ?? 1) : 0,
         }));
@@ -269,12 +308,106 @@ export class SequenceRunner {
         return { status: "passed", message: bytes ? `Read ${text}` : reply.message };
       }
 
+      case "I2CMonitoring": {
+        const action = String(p.action);
+        if (action === "start" || action === "stop") {
+          await this.send(signal, title, TOPIC.i2cCheck, i2cCheckPayload(cm, ch, action === "start"));
+          return { status: "passed", message: action === "start" ? "Monitoring started" : "Monitoring stopped" };
+        }
+        const kind = String(p.log ?? "registers") as LogKind;
+        const query = async (limit: number): Promise<LogRow[]> => {
+          const reply = await this.send(signal, `${title} (log)`, QUERY_TOPIC, queryPayload(buildQuery(ch, kind, limit)));
+          return parseQueryReply(replyText(reply));
+        };
+        // only rows newer than the newest one now count: both times come from the bench PC's clock
+        const before = showTime((await query(1))[0]?.timestamp ?? "");
+        const duration = Number(p.durationMs ?? 10000);
+        await this.exec.sleep(duration, signal);
+        const all = (await query(LOG_ROWS)).filter((x) => showTime(x.timestamp) > before);
+        const want = String(p.signal ?? "").trim().toLowerCase();
+        const name = (x: LogRow) => (kind === "errorCount" ? errorCountView(x).error : kind === "registers" ? registerView(x).error : signalName(x.type, x.device));
+        const rows = want ? all.filter((x) => [name(x), signalName(x.type, x.device)].some((n) => n.toLowerCase() === want)) : all;
+        if (!rows.length) {
+          const seen = [...new Set(all.map(name))];
+          throw new Failed(want && seen.length ? `“${String(p.signal)}” was not logged; the log has ${seen.slice(0, 8).join(", ")}`
+            : `Nothing was logged for ${where} in ${duration / 1000} s – is continuous monitoring running?`);
+        }
+        const values = rows.map((x) => x.value).filter((v): v is number => v !== null);
+        const bad = rows.filter((x) => rowFailed(x.status));
+        this.check(r, step, "failed", bad.length);
+        this.check(r, step, "rows", rows.length);
+        this.check(r, step, "min", values.length ? values.reduce((a, b) => Math.min(a, b)) : null);
+        this.check(r, step, "max", values.length ? values.reduce((a, b) => Math.max(a, b)) : null);
+        if (kind === "errorCount") {
+          const range = new Map<string, [number, number]>();       // rows are newest first: [newest, oldest]
+          for (const x of rows) {
+            if (x.value === null) continue;
+            const e = range.get(x.type);
+            if (e) e[1] = x.value; else range.set(x.type, [x.value, x.value]);
+          }
+          this.check(r, step, "increase", range.size ? Math.max(...[...range.values()].map(([a, b]) => a - b)) : null);
+        }
+        const badNames = [...new Set(bad.map(name))];
+        return { status: "passed", message: `${rows.length} rows in ${duration / 1000} s${badNames.length ? ` · failed: ${badNames.slice(0, 5).join(", ")}` : ""}`
+          + (all.length >= LOG_ROWS ? ` (only the newest ${LOG_ROWS} were read)` : "") };
+      }
+
+      case "EmbeddedLine": {
+        if (p.action === "save") {
+          const [position, lines] = [Number(p.position ?? 0), Number(p.lines ?? 1)];
+          const reply = await this.send(signal, title, TOPIC.saveEl, saveElPayload(cm, ch, position, lines));
+          r.files.push(...replyPaths(reply));
+          return { status: "passed", message: `Saved ${lines} frame(s) of line ${position}` };
+        }
+        const el = readElInfo(await this.send(signal, title, TOPIC.getElInfo, imagePayload(cm, ch)));
+        const want = String(p.item ?? "").trim();
+        if (want) {
+          const row = el.rows.find((x) => x.name.trim().toLowerCase() === want.toLowerCase());
+          if (!row) throw new Failed(`“${want}” is not in the embedded line (${el.rows.map((x) => x.name).slice(0, 8).join(", ") || "empty"})`);
+          this.check(r, step, "data", row.hex);
+          this.check(r, step, "value", elValue(row.calculated, step.expected.value));
+        }
+        this.check(r, step, "items", el.rows.length);
+        this.check(r, step, "bitErrors", el.bitwise.filter((x) => x.errors.trim()).length);
+        return { status: "passed", message: `${el.rows.length} item(s), ${el.bitwise.length} bitwise` };
+      }
+
+      case "FaultInjection": {
+        const type = p.type === "i2c" ? "i2c" : "embeddedLine";
+        const name = String(p.fault);
+        const on = p.action === "enable";
+        const fault = this.exec.fault(cm, type, name);
+        if (!fault) throw new Error(`Fault “${name}” is not available for ${cm}`);
+        const key = `${cm}|${type}|${name}`;
+        // before sending: a request without an answer may still have switched it on
+        if (on) this.activeFaults.set(key, { cameraModel: cm, type, fault: name });
+        const reply = await this.ask1(signal, title, type === "i2c" ? TOPIC.setI2cFault : TOPIC.setElFault,
+          type === "i2c" ? i2cFaultPayload(cm, [fault], on) : elFaultPayload(cm, fault, on));
+        const res = parseFaultReply(replyText(reply));
+        if (!res.ok || !reply.ok) throw new Failed(`Refused: ${res.message || reply.message}`);
+        if (!on) this.activeFaults.delete(key);
+        return { status: "passed", message: `Fault “${name}” is ${on ? "on" : "off"}` };
+      }
+
+      case "FusaCheck": {
+        const name = String(p.rule);
+        const rule = this.exec.fusaRule(cm, name);
+        if (!rule) throw new Error(`Rule “${name}” is not available for ${cm}`);
+        const res = parseFusaReply(replyText(await this.ask1(signal, title, TOPIC.fusaCheck, fusaPayload(rule, ch, cm))));
+        if (res.pass === null || (!res.pass && !res.status)) throw new Error(res.message);   // no verdict: the check did not run
+        this.check(r, step, "timeMs", res.time);
+        this.check(r, step, "data", res.data || null);
+        const after = res.time !== null ? ` ${res.pass ? "in" : "after"} ${res.time} ms` : "";
+        if (!res.pass) throw new Failed(`${name}: ${res.message}${after}`);
+        return { status: "passed", message: `${name}: passed${after}` };
+      }
+
       case "SnapImage": {
         const fmtName = String(p.format ?? "BMP+RAW");
         const types: GrabType[] = fmtName === "BMP" ? ["Image"] : fmtName === "RAW" ? ["Raw_BigEndian"] : ["Image", "Raw_BigEndian"];
         const folder = String(p.path ?? this.exec.snapFolder ?? "");
         for (const t of types) {
-          const reply = await this.send(`${title} (${t === "Image" ? "BMP" : "RAW"})`, TOPIC.frameGrab, frameGrabPayload(cm, ch, t, folder));
+          const reply = await this.send(signal, `${title} (${t === "Image" ? "BMP" : "RAW"})`, TOPIC.frameGrab, frameGrabPayload(cm, ch, t, folder));
           r.files.push(...replyPaths(reply));
         }
         return { status: "passed", message: r.files.length ? `Saved ${r.files.length} file(s)` : `Saved (${fmtName})` };
@@ -284,12 +417,17 @@ export class SequenceRunner {
         const vcs = this.exec.vcs(cm, ch);
         const vc = typeof p.vc === "string" && p.vc ? p.vc : vcs[0];
         if (!vc) throw new Error(`${where} has no virtual channel`);
-        await this.send(title, TOPIC.showImage, showImagePayload(cm, ch, vc));
+        await this.send(signal, title, TOPIC.showImage, showImagePayload(cm, ch, vc));
         if (!step.uiView?.prompt) return { status: "passed", message: `Showing ${vc}` };
         return this.ask(step, step.uiView.prompt, signal, cm, ch);
       }
 
       case "OperatorPrompt":
+        // the question comes with this channel's picture: switch the live image to it first
+        if (cm) {
+          const vc = this.exec.vcs(cm, ch)[0];
+          if (vc) await this.send(signal, title, TOPIC.showImage, showImagePayload(cm, ch, vc));
+        }
         return this.ask(step, String(p.message), signal, cm || undefined, ch || undefined);
     }
   }
@@ -337,6 +475,16 @@ export function i2cBytes(reply: CommandReply): number[] | null {
   return bytes.length === resp.length ? bytes : null;
 }
 
+/** Rows read from the monitoring log for one step. */
+const LOG_ROWS = 5000;
+/** The reply as text again, for the parsers of the Run pages (pretty: the plain text when it is not an object). */
+const replyText = (r: CommandReply) => (r.json ? JSON.stringify(r.json) : r.pretty);
+/** "500 us" → 500 when the limit is a number, else the text as it is. */
+function elValue(text: string, lim?: Limit): number | string {
+  const numeric = !!lim && (lim.min !== undefined || lim.max !== undefined || typeof lim.equals === "number");
+  const m = numeric ? text.trim().match(/^[-+]?\d+(\.\d+)?(e[-+]?\d+)?/i) : null;
+  return m ? Number(m[0]) : text;
+}
 const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
 const fmt = (v: number | string | null) => (v === null ? "—" : typeof v === "number" ? String(round(v, 3)) : v);
 const unitOf = (m: Measurement) => (m.unit && m.unit !== "hex" && m.value !== null ? ` ${m.unit}` : "");

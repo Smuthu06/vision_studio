@@ -2264,6 +2264,62 @@
    ],
    "when": "run",
    "doc": "tester"
+  },
+  {
+   "id": "test-sequence",
+   "title": "Create and run a test sequence",
+   "category": "Run mode",
+   "summary": "A sequence runs steps on the bench by itself (power, measure, frames, I2C, faults, FuSa, operator checks) and compares the results with limits.",
+   "steps": [
+    {
+     "text": "Open **File › New › Sequence**, choose the tester it is for and start with **Smoke test** or **Empty**.",
+     "go": {
+      "open": "fileMenu",
+      "highlight": "File"
+     }
+    },
+    {
+     "text": "**Add** steps, choose the camera model and channel, and set the **Expected results**. The list at the bottom shows what is still missing."
+    },
+    {
+     "text": "Press **Ctrl+S**: the file goes to the sequence folder. The Config Manager can upload it for other benches."
+    },
+    {
+     "text": "Open the tester, press **Start** and choose **Sequence** next to Cockpit and Classic.",
+     "go": {
+      "highlight": "Start"
+     }
+    },
+    {
+     "text": "**Open…** the sequence and press **Run**. Operator checks are answered with **P** (Pass) or **F** (Fail). **Save result** keeps every value."
+    }
+   ],
+   "questions": [
+    "how to create sequence json",
+    "run an automatic test",
+    "sequencer",
+    "edit a test sequence",
+    "test steps with limits"
+   ],
+   "keywords": [
+    "sequence",
+    "sequencer",
+    "steps",
+    "automatic",
+    "limits",
+    "operator check",
+    "sequence.json"
+   ],
+   "tips": [
+    "Cleanup steps always run, also after Abort.",
+    "A fault that a sequence leaves on is switched off when it ends."
+   ],
+   "related": [
+    "config-manager",
+    "start-tester"
+   ],
+   "when": "any",
+   "doc": "any"
   }
  ]
 }

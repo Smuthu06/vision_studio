@@ -58,7 +58,7 @@ export function OpenDialog({ listing, current, onOpen, onBrowse, onClose, title 
           ))}
           {!files.length && (
             <div className="open-empty">
-              {listing.files.length ? "No configuration matches the filter." : "No configurations saved here yet. File › Save writes them to this folder."}
+              {listing.files.length ? "No configuration matches the filter." : listing.kind === "sequence" ? "No sequences saved here yet. File › New › Sequence creates one." : "No configurations saved here yet. File › Save writes them to this folder."}
             </div>
           )}
         </div>

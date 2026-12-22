@@ -34,6 +34,7 @@ pub struct Config {
     pub project_dir: String,
     /// `[app] tester_dir`, `bitfile_dir`, `datalogger_dir` as written.
     pub tester_dir: String,
+    pub sequence_dir: String,
     pub bitfile_dir: String,
     pub datalogger_dir: String,
     pub i2c_dir: String,
@@ -63,6 +64,7 @@ pub struct Config {
 
 pub const DEFAULT_PROJECT_DIR: &str = "configurations/project_configuration";
 pub const DEFAULT_TESTER_DIR: &str = "configurations/tester_configuration";
+pub const DEFAULT_SEQUENCE_DIR: &str = "configurations/sequence_configuration";
 pub const DEFAULT_BITFILE_DIR: &str = "configurations/fpga_bitfile";
 pub const DEFAULT_DATALOGGER_DIR: &str = "configurations/datalogger_configuration";
 pub const DEFAULT_I2C_DIR: &str = "configurations/i2c_configuration";
@@ -88,6 +90,7 @@ impl Default for Config {
             ui_config: "ui_config.json".into(),
             project_dir: DEFAULT_PROJECT_DIR.into(),
             tester_dir: DEFAULT_TESTER_DIR.into(),
+            sequence_dir: DEFAULT_SEQUENCE_DIR.into(),
             bitfile_dir: DEFAULT_BITFILE_DIR.into(),
             datalogger_dir: DEFAULT_DATALOGGER_DIR.into(),
             i2c_dir: DEFAULT_I2C_DIR.into(),
@@ -179,12 +182,12 @@ impl Config {
             ("app", "assistant_kb") => {
                 if value.is_empty() { self.warnings.push(bad("assistant_kb path")); } else { self.assistant_kb = value.to_string(); }
             }
-            ("app", "project_dir") | ("app", "tester_dir") | ("app", "bitfile_dir") | ("app", "datalogger_dir") | ("app", "i2c_dir") | ("app", "manual_dir") => {
+            ("app", "project_dir") | ("app", "tester_dir") | ("app", "sequence_dir") | ("app", "bitfile_dir") | ("app", "datalogger_dir") | ("app", "i2c_dir") | ("app", "manual_dir") => {
                 if value.is_empty() {
                     self.warnings.push(bad(&format!("{key} path")));
                 } else {
                     let v = value.to_string();
-                    match key { "project_dir" => self.project_dir = v, "tester_dir" => self.tester_dir = v, "bitfile_dir" => self.bitfile_dir = v, "i2c_dir" => self.i2c_dir = v, "manual_dir" => self.manual_dir = v, _ => self.datalogger_dir = v }
+                    match key { "project_dir" => self.project_dir = v, "tester_dir" => self.tester_dir = v, "sequence_dir" => self.sequence_dir = v, "bitfile_dir" => self.bitfile_dir = v, "i2c_dir" => self.i2c_dir = v, "manual_dir" => self.manual_dir = v, _ => self.datalogger_dir = v }
                 }
             }
             ("topic name", "topic") => {
@@ -317,6 +320,7 @@ impl Config {
         crate::projects::Folders {
             project: ProjectDir::new(self.project_dir_path()),
             tester: ProjectDir::new(p(&self.tester_dir)),
+            sequence: ProjectDir::new(p(&self.sequence_dir)),
             bitfile: ProjectDir::read_only(p(&self.bitfile_dir), ".lvbitx"),
             datalogger: ProjectDir::read_only(p(&self.datalogger_dir), ".json"),
             i2c: ProjectDir::read_only(p(&self.i2c_dir), ".txt"),
@@ -496,8 +500,8 @@ mod tests {
         c.source = Some(PathBuf::from("/opt/vs/VisionStudio.ini"));
         assert_eq!(c.ui_config_path(), PathBuf::from("/opt/vs/lists/ui.json"));
         assert_eq!(c.project_dir_path(), PathBuf::from("/opt/vs/configurations/project_configuration"));
-        c.apply_ini("[app]\nproject_dir = D:/bench/projects\ntester_dir = T\nbitfile_dir = B\ndatalogger_dir = L\ni2c_dir = I\n", "t.ini");
-        assert_eq!(c.i2c_dir, "I");
+        c.apply_ini("[app]\nproject_dir = D:/bench/projects\ntester_dir = T\nsequence_dir = S\nbitfile_dir = B\ndatalogger_dir = L\ni2c_dir = I\n", "t.ini");
+        assert_eq!((c.i2c_dir.as_str(), c.sequence_dir.as_str()), ("I", "S"));
         assert_eq!(Config::default().manual_dir, "manual");
         assert_eq!(Config::default().shared_memory, "Local\\SharedImageMemory");
         let mut s = Config::default();

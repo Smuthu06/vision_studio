@@ -199,6 +199,7 @@ C:\AutomationTools\VisionStudio-portable\VisionStudio.exe
 C:\AutomationTools\VisionStudio-portable\VisionStudio.ini
 C:\AutomationTools\VisionStudio-portable\configurations\project_configuration\   (Save, projects)
 C:\AutomationTools\VisionStudio-portable\configurations\tester_configuration\    (Save, testers)
+C:\AutomationTools\VisionStudio-portable\configurations\sequence_configuration\  (Save, test sequences)
 C:\AutomationTools\VisionStudio-portable\configurations\i2c_configuration\       (read only)
 C:\AutomationTools\VisionStudio-portable\configurations\fpga_bitfile\             (read only)
 C:\AutomationTools\VisionStudio-portable\configurations\datalogger_configuration\ (read only)
@@ -214,6 +215,7 @@ mode = desktop        ; desktop = own window, web = serve the editor to a browse
 ui_config = ui_config.json   ; dropdown lists (File › Settings), may be a network path
 project_dir = configurations/project_configuration   ; where Save writes project configurations
 tester_dir = configurations/tester_configuration     ; where Save writes tester configurations
+sequence_dir = configurations/sequence_configuration ; where the sequence editor saves test sequences
 bitfile_dir = configurations/fpga_bitfile           ; *.lvbitx offered as Bit File (read only)
 datalogger_dir = configurations/datalogger_configuration ; *.json offered as Datalogger Configuration (read only)
 i2c_dir = configurations/i2c_configuration           ; *.txt offered as I2C Initialisation File (read only)
@@ -573,12 +575,23 @@ no Configure tab: Stop returns to editing.
 ### Open bench › Sequence: test sequences
 
 **Sequence** (next to Cockpit and Classic) runs a `*.sequence.json` on the running tester: camera power,
-connect, voltage and current, frame analysis over a time, I2C read/write, snap images, operator checks on the
-live image (Pass / Fail, keys P / F; no answer in time = skipped), with limits per result, retries, timeouts
+connect, voltage and current, frame analysis over a time, I2C read/write and monitoring, embedded line, fault
+injection, FuSa checks, snap images, operator checks on the live image (Pass / Fail, keys P / F; no answer in time = skipped), with limits per result, retries, timeouts
 and cleanup steps that always run. The file is checked against the running tester before it can run.
 While it runs, the view switch and Stop wait (Pause, Abort). **Save result** writes a JSON file of every step.
-Format and features: [docs/sequences.md](docs/sequences.md). The engine is `src/core/sequenceEngine.ts`
-(no UI, unit-tested); the page is `src/ui/SequencePage.tsx`.
+A fault that the sequence leaves on is switched off when it ends. Format and features:
+[docs/sequences.md](docs/sequences.md). The engine is `src/core/sequenceEngine.ts` (no UI, unit-tested); the page
+is `src/ui/SequencePage.tsx`.
+
+### Sequence editor
+
+**File › New / Open › Sequence**, the *Test sequence* card of the start screen, or **Edit** on the Sequence view.
+It needs no running tester: choose a tester file, and its camera models, channels, faults and FuSa rules fill the
+lists and every change is checked against it. Steps and Cleanup are reordered by dragging, the arrows or
+`Alt+↑/↓`; undo / redo, duplicate (`Ctrl+D`) and `Ctrl+S` work as in the configuration editor. **Save** writes
+`<Sequence ID>_v<version>.sequence.json` into `sequence_dir`. The Config Manager uploads and imports sequences
+with the other files of a version (optional slot *Test Sequence*). The forms are built from the feature catalog in
+`src/core/sequence.ts`; the page is `src/ui/SequenceEditor.tsx`, its document `src/core/sequenceDoc.ts`.
 
 ### Saving and opening: the project folder
 

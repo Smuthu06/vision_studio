@@ -222,7 +222,9 @@ def backend() -> None:
         sys.exit("FAILED: the fake NATS server did not start")
     ENV["FAKE_NATS_LOG"] = str(log)
     try:
-        py("e2e/backend.py", serve(b), b, rec, mode, SHOTS)
+        url = serve(b)
+        py("e2e/backend.py", url, b, rec, mode, SHOTS)
+        py("e2e/sequence_editor.py", url, b, SHOTS)
     finally:
         ENV.pop("FAKE_NATS_LOG", None)
 
