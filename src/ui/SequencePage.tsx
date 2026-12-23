@@ -27,6 +27,7 @@ export interface SequenceBench {
   frameInfo(cameraModel: string, channel: string): { at: number; frames: FrameRow[] } | undefined;
   fault(cameraModel: string, type: "embeddedLine" | "i2c", name: string): Json | undefined;
   fusaRule(cameraModel: string, name: string): Json | undefined;
+  flashEvents(on: (m: { subject: string; payload: string }) => void): Promise<() => void>;
   /** image sizes of the channel's first VC (for the live picture in operator checks) */
   sizes(cameraModel: string, channel: string): Array<[number, number]> | null;
 }
@@ -94,6 +95,7 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onO
       vcs: (cm, ch) => benchRef.current.tester.cameras.find((c) => c.name === cm)?.channels.find((c) => c.name === ch)?.vcs ?? [],
       fault: (cm, type, name) => benchRef.current.fault(cm, type, name),
       fusaRule: (cm, name) => benchRef.current.fusaRule(cm, name),
+      flashEvents: (on) => benchRef.current.flashEvents(on),
       prompt: (req, signal) => new Promise<PromptAnswer>((resolve) => {
         let done = false;
         const answer = (a: PromptAnswer) => {
@@ -250,6 +252,8 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onO
                   {shown.attempts > 1 && <span className="muted small">{shown.attempts} attempts</span>}
                 </div>
                 {def?.intent && <p className="seq-intent">{def.intent}</p>}
+                {typeof shown.progress === "number" && <div className="flash-progress" role="progressbar" aria-label="Firmware" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(shown.progress)} data-testid="seq-flash-progress">
+                  <div className="flash-bar" style={{ width: `${shown.progress}%` }} /></div>}
                 {shown.message && <p className={`seq-message st-${shown.status}`} data-testid="seq-message">{shown.message}</p>}
                 {shown.measurements.length > 0 && (
                   <table className="seq-table" data-testid="seq-measurements">

@@ -7,13 +7,14 @@ import {
 } from "./sequence";
 import {
   TOPIC, channelPayload, connectPayload, firstFrames, frameGrabPayload, i2cResponseText, replyNumber,
-  i2cCheckPayload, imagePayload, readElInfo, replyPaths, saveElPayload, sendI2cPayload, showImagePayload, type CommandReply, type FrameRow, type GrabType,
+  i2cCheckPayload, imagePayload, readElInfo, replyPaths, saveElPayload, sendI2cFilePayload, sendI2cPayload, showImagePayload, type CommandReply, type FrameRow, type GrabType,
 } from "./vision";
 import { elFaultPayload, i2cFaultPayload, parseFaultReply } from "./faultInjection";
 import { fusaPayload, parseFusaReply } from "./fusa";
 import {
   QUERY_TOPIC, buildQuery, errorCountView, failed as rowFailed, parseQueryReply, queryPayload, registerView, showTime, signalName, type LogKind, type LogRow,
 } from "./measurements";
+import { flashFwPayload, flashPercent, parseFlashComplete, parseFlashProgress, type FlashProgress } from "./flash";
 import type { Json } from "./schema";
 
 export type StepStatus = "pending" | "running" | "passed" | "failed" | "skipped" | "error" | "aborted";
@@ -40,6 +41,8 @@ export interface StepResult {
   attempts: number;
   startedAt: number | null;
   endedAt: number | null;
+  /** percent done, while a firmware is written */
+  progress?: number | null;
   /** files the backend saved (SnapImage) */
   files: string[];
 }
@@ -70,6 +73,8 @@ export interface SeqExec {
   fault(cameraModel: string, type: "embeddedLine" | "i2c", name: string): Json | undefined;
   /** a reaction analysis rule of the project's camera model, by its fault name */
   fusaRule(cameraModel: string, name: string): Json | undefined;
+  /** listens to the flashing progress (vision.cameraflash.*); resolves once it really listens, to the function that ends it */
+  flashEvents(on: (m: { subject: string; payload: string }) => void): Promise<() => void>;
   /** asks the operator; resolves when answered, timed out or aborted */
   prompt(req: { stepId: string; message: string; timeoutMs: number | null; cameraModel?: string; channel?: string }, signal: AbortSignal): Promise<PromptAnswer>;
   sleep(ms: number, signal: AbortSignal): Promise<void>;
@@ -78,8 +83,10 @@ export interface SeqExec {
   snapFolder?: string;
 }
 
-class Aborted extends Error { constructor() { super("Aborted"); } }
+class Aborted extends Error { constructor(what = "") { super(what ? `Aborted ${what}` : "Aborted"); } }
 class Failed extends Error {}
+/** what happened on the backend is not known: trying again could do harm */
+class Unclear extends Error {}
 class TimedOut extends Error {}
 
 /** Sleeps in small slices so Pause and Abort act quickly. */
@@ -106,6 +113,12 @@ export class SequenceRunner {
   private paused = false;
   private resumeWait: (() => void) | null = null;
   private aborted = false;
+  /** a firmware is being written: nothing else may happen to the camera until this ends (it never rejects) */
+  private flashing: Promise<FlashEnd> | null = null;
+  /** the part of a flashing step that runs now */
+  private flashPart = "";
+  /** the flash memory was erased and no firmware written since */
+  private erased = false;
   /** the request that is waiting for its answer, and when it was sent */
   private inFlight: { reply: Promise<CommandReply | null>; since: number } | null = null;
   /** faults this run switched on (or tried to) and has not switched off */
@@ -198,13 +211,16 @@ export class SequenceRunner {
           r.message = r.measurements.filter((m) => m.ok === false).map((m) => `${m.name} ${fmt(m.value)}${unitOf(m)} not ${m.limit}`).join("; ");
         }
       } catch (e) {
-        if (e instanceof Aborted || signal.aborted) { r.status = "aborted"; r.message = "Aborted"; break; }
+        if (e instanceof Aborted || signal.aborted) { r.status = "aborted"; r.message = e instanceof Aborted ? e.message : `Aborted. ${(e as Error).message}`; break; }
         r.status = e instanceof Failed ? "failed" : "error";
         r.message = (e as Error).message;
+        if (e instanceof Unclear) break;
         if (e instanceof TimedOut) {
           cancel();
-          await this.lateAnswer(step, r, signal);
-          if (signal.aborted) { r.status = "aborted"; r.message = "Aborted"; break; }
+          if (this.flashing) await this.lateFlash(step, r);
+          else await this.lateAnswer(step, r, signal);
+          if (signal.aborted) { r.status = "aborted"; r.message = `Aborted. ${r.message}`; break; }
+          if (step.feature === "CameraFlashing") break;      // never start over by itself after a cut-off flashing
         }
       } finally {
         signal.removeEventListener("abort", cancel);
@@ -213,8 +229,68 @@ export class SequenceRunner {
       if (r.status !== "failed" && r.status !== "error") break;
       if (attempt < tries) { try { await this.exec.sleep(500, signal); } catch { r.status = "aborted"; r.message = "Aborted"; break; } }
     }
+    if (step.feature === "CameraFlashing" && this.erased && r.status !== "passed" && step.params.action !== "erase")
+      r.message += ". The flash memory may be erased without a new firmware: flash the camera again before using it";
+    delete r.progress;
     r.endedAt = this.exec.now();
     this.emit();
+  }
+
+  /**
+   * Writes a firmware and waits for its end. Deliberately not cancellable: the backend cannot stop it, and a power off or
+   * another request in between could leave the camera without a working firmware. Never rejects.
+   */
+  private async writeFirmware(r: StepResult, signal: AbortSignal, title: string, cm: string, ch: string, path: string): Promise<FlashEnd> {
+    const t0 = this.exec.now();
+    const forever = new AbortController().signal;
+    let last: FlashProgress | null = null, end: FlashEnd | null = null, sent = false, heard = t0;
+    const seconds = () => round((this.exec.now() - t0) / 1000, 1);
+    let stop: () => void;
+    try {
+      // listen first: a short flash may be over before the answer to flashFW has arrived
+      stop = await this.exec.flashEvents((m) => {
+        if (!sent || end) return;
+        if (m.subject.endsWith(".complete")) {
+          const c = parseFlashComplete(m.payload);
+          if (c) end = c.completed ? { kind: "ok", bytes: c.written ?? last?.total ?? null, seconds: seconds() } : { kind: "failed", why: "the backend reports it did not complete" };
+        } else {
+          const p = parseFlashProgress(m.payload);
+          if (!p) return;
+          last = p;
+          if (p.error) end = { kind: "failed", why: `${p.error} at ${p.written} of ${p.total} bytes` };
+        }
+        heard = this.exec.now();
+      });
+    } catch (e) { return { kind: "refused", why: `Not started: no progress messages (${(e as Error).message})` }; }
+    try {
+      sent = true;
+      const reply = await this.exec.request(`${title} (firmware)`, TOPIC.flashFw, flashFwPayload(cm, ch, path)).catch(() => null);
+      if (reply && !reply.ok) return { kind: "refused", why: `Refused: ${reply.message}` };
+      heard = Math.max(heard, this.exec.now());
+      while (!end) {
+        // without an answer it may have started all the same: progress tells
+        const patience = reply || last ? FLASH_SILENCE_MS : LATE_MS;
+        if (this.exec.now() - heard > patience)
+          return { kind: "unknown", why: reply || last ? `no progress for ${patience / 1000} s${last ? ` after ${(last as FlashProgress).written} of ${(last as FlashProgress).total} bytes` : ""}` : "no answer from the backend" };
+        const pct = flashPercent(last);
+        r.progress = pct;
+        const text = `Writing the firmware${last ? `: ${(last as FlashProgress).written} of ${(last as FlashProgress).total} bytes${pct !== null ? ` (${pct.toFixed(0)} %)` : ""}` : "…"}`
+          + (signal.aborted ? ". Stopping when it is written: interrupting it could damage the camera" : "");
+        if (r.message !== text) { r.message = text; this.emit(); }
+        await this.exec.sleep(200, forever);
+      }
+      return end;
+    } finally { stop(); }
+  }
+
+  /** The Timeout passed while a firmware is written: wait for its end all the same. */
+  private async lateFlash(step: SeqStep, r: StepResult) {
+    const end = await this.flashing!;
+    this.flashing = null;
+    const limit = `${(step.timeoutMs ?? 0) / 1000} s`;
+    if (end.kind === "ok") this.erased = false;
+    r.message = end.kind === "ok" ? `Too slow: the firmware was written completely, but the step's Timeout is ${limit}. Raise the Timeout or leave it empty`
+      : `Timed out after ${limit}. Firmware: ${end.why}`;
   }
 
   /**
@@ -231,6 +307,10 @@ export class SequenceRunner {
     const limit = `${(step.timeoutMs ?? 0) / 1000} s`;
     if (!reply) { r.message = `Timed out after ${limit}: no answer from the backend`; return; }
     const took = `${round((this.exec.now() - f.since) / 1000, 1)} s`;
+    if (step.feature === "CameraFlashing") {
+      r.message = `Timed out after ${limit} during “${this.flashPart}” (${reply.ok ? "finished" : reply.message} after ${took}); what comes after it was not started`;
+      return;
+    }
     if (reply.ok) r.files = replyPaths(reply);
     r.message = reply.ok
       ? `Too slow: the backend did it (${reply.message}), but answered after ${took} and this step's Timeout is ${limit}. Raise the Timeout or leave it empty`
@@ -433,6 +513,47 @@ export class SequenceRunner {
         return { status: "passed", message: `${name}: passed${after}` };
       }
 
+      case "CameraFlashing": {
+        const action = String(p.action ?? "all");
+        const does = (part: string) => action === "all" || action === part;
+        const part = (name: string) => { this.flashPart = name; r.message = `${name}…`; this.emit(); };
+        const done: string[] = [];
+        if (does("serdes")) {
+          part("Initialize SerDes");
+          await this.send(signal, `${title} (initialize SerDes)`, TOPIC.connect, connectPayload(cm, [ch]));
+          done.push("SerDes initialized");
+        }
+        if (does("bootLoader")) {
+          part("Flash boot loader");
+          await this.send(signal, `${title} (boot loader)`, TOPIC.sendI2cFile, sendI2cFilePayload(cm, ch, String(p.bootLoader).trim()));
+          done.push("boot loader flashed");
+        }
+        if (does("erase")) {
+          part("Erase flash memory");
+          if (signal.aborted) throw new Aborted();
+          this.erased = true;          // before sending: a lost answer does not mean that nothing was erased
+          await this.send(signal, `${title} (erase)`, TOPIC.sendI2cFile, sendI2cFilePayload(cm, ch, String(p.erase).trim()));
+          done.push("flash memory erased");
+        }
+        if (does("firmware")) {
+          part("Flash firmware");
+          if (signal.aborted) throw new Aborted();
+          this.flashing = this.writeFirmware(r, signal, title, cm, ch, String(p.firmware).trim());
+          const end = await this.flashing;
+          this.flashing = null;
+          if (end.kind === "ok") this.erased = false;
+          if (signal.aborted) throw new Aborted(end.kind === "ok" ? "after the firmware was written completely" : `while the firmware was written: ${end.why}`);
+          if (end.kind === "refused") throw new Failed(end.why);
+          if (end.kind === "failed") throw new Failed(`Firmware flashing failed: ${end.why}`);
+          if (end.kind !== "ok") throw new Unclear(`Firmware flashing: ${end.why}. It may still be running: check the camera before going on`);
+          this.check(r, step, "bytes", end.bytes);
+          this.check(r, step, "seconds", end.seconds);
+          done.push(`firmware written${end.bytes !== null ? ` (${end.bytes} bytes in ${end.seconds} s)` : ""}`);
+        }
+        const text = done.join(", ");
+        return { status: "passed", message: text.charAt(0).toUpperCase() + text.slice(1) };
+      }
+
       case "SnapImage": {
         const fmtName = String(p.format ?? "BMP+RAW");
         const types: GrabType[] = fmtName === "BMP" ? ["Image"] : fmtName === "RAW" ? ["Raw_BigEndian"] : ["Image", "Raw_BigEndian"];
@@ -506,6 +627,9 @@ export function i2cBytes(reply: CommandReply): number[] | null {
   return bytes.length === resp.length ? bytes : null;
 }
 
+type FlashEnd = { kind: "ok"; bytes: number | null; seconds: number } | { kind: "refused" | "failed" | "unknown"; why: string };
+/** A flash without any message for this long is given up on. */
+const FLASH_SILENCE_MS = 120000;
 /** How long a late answer is waited for at most (the NATS timeout of the INI usually ends it earlier). */
 const LATE_MS = 30000;
 /** Rows read from the monitoring log for one step. */

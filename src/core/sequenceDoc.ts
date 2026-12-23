@@ -84,7 +84,7 @@ export function freshId(d: SeqDoc, wish: string): string {
 
 const ID_OF: Record<Feature, string> = {
   HardwareControl: "hardware", FrameAnalysis: "stream", I2CTransaction: "i2c", I2CMonitoring: "monitor", EmbeddedLine: "el",
-  FaultInjection: "fault", FusaCheck: "fusa", SnapImage: "snap", ImageVisualization: "look", OperatorPrompt: "ask", Wait: "wait",
+  FaultInjection: "fault", FusaCheck: "fusa", CameraFlashing: "flash", SnapImage: "snap", ImageVisualization: "look", OperatorPrompt: "ask", Wait: "wait",
 };
 
 /** A new step with sensible values: the camera model and channel of the step before, else the variables or the tester's first. */
@@ -103,6 +103,7 @@ export function makeStep(d: SeqDoc, feature: Feature, tester: TesterShape | unde
   if (feature === "FrameAnalysis") params.durationMs = 5000;
   const step: DocStep = { id: freshId(d, ID_OF[feature]), title: spec.label, feature, params };
   if (feature === "ImageVisualization") step.uiView = { prompt: "Does the image look right?", timeoutMs: 60000 };
+  if (feature === "CameraFlashing") { params.action = "all"; step.onFail = "stop"; }
   if (feature === "OperatorPrompt") step.uiView = { timeoutMs: 60000 };
   return step;
 }

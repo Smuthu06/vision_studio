@@ -60,7 +60,7 @@ import { SheetImportDialog } from "./ui/SheetImportDialog";
 import { frameErrorPayload, mergeFrameErrors, parseFrameErrors, type FrameErrorRow } from "./core/frameErrors";
 import { newFrameErrors, type FrameErrorState } from "./ui/LogPanels";
 import { popoutStaysOpen, type PopoutInfo, type PopoutMessage } from "./core/popout";
-import { HEALTH_AFTER_START_MS, HEALTH_EVERY_MS, HEALTH_TEXT, noHealth, parseHealth, type Health } from "./core/flash";
+import { FLASH_SUBJECT, HEALTH_AFTER_START_MS, HEALTH_EVERY_MS, HEALTH_TEXT, noHealth, parseHealth, type Health } from "./core/flash";
 import { configFileName } from "./core/filename";
 import { exportNodeJson, multipleDisplayOn, syncTesterFusa, testerFusaRules, testerPassFaults } from "./core/ctpTester";
 import { elFaultPayload, i2cFaultPayload, parseFaultReply } from "./core/faultInjection";
@@ -337,13 +337,16 @@ function Studio() {
 
   /** the running tester, for the sequence editor */
   const testerShapeRef = useRef<TesterShape | null>(null);
+  const seqRunningRef = useRef(false);
   // ---- sequence editor: lies over the application; the open project or tester stays behind it
   const seqHandle = useRef<SequenceEditorHandle | null>(null);
   const [seqEdit, setSeqEdit] = useState<{ doc: SeqDoc; name: string | null; own: boolean; testerFile: string | null; tester: TesterShape | null; testerFiles: string[]; forBench: boolean } | null>(null);
   const seqEditRef = useRef(seqEdit);
   seqEditRef.current = seqEdit;
-  useEffect(() => guardClose(() => stateRef.current.dirty || !!seqHandle.current?.dirty(),
-    async () => (!seqHandle.current || await seqHandle.current.askClose()) && await askDiscard()), [askDiscard]);
+  useEffect(() => guardClose(() => stateRef.current.dirty || !!seqHandle.current?.dirty() || seqRunningRef.current,
+    async () => (!seqRunningRef.current || (await confirm({ title: "A sequence is running", confirmLabel: "Close anyway", danger: true,
+      message: "Closing stops it without its cleanup steps. A camera whose firmware is being written may not work afterwards." })) === "confirm")
+      && (!seqHandle.current || await seqHandle.current.askClose()) && await askDiscard()), [askDiscard, confirm]);
 
   // ---- tree / structure actions -------------------------------------------
   const expand = (id: string) => setCollapsed((s) => { if (!s.has(id)) return s; const n = new Set(s); n.delete(id); return n; });
@@ -1595,7 +1598,7 @@ function Studio() {
   const assistGo = (go: AssistGo): string | null => {
     if (go.open) {
       switch (go.open) {
-        case "flash": if (run !== "running") return "Camera Flashing is available after Start (open a tester and press Start)."; setFlashOpen(true); return null;
+        case "flash": if (run !== "running") return "Camera Flashing is available after Start (open a tester and press Start)."; if (seqRunning) return "A sequence is running."; setFlashOpen(true); return null;
         case "settings": setSettingsAt("features"); return null;
         case "configManager": setCmOpen(true); return null;
         case "sheetImport": setSheetOpen(true); return null;
@@ -1643,6 +1646,7 @@ function Studio() {
   });
   /** a sequence is running: the view switch and Stop wait for it */
   const [seqRunning, setSeqRunning] = useState(false);
+  seqRunningRef.current = seqRunning;
   useEffect(() => { storage.set("vision-studio.benchView", benchView); }, [benchView]);
   const [wall, setWall] = useState<string[]>([]);            // what the backend was last told
   const [wallSel, setWallSel] = useState<string | null>(null);
@@ -1772,6 +1776,16 @@ function Studio() {
       const g = wallChoices.find((x) => x.name === cm);
       return g ? liveRef.current[g.cam.id]?.channels[ch] : undefined;
     },
+    flashEvents: (on) => new Promise((resolve, reject) => {
+      let settled = false;
+      const end = natsSubscribe(FLASH_SUBJECT, (e) => {
+        if (e.type === "messages") { for (const m of [...e.messages].sort((a, b) => Number(a.subject.endsWith(".complete")) - Number(b.subject.endsWith(".complete")))) on(m); return; }
+        if (settled) return;                         // later problems: the program keeps trying
+        if (e.type === "listening") { settled = true; window.clearTimeout(timer); resolve(end); } else fail(e.message);
+      });
+      const fail = (why: string) => { if (settled) return; settled = true; window.clearTimeout(timer); window.setTimeout(() => end()); reject(new Error(why)); };
+      const timer = window.setTimeout(() => fail("could not listen within 10 s"), 10000);
+    }),
     sizes: (cm, ch) => {
       const c = wallChoices.find((x) => x.name === cm)?.channels.find((x) => x.channel === ch);
       const vc = c?.node.children.find((v) => v.type === "testerVc");
@@ -1823,7 +1837,7 @@ function Studio() {
               { label: "Close", icon: "close", disabled: !hasDoc, hint: "Back to the start screen", onSelect: () => void closeDoc() },
               { kind: "separator" },
               { label: "Validate", icon: "check", shortcut: "F5", disabled: !hasDoc, hint: "Check the whole configuration", onSelect: validate },
-              { label: "Camera Flashing…", icon: "flash", disabled: run !== "running",
+              { label: "Camera Flashing…", icon: "flash", disabled: run !== "running" || seqRunning,
                 hint: run === "running" ? "Initialize the SerDes, flash the boot loader, erase the flash memory, flash the firmware"
                   : canRun ? "Available after Start (the backend needs the tester)" : "Needs a tester configuration – open a tester and press Start",
                 onSelect: () => setFlashOpen(true) },

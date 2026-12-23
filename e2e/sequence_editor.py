@@ -100,6 +100,18 @@ with sync_playwright() as p:
     page.keyboard.press("Control+z")
     assert js()["expected"] == {"response": {"equals": "37"}} and js()["params"]["count"] == 1, js()
 
+    # ---- camera flashing: only the files of the chosen action, checked by extension
+    ed.get_by_test_id("se-add-steps").click(); ed.get_by_test_id("se-feature-CameraFlashing").click()
+    assert "3 errors" in check.inner_text(), check.inner_text()
+    page.screenshot(path=f"{OUT}/sequence_editor_flash.png")
+    ed.locator("#se-p-action").select_option("firmware")
+    assert ed.locator("#se-p-erase").count() == 0
+    ed.locator("#se-p-firmware").fill("C:\\fw\\cam.txt")
+    assert "must be a .bin file" in ed.get_by_test_id("se-problems").inner_text()
+    ed.locator("#se-p-firmware").fill("C:\\fw\\cam.bin")
+    assert check.inner_text() == "Ready to run", ed.get_by_test_id("se-problems").inner_text()
+    ed.get_by_role("button", name="Delete step").click()
+
     # ---- order: buttons, keys, drag into Cleanup and back; duplicate, off, delete
     ed.get_by_test_id("se-step-settle").click()
     ed.get_by_role("button", name="Move up").click()

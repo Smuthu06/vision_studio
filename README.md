@@ -576,7 +576,7 @@ no Configure tab: Stop returns to editing.
 
 **Sequence** (next to Cockpit and Classic) runs a `*.sequence.json` on the running tester: camera power,
 connect, voltage and current, frame analysis over a time, I2C read/write and monitoring, embedded line, fault
-injection, FuSa checks, snap images, operator checks on the live image (Pass / Fail, keys P / F; no answer in time = skipped), with limits per result, retries, timeouts
+injection, FuSa checks, camera flashing, snap images, operator checks on the live image (Pass / Fail, keys P / F; no answer in time = skipped), with limits per result, retries, timeouts
 and cleanup steps that always run. The file is checked against the running tester before it can run.
 While it runs, the view switch and Stop wait (Pause, Abort). **Save result** writes a JSON file of every step.
 A fault that the sequence leaves on is switched off when it ends. Format and features:

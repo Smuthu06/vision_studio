@@ -1596,6 +1596,7 @@ button.hdr-pill { cursor: pointer; }
 .se-ico.big { width: 34px; height: 34px; border-radius: 9px; }
 .se-ico.f-HardwareControl, .se-ico.f-I2CTransaction, .se-ico.f-I2CMonitoring { background: var(--accent-soft); color: var(--accent); }
 .se-ico.f-FrameAnalysis, .se-ico.f-EmbeddedLine, .se-ico.f-ImageVisualization, .se-ico.f-SnapImage { background: var(--ok-soft); color: var(--ok); }
+.se-ico.f-CameraFlashing { background: var(--warn-soft); color: var(--warn); }
 .se-ico.f-FaultInjection, .se-ico.f-FusaCheck { background: var(--err-soft); color: var(--err); }
 .se-ico.f-OperatorPrompt { background: var(--warn-soft); color: var(--warn); }
 .se-main { flex: 1; min-width: 0; overflow: auto; padding: 18px 22px 30px; }

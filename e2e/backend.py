@@ -48,6 +48,13 @@ def requests():
     return sorted(glob.glob(os.path.join(RECORD, "request_*.json")), key=lambda p: int(p.rsplit("_", 1)[1].split(".")[0]))
 
 
+def flash_item_disabled(page):
+    page.click("#file-menu-btn")
+    off = page.locator(".menu-item", has_text="Camera Flashing").is_disabled()
+    page.keyboard.press("Escape")
+    return off
+
+
 def commands():
     try:
         with open(os.path.join(RECORD, "commands.jsonl"), encoding="utf-8") as f:
@@ -882,6 +889,42 @@ with sync_playwright() as p:
     assert "E2E_SEQ_v1.1.0.sequence.json" in sp.inner_text() and sp.get_by_test_id("seq-verdict").count() == 0, "the edited file is loaded, the old result gone"
     with open(os.path.join(seq_dir, "E2E_SEQ_v1.1.0.sequence.json"), encoding="utf-8") as f:
         assert json.load(f)["steps"][1]["expected"]["voltage"] == {"min": 9, "max": 12.5}
+    # Camera flashing: everything in order with progress; then Abort while the firmware is written
+    fdir = os.path.join(BENCH, "seq_flash")
+    os.makedirs(fdir, exist_ok=True)
+    ff = {k: os.path.join(fdir, n) for k, n in {"bootLoader": "boot.txt", "erase": "erase.txt", "firmware": "fw.bin"}.items()}
+    for path in ff.values():
+        with open(path, "wb") as f:
+            f.write(b"x" * 230)
+    seq_file(seq_dir, "flash.sequence.json", [
+        {"id": "fl", "title": "Flash the camera", "feature": "CameraFlashing", "params": {**CH, **ff}, "expected": {"bytes": 230}}],
+        [{"id": "off", "title": "Camera power off", "feature": "HardwareControl", "params": {**CH, "action": "powerOff"}}])
+    sp.get_by_test_id("seq-open").click()
+    dlg.locator(".open-row", has_text="flash.sequence.json").dblclick()
+    sp.get_by_test_id("seq-step-fl").wait_for()
+    n = len(commands())
+    sp.get_by_test_id("seq-run").click()
+    sp.get_by_test_id("seq-flash-progress").wait_for(timeout=15000)
+    assert "Writing the firmware" in sp.get_by_test_id("seq-message").inner_text()
+    page.screenshot(path=f"{OUT}/sequence_flashing.png")
+    assert flash_item_disabled(page), "no second flashing while a sequence runs"
+    sp.get_by_test_id("seq-verdict").wait_for(timeout=20000)
+    assert sp.get_by_test_id("seq-step-fl").get_attribute("data-status") == "passed", sp.inner_text()
+    flash = [(c["subject"].split(".")[-1], os.path.basename(c["payload"].get("filepath", ""))) for c in commands()[n:]]
+    assert flash == [("connect", ""), ("sendI2CFile", "boot.txt"), ("sendI2CFile", "erase.txt"), ("flashFW", "fw.bin"), ("powerDisable", "")], flash
+    sp.get_by_test_id("seq-step-fl").click()
+    assert "firmware written (230 bytes in" in sp.get_by_test_id("seq-message").inner_text()
+    n = len(commands())
+    sp.get_by_test_id("seq-run").click()
+    sp.get_by_test_id("seq-flash-progress").wait_for(timeout=15000)
+    sp.get_by_test_id("seq-abort").click()
+    sp.get_by_text("Stopping when it is written").wait_for(timeout=5000)
+    assert not any(c["subject"].endswith("powerDisable") for c in commands()[n:]), "power off in the middle of the firmware"
+    sp.get_by_test_id("seq-verdict").wait_for(timeout=20000)
+    sp.get_by_test_id("seq-step-fl").click()
+    assert sp.get_by_test_id("seq-message").inner_text() == "Aborted after the firmware was written completely", sp.get_by_test_id("seq-message").inner_text()
+    assert commands()[-1]["subject"] == "vision.channel.powerDisable"
+
     # the Cockpit follows what the sequence did: power off, the shown channel is the live one
     bv.get_by_role("radio", name="Cockpit").click()
     page.get_by_test_id("tile-Capture_Camera/Front").locator(".tile-hit").click(position={"x": 40, "y": 60})

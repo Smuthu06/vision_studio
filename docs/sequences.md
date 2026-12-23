@@ -97,6 +97,7 @@ Results without a limit are still shown and saved ("not checked").
 | `EmbeddedLine` | `cameraModel`, `channel`, `action` `read` (default) / `save`; read: `item` (name as in Embedded Line Info); save: `position`, `lines` | `data` (hex) and `value` of the item, `items`, `bitErrors` (bitwise items with errors) | `image.getELInfo` / `image.saveEL` |
 | `FaultInjection` | `cameraModel` (PassthroughMode), `type` `embeddedLine` / `i2c`, `fault` (its name in the project's Passthrough Faults), `action` `enable` / `disable` | – | `faultInjection.setEmbeddedLineFault` / `setI2CFault` |
 | `FusaCheck` | `cameraModel`, `channel`, `rule` (fault name of the project's reaction analysis rule) | passes when the backend reports passed; `timeMs`, `data` (hex) | `channel.fusaCheck` |
+| `CameraFlashing` | `cameraModel`, `channel`, `action` `all` (default) / `serdes` / `bootLoader` / `erase` / `firmware`; the files it needs, as full paths on the backend PC: `bootLoader` (.txt), `erase` (.txt), `firmware` (.bin) | `bytes` (firmware bytes written), `seconds` (time to write the firmware) | `channel.connect`, `channel.sendI2CFile` (boot loader, erase), `channel.flashFW`; listens to `cameraflash.*` |
 | `SnapImage` | `cameraModel`, `channel`, `format` `BMP` / `RAW` / `BMP+RAW` (default), `path` (folder on the backend PC) | – | `channel.frameGrab` (`Image`, `Raw_BigEndian`) |
 | `ImageVisualization` | `cameraModel`, `channel`, `vc` (VC name, default first); with `uiView.prompt` the operator answers Pass / Fail on the live image | operator | `show.imageDisplay` |
 | `OperatorPrompt` | `message`; optional `cameraModel` + `channel` to show that channel's live image | operator | – |
@@ -104,6 +105,11 @@ Results without a limit are still shown and saved ("not checked").
 
 **Faults never stay on:** a fault that the sequence switched on and did not switch off again (also after a failure or
 Abort) is switched off after the cleanup steps, shown as an extra cleanup step *Switch off fault …*.
+
+**Camera flashing** runs SerDes, boot loader, erase and firmware in this order and stops at the first one that fails. A
+firmware that is being written is never interrupted: Abort and `timeoutMs` wait for its end, and only then the cleanup
+steps (e.g. power off) run. Without any progress for 120 s the step ends with an error and is not retried. Leave
+`timeoutMs` out: it covers the whole step.
 
 `I2CMonitoring` › `check` fails when nothing was logged during the step: monitoring must run (`start`, or Classic).
 A number parameter can be a variable too: `"durationMs": "${time}"`.

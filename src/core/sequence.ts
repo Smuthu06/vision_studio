@@ -23,7 +23,7 @@ export const SEQUENCE_SCHEMA_VERSION = 1;
 export const RESULT_KIND = "vision-studio.sequence-result";
 
 export type Feature =
-  | "HardwareControl" | "FrameAnalysis" | "I2CTransaction" | "I2CMonitoring" | "EmbeddedLine" | "FaultInjection" | "FusaCheck" | "SnapImage"
+  | "HardwareControl" | "FrameAnalysis" | "I2CTransaction" | "I2CMonitoring" | "EmbeddedLine" | "FaultInjection" | "FusaCheck" | "CameraFlashing" | "SnapImage"
   | "ImageVisualization" | "OperatorPrompt" | "Wait";
 
 export interface Limit { min?: number; max?: number; equals?: number | string }
@@ -89,6 +89,8 @@ export interface ParamSpec {
   hint?: string;
   /** a number may not be below this */
   min?: number;
+  /** a file on the backend PC with this extension (the editor offers Browse in the desktop program) */
+  file?: "txt" | "bin";
   /** only for these other parameters, e.g. count for operation Read */
   when?: (p: Params) => boolean;
 }
@@ -111,6 +113,8 @@ export interface FeatureSpec {
 const CAMERA: ParamSpec = { label: "Camera Model", required: true, type: "string", source: "camera" };
 const CHANNEL: ParamSpec = { label: "Channel", required: true, type: "string", source: "channel" };
 const isCheck = (p: Params) => (p.action ?? "check") === "check";
+/** does a flashing step write this part? */
+const flashes = (part: string) => (p: Params) => (p.action ?? "all") === "all" || p.action === part;
 const isSave = (p: Params) => p.action === "save";
 
 export const FEATURES: Record<Feature, FeatureSpec> = {
@@ -223,6 +227,22 @@ export const FEATURES: Record<Feature, FeatureSpec> = {
     checks: { timeMs: { label: "Reaction time", unit: "ms" }, data: { label: "Data", unit: "hex" } },
     channel: true,
   },
+  CameraFlashing: {
+    label: "Camera flashing",
+    summary: "Flashes the camera like the Camera Flashing window: initialize the SerDes, boot loader, erase, firmware. The firmware is always written to its end: Abort and Timeout wait for it",
+    subjects: ["vision.channel.connect", "vision.channel.sendI2CFile", "vision.channel.flashFW", "vision.cameraflash.* (listens)"],
+    params: {
+      cameraModel: CAMERA, channel: CHANNEL,
+      action: { label: "Action", type: "string", oneOf: ["all", "serdes", "bootLoader", "erase", "firmware"], default: "all",
+        labels: { all: "Everything, in this order", serdes: "Only initialize the SerDes", bootLoader: "Only flash the boot loader", erase: "Only erase the flash memory", firmware: "Only flash the firmware" } },
+      bootLoader: { label: "Boot loader script (.txt)", required: true, type: "string", file: "txt", hint: "Full path on the backend PC", when: flashes("bootLoader") },
+      erase: { label: "Erase script (.txt)", required: true, type: "string", file: "txt", hint: "Full path on the backend PC", when: flashes("erase") },
+      firmware: { label: "Firmware (.bin)", required: true, type: "string", file: "bin", hint: "Full path on the backend PC", when: flashes("firmware") },
+    },
+    checks: { bytes: { label: "Firmware bytes written", unit: "bytes" }, seconds: { label: "Time to write the firmware", unit: "s" } },
+    checksFor: (p) => (flashes("firmware")(p) ? ["bytes", "seconds"] : []),
+    channel: true,
+  },
   SnapImage: {
     label: "Snap image",
     summary: "Saves the current frame as BMP and/or RAW on the backend PC",
@@ -267,6 +287,7 @@ export const FEATURES: Record<Feature, FeatureSpec> = {
 
 /** a frame grab took 2.5 s on a real bench */
 const SNAP_MS = 5000;
+const FLASH_MS = 60000;
 /** The results a step with these parameters can check. */
 export const checksFor = (feature: Feature, p: Params): string[] => FEATURES[feature].checksFor?.(p) ?? Object.keys(FEATURES[feature].checks);
 
@@ -364,10 +385,11 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
         const raw = isObj(s.params) ? s.params[name] : undefined;
         if (p.type === "number" && typeof raw === "string" && raw.includes("${") && typeof v === "string" && v.trim() && Number.isFinite(Number(v)))
           v = params[name] = Number(v);
-        if (v === undefined || v === "") { if (p.required) err(where, `${spec.label}: parameter ${name} is missing`); continue; }
+        if (v === undefined || v === "") { if (p.required && (!p.when || p.when(params))) err(where, `${spec.label}: parameter ${name} is missing`); continue; }
         if (p.type === "number" && !isNum(v)) err(where, `${spec.label}: ${name} must be a number`);
         else if (p.min !== undefined && (v as number) < p.min) err(where, `${spec.label}: ${name} must be ${p.min} or more`);
         if (p.type === "string" && typeof v !== "string") err(where, `${spec.label}: ${name} must be text`);
+        if (p.file && typeof v === "string" && !v.trim().toLowerCase().endsWith(`.${p.file}`)) err(where, `${spec.label}: ${name} must be a .${p.file} file`);
         if (p.oneOf && !p.oneOf.includes(String(v))) err(where, `${spec.label}: ${name} is one of ${p.oneOf.join(", ")}`);
       }
       for (const k of Object.keys(params)) if (!(k in spec.params)) warn(where, `${spec.label}: parameter ${k} is not used`);
@@ -425,6 +447,8 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
         const lasts = feature === "Wait" ? params.ms : feature === "FrameAnalysis" ? params.durationMs ?? 5000
           : feature === "I2CMonitoring" && isCheck(params) ? params.durationMs ?? 10000 : 0;
         if (isNum(lasts) && lasts >= timeoutMs) err(where, `timeoutMs (${timeoutMs}) must be longer than the step itself (${lasts} ms)`);
+        if (feature === "CameraFlashing" && timeoutMs < FLASH_MS && flashes("firmware")(params))
+          warn(where, `Flashing takes minutes: a Timeout of ${timeoutMs / 1000} s is probably too short (it covers the whole step)`);
         if (feature === "SnapImage" && timeoutMs < SNAP_MS) warn(where, `Saving an image takes the backend some seconds: a Timeout of ${timeoutMs / 1000} s is probably too short (${SNAP_MS / 1000} s or more, or none)`);
       }
 

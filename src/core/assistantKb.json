@@ -1968,7 +1968,8 @@
    ],
    "tips": [
     "The button is enabled only while running (after Start).",
-    "Paths are files on the backend PC; in a browser type the full path."
+    "Paths are files on the backend PC; in a browser type the full path.",
+    "A test sequence can flash too: add the step **Camera flashing**."
    ],
    "related": [
     "send-i2c-file"

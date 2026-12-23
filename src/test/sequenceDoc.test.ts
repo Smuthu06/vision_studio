@@ -51,7 +51,7 @@ describe("sequence document", () => {
       const at = { section: "steps", index: 0 } as const;
       const d = insertStep(newSequence(TESTER, "empty"), at, makeStep(newSequence(TESTER, "empty"), f, TESTER, at));
       const left = parseSequence(docToText(d), TESTER).problems.map((p) => p.message);
-      for (const m of left) expect(m).toMatch(/parameter (slave|data|message|fault|rule) is missing/);
+      for (const m of left) expect(m).toMatch(/parameter (slave|data|message|fault|rule|bootLoader|erase|firmware) is missing/);
     }
   });
   it("changes the feature and keeps the target", () => {

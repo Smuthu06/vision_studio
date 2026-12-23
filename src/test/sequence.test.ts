@@ -87,6 +87,7 @@ function fakeExec(opts: { answers?: Record<string, unknown>; prompt?: PromptAnsw
     vcs: () => ["Image"],
     fault: (_cm, _t, name) => ({ faultName: name }),
     fusaRule: (_cm, name) => ({ faultName: name }),
+    flashEvents: async () => () => undefined,
     async prompt() { return opts.prompt ?? "pass"; },
     async sleep(ms, signal) { if (signal.aborted) throw new Error("Aborted"); t += ms; },
     now: () => t,
@@ -189,7 +190,7 @@ describe("SequenceRunner", () => {
     let runner: SequenceRunner | null = null;
     const exec: SeqExec = {
       async request(_t, subject) { sent.push(subject); return readCommandReply('{"status":200}'); },
-      frameInfo: () => undefined, vcs: () => [], fault: () => undefined, fusaRule: () => undefined,
+      frameInfo: () => undefined, vcs: () => [], fault: () => undefined, fusaRule: () => undefined, flashEvents: async () => () => undefined,
       prompt: async () => "pass",
       sleep: (ms, signal) => { if (ms >= 1000) setTimeout(() => runner?.abort(), 5); return abortableSleep(Math.min(ms, 50), signal); },
       now: () => Date.now(),
@@ -207,7 +208,7 @@ describe("SequenceRunner", () => {
 
   it("times a slow step out", async () => {
     const exec: SeqExec = {
-      request: () => new Promise(() => undefined), frameInfo: () => undefined, vcs: () => [], fault: () => undefined, fusaRule: () => undefined,
+      request: () => new Promise(() => undefined), frameInfo: () => undefined, vcs: () => [], fault: () => undefined, fusaRule: () => undefined, flashEvents: async () => () => undefined,
       prompt: async () => "pass", sleep: async () => undefined, now: () => Date.now(),
     };
     const { seq } = parseSequence(seqText([{ id: "p", feature: "HardwareControl", timeoutMs: 30, params: { cameraModel: "${cam}", channel: "${ch}", action: "powerOn" } }]), TESTER);
@@ -348,5 +349,102 @@ describe("a step's timeout and a slow backend", () => {
   it("refuses a timeout shorter than the step itself", () => {
     const { problems } = parseSequence(seqText([{ id: "f", feature: "FrameAnalysis", timeoutMs: 1000, params: T }, { id: "w", feature: "Wait", timeoutMs: 500, params: { ms: 100 } }]), FAULTY);
     expect(problems.map((p) => [p.path, p.level])).toEqual([["steps[0] (f)", "error"]]);
+  });
+});
+
+describe("camera flashing", () => {
+  const files = { bootLoader: "c:\\f\\boot.txt", erase: "c:\\f\\erase.txt", firmware: "c:\\f\\fw.bin" };
+  const step = { id: "fl", feature: "CameraFlashing", params: { ...T, ...files } };
+  const off = { cleanup: [{ id: "off", feature: "HardwareControl", params: { ...T, action: "powerOff" } }] };
+  /** progress messages at these times (ms after flashFW); onTime: runs as the clock moves */
+  const bench = (msgs: Array<[number, string, object]>, answers: Record<string, unknown> = {}, onTime?: (sinceFlash: number) => void) => {
+    let t = 0, t0 = -1, on: ((m: { subject: string; payload: string }) => void) | null = null;
+    const log: string[] = [];
+    const queue = [...msgs];
+    const exec: SeqExec = { ...fakeExec().exec, now: () => t,
+      flashEvents: async (f) => { on = f; log.push("listen"); return () => { on = null; log.push("unlisten"); }; },
+      request: async (_t, subject, payload) => {
+        log.push(subject.replace("vision.channel.", "") + ((payload as { filepath?: string }).filepath ? ` ${(payload as { filepath: string }).filepath.split("\\").pop()}` : ""));
+        if (subject.endsWith("flashFW")) t0 = t;
+        const a = subject in answers ? answers[subject] : { status: "ok" };
+        return a === null ? null : readCommandReply(JSON.stringify(a));
+      },
+      sleep: async (ms) => { t += ms; await Promise.resolve(); if (t0 < 0) return; onTime?.(t - t0);
+        while (queue.length && queue[0][0] <= t - t0) { const [, k, p] = queue.shift()!; on?.({ subject: `vision.cameraflash.${k}`, payload: JSON.stringify(p) }); } } };
+    return { exec, log };
+  };
+  const prog = (written: number, bad = false) => ({ "number_of_bytes _written": written, error_status: { status: bad, code: bad ? 7 : 0, source: bad ? "verify" : "" }, total_byte: 200, read_response: [] });
+  const done = { "completed?": true, bytes_written: 200 };
+  const seqOf = (s: object = step, extra: object = off) => parseSequence(seqText([s], extra as Record<string, unknown>), FAULTY);
+
+  it("needs only the files of its action, with the right extension", () => {
+    const msgs = (params: object) => seqOf({ id: "a", feature: "CameraFlashing", params: { ...T, ...params } }).problems.map((p) => p.message).join();
+    expect(msgs({})).toMatch(/bootLoader is missing.*erase is missing.*firmware is missing/);
+    expect(msgs({ action: "serdes" })).toBe("");
+    expect(msgs({ action: "firmware", firmware: "c:\\fw.txt" })).toMatch(/firmware must be a .bin file/);
+  });
+  it("runs everything in order, listens before it flashes and cleans up after the end", async () => {
+    const { exec, log } = bench([[400, "progress", prog(100)], [3000, "complete", done]]);
+    const seen: Array<number | null | undefined> = [];
+    const { seq } = seqOf({ ...step, expected: { bytes: 200 } });
+    const res = await new SequenceRunner(seq!, exec, { onChange: (x) => seen.push(x.steps[0].progress) }, "s").start();
+    expect(log).toEqual(["connect", "sendI2CFile boot.txt", "sendI2CFile erase.txt", "listen", "flashFW fw.bin", "unlisten", "powerDisable"]);
+    expect(res.steps[0]).toMatchObject({ status: "passed", message: "SerDes initialized, boot loader flashed, flash memory erased, firmware written (200 bytes in 3 s)" });
+    expect(seen).toContain(50);
+    expect("progress" in res.steps[0]).toBe(false);
+  });
+  it("Abort lets the firmware finish before the cleanup switches the power off", async () => {
+    let runner: SequenceRunner | null = null, end = false;
+    const { exec, log } = bench([[400, "progress", prog(100)], [5000, "complete", done]], {}, (ms) => { if (ms >= 1000) runner?.abort(); end = ms >= 5000; });
+    const request = exec.request;
+    exec.request = (t, s, p) => { if (s.endsWith("powerDisable")) expect(end).toBe(true); return request(t, s, p); };
+    runner = new SequenceRunner(seqOf().seq!, exec, { onChange: () => undefined }, "s");
+    const res = await runner.start();
+    expect(res.steps[0]).toMatchObject({ status: "aborted", message: "Aborted after the firmware was written completely" });
+    expect(log[log.length - 1]).toBe("powerDisable");
+  });
+  it("a refused boot loader stops before the erase; a failed firmware warns about the erased camera", async () => {
+    const a = bench([], { "vision.channel.sendI2CFile": { completed: false, Response: [], message: "NACK" } });
+    const r1 = await new SequenceRunner(seqOf().seq!, a.exec, { onChange: () => undefined }, "s").start();
+    expect(a.log).toEqual(["connect", "sendI2CFile boot.txt", "powerDisable"]);
+    expect(r1.steps[0].status).toBe("failed");
+    expect(r1.steps[0].message).not.toMatch(/erased/);
+    const b = bench([[400, "progress", prog(120, true)]]);
+    const r2 = await new SequenceRunner(seqOf().seq!, b.exec, { onChange: () => undefined }, "s").start();
+    expect(r2.steps[0].status).toBe("failed");
+    expect(r2.steps[0].message).toMatch(/at 120 of 200 bytes.*may be erased without a new firmware/);
+  });
+  it("silence is an error that is not retried", async () => {
+    const { exec, log } = bench([[400, "progress", prog(100)]]);
+    const res = await new SequenceRunner(seqOf({ ...step, retries: 3 }).seq!, exec, { onChange: () => undefined }, "s").start();
+    expect(res.steps[0]).toMatchObject({ status: "error", attempts: 1 });
+    expect(res.steps[0].message).toMatch(/no progress for 120 s after 100 of 200 bytes/);
+    expect(log.filter((l) => l.startsWith("flashFW"))).toHaveLength(1);
+  });
+  it("a lost answer to flashFW: the progress still counts", async () => {
+    const { exec } = bench([[400, "progress", prog(100)], [900, "complete", done]], { "vision.channel.flashFW": null });
+    expect((await new SequenceRunner(seqOf().seq!, exec, { onChange: () => undefined }, "s").start()).steps[0].status).toBe("passed");
+  });
+  it("does not flash when the progress cannot be heard", async () => {
+    const { exec, log } = bench([]);
+    exec.flashEvents = async () => { throw new Error("offline"); };
+    const res = await new SequenceRunner(seqOf({ ...step, params: { ...T, action: "firmware", firmware: files.firmware } }).seq!, exec, { onChange: () => undefined }, "s").start();
+    expect(res.steps[0]).toMatchObject({ status: "failed", message: "Not started: no progress messages (offline)" });
+    expect(log).toEqual(["powerDisable"]);
+  });
+  it("a Timeout waits for the end of the firmware too", async () => {
+    const { exec, log } = bench([]);
+    let send: ((m: { subject: string; payload: string }) => void) | null = null;
+    exec.flashEvents = async (f) => { send = f; return () => undefined; };
+    exec.now = () => Date.now();
+    exec.sleep = (ms, s) => abortableSleep(Math.min(ms, 5), s);
+    const { seq, problems } = seqOf({ ...step, timeoutMs: 30 });
+    expect(problems.map((p) => p.level)).toEqual(["warning"]);
+    setTimeout(() => { log.push("written"); send?.({ subject: "vision.cameraflash.complete", payload: JSON.stringify(done) }); }, 120);
+    const res = await new SequenceRunner(seq!, exec, { onChange: () => undefined }, "s").start();
+    expect(res.steps[0].status).toBe("error");
+    expect(res.steps[0].message).toMatch(/^Too slow: the firmware was written completely, but the step's Timeout is 0.03 s/);
+    expect(res.steps[0].message).not.toMatch(/erased/);
+    expect(log.slice(-2)).toEqual(["written", "powerDisable"]);
   });
 });

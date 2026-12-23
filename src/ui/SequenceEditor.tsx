@@ -15,12 +15,13 @@ import {
   sequenceFileName, stepJson, updateStep, variableUses, type DocStep, type Section, type SeqDoc, type StepRef,
 } from "../core/sequenceDoc";
 import { wireSubject } from "../core/vision";
+import { canPickPath, pickFilePath } from "../platform";
 import { Icon, type UiIconName } from "./icons";
 import { useOverlay } from "./overlays";
 
 export const FEATURE_ICON: Record<Feature, UiIconName> = {
   HardwareControl: "power", FrameAnalysis: "activity", I2CTransaction: "swap", I2CMonitoring: "thermo", EmbeddedLine: "list", FaultInjection: "bolt",
-  FusaCheck: "check", SnapImage: "download", ImageVisualization: "image", OperatorPrompt: "flag", Wait: "clock",
+  FusaCheck: "check", CameraFlashing: "flash", SnapImage: "download", ImageVisualization: "image", OperatorPrompt: "flag", Wait: "clock",
 };
 
 export interface SequenceEditorHandle { dirty: () => boolean; askClose: () => Promise<boolean> }
@@ -323,7 +324,7 @@ function Choice({ id, value, options, variables, onChange, bad, optional, none, 
   );
 }
 
-const PROBLEM_OF: Record<string, RegExp> = { cameraModel: /cameraModel|Camera model/, channel: /\bchannel\b|^Channel/, vc: /\bvc\b|Virtual channel/, fault: /\bfault\b|^Fault/, rule: /\brule\b|^Rule/ };
+const PROBLEM_OF: Record<string, RegExp> = { cameraModel: /cameraModel|Camera model/, erase: /\berase (is missing|must)/, firmware: /\bfirmware (is missing|must)/, channel: /\bchannel\b|^Channel/, vc: /\bvc\b|Virtual channel/, fault: /\bfault\b|^Fault/, rule: /\brule\b|^Rule/ };
 
 // ------------------------------------------------------------------------------ middle: a step
 function StepForm({ doc, at, step, tester, change, problems, actions }: {
@@ -387,7 +388,7 @@ function StepForm({ doc, at, step, tester, change, problems, actions }: {
             const label = p.unit ? `${p.label} (${p.unit})` : p.label;
             const text = v === undefined || v === null ? "" : String(v);
             return (
-              <Row key={k} id={id} label={label} required={p.required} hint={p.hint} wide={k === "message" || k === "path"}>
+              <Row key={k} id={id} label={label} required={p.required} hint={p.hint} wide={k === "message" || k === "path" || !!p.file}>
                 {p.oneOf ? (
                   <select id={id} className={`inp sel ${badParam(k) ? "has-error" : ""}`} value={text || String(p.default ?? "")} onChange={(e) => setParam(k, e.target.value)}>
                     {!text && p.default === undefined && <option value="">Choose…</option>}
@@ -398,6 +399,12 @@ function StepForm({ doc, at, step, tester, change, problems, actions }: {
                   : p.source ? <Choice id={id} value={text} options={options(p) ?? []} known={options(p) !== null} variables={doc.variables} onChange={(x) => setParam(k, x)} bad={badParam(k)}
                       optional={!p.required} none={p.source === "vc" ? "First one" : p.required ? undefined : "None"} />
                   : k === "message" ? <textarea id={id} className={`inp se-area ${badParam(k) ? "has-error" : ""}`} rows={2} value={text} onChange={(e) => setParam(k, e.target.value)} />
+                  : p.file ? (
+                    <div className="flash-path">
+                      <input id={id} className={`inp ${badParam(k) ? "has-error" : ""}`} value={text} onChange={(e) => setParam(k, e.target.value)} spellCheck={false} placeholder={`….${p.file}`} />
+                      <button type="button" className="btn btn-sm" disabled={!canPickPath} aria-label={`Browse for ${label}`} title={canPickPath ? `Choose the .${p.file} file` : "A browser can't tell a page a file's path – type the full path"}
+                        onClick={() => void pickFilePath(p.label, [p.file!], text.includes("${") ? undefined : text || undefined).then((x) => { if (x) setParam(k, x); }).catch(() => undefined)}>…</button>
+                    </div>)
                   : <input id={id} className={`inp ${badParam(k) ? "has-error" : ""}`} value={text} onChange={(e) => setParam(k, e.target.value)} spellCheck={false} />}
               </Row>
             );
