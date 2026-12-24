@@ -121,7 +121,9 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onO
       },
     }, bench.tester.name);
     runner.current = r;
+    // both at once (not only by the effect above, one render later): Stop and the view switch are locked from the first moment
     setRunning(true);
+    onRunning(true);
     setPaused(false);
     try {
       const res = await r.start();
@@ -131,7 +133,7 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onO
       setPaused(false);
       runner.current = null;
     }
-  }, [seq, running, bench.tester.name, toast]);
+  }, [seq, running, bench.tester.name, toast, onRunning]);
 
   const pause = () => { const r = runner.current; if (!r) return; if (r.isPaused) r.resume(); else r.pause(); setPaused(r.isPaused); };
   const abort = () => runner.current?.abort();
