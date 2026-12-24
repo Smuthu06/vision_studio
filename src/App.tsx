@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { computeSteps, type BuildStep } from "./core/guide";
 import {
   canDelete, childOptions, defOf, docKind, documentFromJson, documentFromText, documentToJson, documentToText, LoadError,
@@ -474,8 +474,9 @@ function Studio() {
     setBackendLog((l) => [...l.slice(-49), { ...e, subject: e.subject && wireSubject(e.subject, nats?.topic), id: ++logId.current, at: Date.now() }]);
   const canRun = hasDoc && kind === "tester";
   // another configuration opened / closed: the backend no longer runs this one
+  // (layout effect: the new configuration never shows as running, not even for one frame)
   const runDoc = useRef(root.id);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (runDoc.current === root.id) return;
     runDoc.current = root.id;
     setRun((r) => {
