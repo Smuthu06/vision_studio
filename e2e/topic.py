@@ -86,7 +86,7 @@ with sync_playwright() as p:
     ed.get_by_test_id("se-step-stream").click()
     assert ed.locator(".se-subjects").inner_text().startswith(f"{TOPIC}.frameInfo."), ed.locator(".se-subjects").inner_text()
     ed.get_by_test_id("se-save").click()
-    page.wait_for_function("() => document.querySelector('[data-testid=se-save]').disabled")
+    page.wait_for_selector(".se-title:has-text('.sequence.json')")
     ed.get_by_test_id("se-close").click()
     sp = page.get_by_test_id("sequence-page")
     sp.get_by_test_id("seq-step-snap").click()

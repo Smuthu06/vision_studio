@@ -163,7 +163,16 @@ with sync_playwright() as p:
     # its own file is replaced without a question; another version's file only after one
     ed.get_by_test_id("se-settings").click()
     ed.locator("#se-s-title").fill("Editor test 2"); page.keyboard.press("Control+s")
-    page.wait_for_function("() => document.querySelector('[data-testid=se-save]').disabled")
+    page.wait_for_selector(".se-title:has-text('Editor test 2'):not(:has-text('unsaved changes'))")
+    # Ctrl+S while a slow save is still being written: the newer change is saved right after it
+    page.evaluate("""() => { const f = window.fetch; window.realFetch = f; window.slowSaves = 0;
+        window.fetch = async (u, o) => { if (o?.method === 'PUT') { window.slowSaves++; await new Promise((r) => setTimeout(r, 1500)); } return f(u, o); }; }""")
+    ed.locator("#se-s-title").fill("Editor test 3"); page.keyboard.press("Control+s")
+    page.wait_for_function("() => window.slowSaves === 1")
+    ed.locator("#se-s-title").fill("Editor test 4"); page.keyboard.press("Control+s")
+    page.wait_for_selector(".se-title:has-text('Editor test 4'):not(:has-text('unsaved changes'))", timeout=10000)
+    page.evaluate("() => { window.fetch = window.realFetch; }")
+    assert json.loads((DIR / "EDITOR_TEST_v1.0.0.sequence.json").read_text(encoding="utf-8"))["title"] == "Editor test 4"
     ed.locator("#se-s-id").fill("E2E_SEQ"); ed.locator("#se-s-version").fill("1.1.0"); page.keyboard.press("Control+s")
     page.locator(".modal", has_text="Replace E2E_SEQ_v1.1.0.sequence.json?").get_by_role("button", name="Cancel").click()
     assert json.loads((DIR / "E2E_SEQ_v1.1.0.sequence.json").read_text(encoding="utf-8"))["title"] == "E2E smoke"

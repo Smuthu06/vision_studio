@@ -55,6 +55,8 @@ export function SequenceEditor({ initial, fileName, testerFile, tester: firstTes
   const [tester, setTester] = useState<{ file: string | null; shape: TesterShape | null; busy: boolean }>({ file: testerFile, shape: firstTester, busy: false });
   const [adding, setAdding] = useState<Section | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Save was pressed while the last one was still being written */
+  const again = useRef(false);
   const last = useRef<{ key: string; at: number }>({ key: "", at: 0 });
   const doc = hist.doc;
   const dirty = doc !== saved.doc;
@@ -99,7 +101,8 @@ export function SequenceEditor({ initial, fileName, testerFile, tester: firstTes
 
   // ---- save, close
   const save = async (): Promise<boolean> => {
-    if (busy) return false;
+    // still writing the last save: save what has changed since as soon as that is done (never drop a Ctrl+S)
+    if (busy) { again.current = true; return false; }
     if (errors) {
       const r = await confirm({ title: "The sequence has errors", confirmLabel: "Save anyway",
         message: `${errors} error${errors > 1 ? "s" : ""} remain. The sequence cannot run until they are fixed.` });
@@ -114,6 +117,13 @@ export function SequenceEditor({ initial, fileName, testerFile, tester: firstTes
     } catch (e) { toast(`Save failed: ${(e as Error).message}`, "error"); return false; }
     finally { setBusy(false); }
   };
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    if (busy || !again.current) return;
+    again.current = false;
+    if (dirty) void saveRef.current();
+  }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
   const askClose = async (): Promise<boolean> => {
     if (!dirty) return true;
     const r = await confirm({ title: "Unsaved sequence", message: `Save changes to “${doc.title || doc.sequenceId || "Untitled"}” before closing?`, confirmLabel: "Save", extraLabel: "Don't save" });
