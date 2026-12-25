@@ -5,6 +5,7 @@ Runs against a page WITHOUT the Vision Studio API (Save must explain and offer a
 (the API probes answer 404 there; those console messages are expected)."""
 import json, sys, os, tempfile
 from playwright.sync_api import sync_playwright
+from open_sample import open_sample
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:4173"
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(tempfile.gettempdir(), "shots")
@@ -195,9 +196,7 @@ with sync_playwright() as p:
     # light theme + sample project + problem navigation
     page.locator(".theme-seg button[aria-label='Light theme']").click()
     assert page.locator(".theme-seg").inner_text().strip() == "" and page.locator("button.tb-toggle[aria-label='Details']").inner_text().strip() == "", "icons only"
-    page.click("#file-menu-btn")
-    page.locator(".menu-item", has_text="Open sample project").click()
-    page.locator(".modal .btn", has_text="Don't save").click() if page.locator(".modal").count() else None
+    open_sample(page)
     row(page, "VC0 (Front)").click()
     shot(page, "09_light_vc_sample")
     row(page, "I2C Monitoring").click()

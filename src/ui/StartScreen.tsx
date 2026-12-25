@@ -14,13 +14,12 @@ interface Props {
   onNew: (kind: Kind) => void;
   onOpen: (kind: Kind) => void;
   onOpenFile: (kind: Kind, name: string) => void;
-  onSample: () => void;
 }
 
 const RECENT = 6;
 const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
 
-export function StartScreen({ project, tester, sequence, onNew, onOpen, onOpenFile, onSample }: Props) {
+export function StartScreen({ project, tester, sequence, onNew, onOpen, onOpenFile }: Props) {
   const brand = useBranding();
   return (
     <div className="start" data-testid="start-screen">
@@ -42,7 +41,6 @@ export function StartScreen({ project, tester, sequence, onNew, onOpen, onOpenFi
           text="The steps to run on a bench: power, measure, check frames and I2C, inject faults, ask the operator."
           onNew={onNew} onOpen={onOpen} onOpenFile={onOpenFile} />
       </div>
-      <button className="btn btn-ghost start-sample" onClick={onSample}><Icon name="sample" size={15} />Open the sample project</button>
     </div>
   );
 }

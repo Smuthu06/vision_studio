@@ -83,8 +83,7 @@ O Vision Studio inicia sem nenhum arquivo aberto. A tela inicial oferece:
 
 * **New Project** e **Open Project…** para configurações de projeto;
 * **New Tester** e **Open Tester…** para configurações de tester;
-* os arquivos mais recentes das pastas de projetos e de testers (clique em um para abri-lo);
-* **Open the sample project**, um exemplo completo para explorar.
+* os arquivos mais recentes das pastas de projetos e de testers (clique em um para abri-lo).
 
 ![A tela inicial](images/01_start_screen.png)
 

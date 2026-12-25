@@ -62,8 +62,7 @@ Vision Studio 启动时不打开任何文件。启动画面提供：
 
 * 用于项目配置的 **New Project** 和 **Open Project…**；
 * 用于测试台配置的 **New Tester** 和 **Open Tester…**；
-* 项目文件夹和测试台文件夹中最近的文件（单击即可打开）；
-* **Open the sample project**：一个完整的示例项目，可用于熟悉软件。
+* 项目文件夹和测试台文件夹中最近的文件（单击即可打开）。
 
 ![启动画面](images/01_start_screen.png)
 

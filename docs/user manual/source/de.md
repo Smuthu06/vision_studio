@@ -82,8 +82,7 @@ Vision Studio startet ohne geöffnete Datei. Der Startbildschirm bietet:
 
 * **New Project** und **Open Project…** für Projektkonfigurationen;
 * **New Tester** und **Open Tester…** für Testerkonfigurationen;
-* die zuletzt geänderten Dateien des Projekt- und des Testerordners (ein Klick öffnet sie);
-* **Open the sample project**, ein vollständiges Beispiel zum Erkunden.
+* die zuletzt geänderten Dateien des Projekt- und des Testerordners (ein Klick öffnet sie).
 
 ![Der Startbildschirm](images/01_start_screen.png)
 

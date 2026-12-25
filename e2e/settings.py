@@ -1,6 +1,7 @@
 """End-to-end: the Settings window drives the editor's dropdowns."""
 import sys, os, tempfile
 from playwright.sync_api import sync_playwright
+from open_sample import open_sample
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:4173"
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(tempfile.gettempdir(), "shots")
@@ -30,8 +31,7 @@ with sync_playwright() as p:
     page.on("console", lambda m: m.type == "error" and "404" not in m.text and errors.append(m.text))
     page.goto(URL); page.evaluate("localStorage.clear()"); page.reload()
     page.wait_for_selector("[data-testid=start-screen]")
-    page.locator(".start-sample").click()
-    page.wait_for_selector(".tree-row")
+    open_sample(page)
 
     # --- Imagers: add one, rename the one the sample uses, apply, propagate
     open_settings(page)
@@ -85,7 +85,7 @@ with sync_playwright() as p:
 
     # --- persisted across reloads
     page.reload(); page.wait_for_selector("[data-testid=start-screen]")
-    page.locator(".start-sample").click()
+    open_sample(page)
     row(page, "ADAS_Camera_Model_A").click()
     assert "IMX490" in options(field(page, "Imager"))
     print("settings e2e ok")

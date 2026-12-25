@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 
 from playwright.sync_api import sync_playwright
+from open_sample import open_sample
 
 URL, OUT = sys.argv[1:3]
 NAME, SUB = "ACME Camera Lab", "Bench Setup"
@@ -34,8 +35,7 @@ with sync_playwright() as p:
     assert brand.locator("img.app-logo").count() == 1
     page.screenshot(path=f"{OUT}/branding_start.png")
     # a document open: "<file> — ACME Camera Lab"
-    page.get_by_role("button", name="Open the sample project").click()
-    page.wait_for_selector(".tree-row")
+    open_sample(page)
     page.wait_for_function(f"() => document.title.endsWith('— {NAME}')")
     page.screenshot(path=f"{OUT}/branding_editor.png")
 

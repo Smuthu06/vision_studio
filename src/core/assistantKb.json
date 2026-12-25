@@ -223,41 +223,6 @@
    ]
   },
   {
-   "id": "open-sample",
-   "title": "Open the sample project",
-   "category": "Getting started",
-   "summary": "The sample project shows a complete configuration you can look at or start from.",
-   "steps": [
-    {
-     "text": "Open **File › Open sample project**.",
-     "go": {
-      "open": "sample"
-     }
-    },
-    {
-     "text": "Explore the tree; the Details pane (F1) explains every field."
-    },
-    {
-     "text": "Save it under a new name to use it as a starting point."
-    }
-   ],
-   "questions": [
-    "example configuration",
-    "is there a demo",
-    "template project"
-   ],
-   "keywords": [
-    "sample",
-    "example",
-    "demo",
-    "template"
-   ],
-   "related": [
-    "new-project"
-   ],
-   "when": "any"
-  },
-  {
    "id": "save-file",
    "title": "Save a configuration",
    "category": "Files and settings",

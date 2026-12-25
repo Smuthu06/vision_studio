@@ -10,6 +10,7 @@ Usage: python e2e/backend.py <url> <bench> <record dir> <mode file> <screenshots
 """
 import glob, json, os, re, sys, time
 from playwright.sync_api import sync_playwright
+from open_sample import open_sample
 
 URL, BENCH, RECORD, MODE_FILE, OUT = sys.argv[1:6]
 
@@ -1083,10 +1084,7 @@ with sync_playwright() as p:
     # running, then another configuration is opened → stopped
     set_mode("ok")
     start_and_run(page)
-    page.click("#file-menu-btn"); page.locator(".menu-item", has_text="Open sample project").click()
-    if page.locator(".modal .btn", has_text="Don't save").count():
-        page.locator(".modal .btn", has_text="Don't save").click()
-    page.wait_for_selector(".tree-row:has-text('ADAS_Vision_Project_Sample')")
+    open_sample(page)
     assert page.locator(".status-run").count() == 0 and start_btn(page).is_disabled()
     b.close()
 

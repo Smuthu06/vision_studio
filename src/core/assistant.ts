@@ -16,7 +16,7 @@ export type AssistPage = (typeof ASSIST_PAGES)[number];
 
 /** Windows and panels a step can open. */
 export const ASSIST_OPEN = ["flash", "settings", "configManager", "sheetImport", "manual", "video", "shortcuts", "problems",
-  "backend", "json", "fileMenu", "sample", "details"] as const;
+  "backend", "json", "fileMenu", "details"] as const;
 export type AssistOpen = (typeof ASSIST_OPEN)[number];
 
 export interface AssistGo {

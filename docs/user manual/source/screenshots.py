@@ -81,8 +81,8 @@ with sync_playwright() as p:
     page.locator(".theme-seg button[aria-label='Light theme']").click()
     shot(page, "01_start_screen")
 
-    # ---- project: the sample project
-    page.locator(".start-sample").click()
+    # ---- project: the sample project (listed in the bench's project folder)
+    page.locator(".start-file", has_text="ADAS_Vision_Project_Sample_v1.0.0.json").first.click()
     page.wait_for_selector(".tree-row")
     dismiss_toasts(page)
     row(page, "ADAS_Camera_Model_A").click()

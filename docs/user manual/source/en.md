@@ -80,8 +80,7 @@ Vision Studio starts with nothing open. The start screen offers:
 
 * **New Project** and **Open Project…** for project configurations;
 * **New Tester** and **Open Tester…** for tester configurations;
-* the most recent files of the project folder and the tester folder (click one to open it);
-* **Open the sample project**, a complete example to explore.
+* the most recent files of the project folder and the tester folder (click one to open it).
 
 ![The start screen](images/01_start_screen.png)
 

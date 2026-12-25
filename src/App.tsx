@@ -1441,13 +1441,6 @@ function Studio() {
     toast(`Converted from the sheet – review it and Save (${name})`, "success");
     return null;
   };
-  const openSample = async () => {
-    if (!(await askDiscard())) return;
-    dispatch({ type: "load", doc: documentFromJson(sample), fileName: null, handle: null });
-    setCollapsed(new Set());
-    resetValidationView(true);
-    toast("Loaded the sample project – give it your project name and version before saving", "success");
-  };
 
   async function save(): Promise<boolean> {
     const st = stateRef.current;
@@ -1606,7 +1599,6 @@ function Studio() {
         case "manual": openUserManual(MANUALS[0].code); return null;
         case "video": openUserManual("video"); return null;
         case "shortcuts": showShortcuts(); return null;
-        case "sample": void openSample(); return null;
         case "details": if (!hasDoc) return "Open a configuration first."; setDetailsOpen(true); return null;
         case "problems": case "json": if (!hasDoc) return "Open a configuration first."; setBottomTab(go.open); return null;
         case "backend": if (kind !== "tester" || !hasDoc) return "The Backend tab belongs to tester configurations: open a tester first."; setBottomTab("backend"); return null;
@@ -1832,7 +1824,6 @@ function Studio() {
                 { label: "Tester…", nodeIcon: "tester", hint: "From the tester configuration folder", shortcut: kind === "tester" ? `${MOD}O` : undefined, onSelect: () => void open("tester") },
                 { label: "Sequence…", nodeIcon: "fusa", hint: "From the sequence folder, to edit it", disabled: seqRunning, onSelect: () => void openSequence(false) },
               ] },
-              { label: "Open sample project", icon: "sample", onSelect: () => void openSample() },
               { kind: "separator" },
               { label: hasDoc ? `Save as ${targetName}` : "Save", icon: "save", shortcut: `${MOD}S`, disabled: !hasDoc, onSelect: () => void save() },
               { label: "Close", icon: "close", disabled: !hasDoc, hint: "Back to the start screen", onSelect: () => void closeDoc() },
@@ -1935,7 +1926,7 @@ function Studio() {
       {/* ------------------------------------------------ main */}
       {!hasDoc ? (
         <div className="main main-start">
-          <StartScreen project={folders.project} tester={folders.tester} sequence={folders.sequence} onSample={() => void openSample()}
+          <StartScreen project={folders.project} tester={folders.tester} sequence={folders.sequence}
             onNew={(k) => void (k === "project" ? newDoc() : k === "tester" ? newTester() : testerFileNames().then((files) => setSeqNew({ files, forBench: false })))}
             onOpen={(k) => void (k === "sequence" ? openSequence(false) : open(k))}
             onOpenFile={(k, n) => void (k === "sequence" ? openNamedSequence(n, false) : openNamed(k, n))} />
