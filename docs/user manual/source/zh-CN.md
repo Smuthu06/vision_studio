@@ -74,7 +74,7 @@ Vision Studio 启动时不打开任何文件。启动画面提供：
 
 窗口分为六个区域：
 
-1. 顶部的 **工具栏**：**File** 菜单、**Save**、**Undo** / **Redo**、**Camera Flashing** 和 **Start**。右侧是当前配置的文件名、主题切换按钮、**Details** 按钮和 **Help** 按钮（**User manual**：本手册的五种语言版本，在网页浏览器中打开）。
+1. 顶部的 **工具栏**：**File** 菜单、**Save**、**Undo** / **Redo** 和 **Start**。右侧是当前配置的文件名、主题切换按钮、**Details** 按钮和 **Help** 按钮（**User manual**：本手册的五种语言版本，在网页浏览器中打开）。
 2. 左侧的 **配置树**。配置的每个部分都是一个节点。树下方的 **Build guide** 显示尚缺少的内容。
 3. 中间的 **编辑器**。显示所选节点的输入项。上方的路径导航显示节点所在的位置。
 4. 右侧的 **详细信息窗格**（**F1**）。解释所选节点和当前输入项：含义、类型、允许值、示例以及在保存的 JSON 文件中的键名。
@@ -323,7 +323,7 @@ I2C 值的写法为从机地址、寄存器地址和数据，例如 8 位寄存�
 
 # 启动测试运行
 
-**Start** 位于 **Camera Flashing** 旁边（**Validate**（**F5**）在 **File** 菜单中），只有在打开测试台配置时才可用。
+**Start** 位于工具栏中，只有在打开测试台配置时才可用。**Validate**（**F5**）和 **Camera Flashing…** 在 **File** 菜单中。
 
 按下 **Start** 后，Vision Studio 会：
 
@@ -494,9 +494,96 @@ PassthroughMode 下的测试仪相机型号会出现 **Fault Injection** 节点�
 
 > **注意：** 虚拟通道命令使用以下 NATS 主题：`vision.channel.frameGrab`（Save Image、Save Raw、Save Multiple）、`vision.show.imageDisplay`, `vision.image.refresh`、`vision.image.getELInfo` 和 `vision.image.saveEL`。Frame Analysis 通过 `vision.measurements.query_measurements` 查询记录 `Frame_Measurement`。
 
+# Open bench
+
+按下 **Start** 后，工具栏可以在运行中测试台的三种视图之间切换：
+
+* **Cockpit**：显示所选通道的相机墙，以及所选通道的侧边面板。
+* **Classic**：*Run mode* 中介绍的配置树和运行页面。
+* **Sequence**：测试序列运行器（见 *测试序列*）。
+
+下次 **Start** 时会沿用上次使用的视图。
+
+## 选择通道
+
+按下 **Start** 后立即打开 *Which cameras do you want to watch?*。可从任意相机型号中选择最多 4 个通道。预览显示布局：1 个通道占满屏幕，2 个并排，3 或 4 个使用 2 × 2 网格。**Show channels** 为每个相机型号发送 `vision.channel.selection` `{"cameraModel":"…","channels":[…]}`；发送前窗口中会列出这些请求。**Not now** 关闭窗口，不通知后端。**Remember for this tester** 会在下次 Start 时预选相同的通道。随时可以在 Cockpit 中点击 **Show channels** 再次打开该窗口。
+
+![Start 之后选择通道](images/29_open_bench_picker.png)
+
+> **注意：** 目前后端只写入一路实时图像。第一个通道实时显示；其他磁贴显示其帧信息和 **Show live here** 按钮，点击后实时图像切换到该通道（`vision.show.imageDisplay`）。
+
+## Cockpit：相机墙
+
+每个磁贴显示该通道的图像，下方是帧信息（状态、尺寸、比特率、丢帧），上方显示 fps。点击磁贴将其选中，侧边面板随即控制该通道：
+
+* **Connect**、**Open viewer** 和 **All controls**（切换到 Classic，并打开该通道的 Status 页面）；
+* **Camera power** 开/关，显示电压和电流，勾选后每 10 秒重新测量一次；
+* **First valid frame** 及 **Measure**；
+* **I2C**：Read 或 Write，填写从机地址、寄存器模式、字节数和数据（`vision.channel.sendI2C`），下方显示回复。
+
+![带侧边面板的相机墙](images/30_open_bench_cockpit.png)
+
+## 图像查看器
+
+双击磁贴（或点击 **Open viewer**）可全尺寸查看该通道。左侧工具可缩放、平移、适应窗口并显示光标下的像素；**Thirds grid**、**Clipping** 和 **Focus peaking** 在图像上叠加辅助显示。右侧为直方图、*Live quality*（曝光、对比度、过曝和欠曝像素、清晰度、冻结帧检查），以及 **Save image** / **Save RAW**（`vision.channel.frameGrab`，保存到该通道 Image Display 页面中设置的文件夹）。**Camera wall** 返回相机墙。
+
+![图像查看器](images/31_open_bench_viewer.png)
+
+# 测试序列
+
+测试序列是一组步骤，由 Vision Studio 在运行中的测试台上自动执行：上电、连接、测量、出流、I2C、嵌入行、故障注入、FuSa 检查、相机烧录、图像抓取和操作员确认。每个结果都按限值检查，运行结束时给出判定和结果文件。序列文件名为 `<sequenceId>_v<version>.sequence.json`，存放在序列文件夹（`[app] sequence_dir`）中；Config Manager 会像项目和测试台配置一样共享它们。
+
+## 编写序列
+
+在开始界面点击 **New Sequence**（或 **File › New › Sequence**），选择序列所用的测试台配置，编辑器会从其第一个通道的冒烟测试开始：上电、等待、电压和电流、连接、出流 5 秒、读取传感器 ID、图像确认、抓取图像，并以断电作为清理步骤。**Open Sequence…** 以及开始界面列出的文件可打开现有序列。
+
+![序列编辑器](images/32_sequence_editor.png)
+
+* 左侧 **Steps** 按顺序执行；**Cleanup – always runs** 中的步骤在最后执行，失败或 **Abort** 之后也会执行。拖动步骤或使用箭头（**Alt+↑/↓**）调整顺序。步骤上方的按钮可复制、删除或停用（**On**）该步骤。
+* **Add** 在所选步骤之后添加新步骤。选择其类型：
+
+![添加步骤](images/33_sequence_add_step.png)
+
+| 步骤类型 | 作用 |
+| --- | --- |
+| Hardware control | 上电/断电、连接、测量电压和电流、第一个有效帧 |
+| Frame analysis | 在一段时间内监听帧信息：fps、尺寸、比特率、丢帧 |
+| I2C transaction | 一次 I2C 读或写；检查读到的字节 |
+| I2C monitoring | 启动或停止监控，或检查该步骤期间记录的行 |
+| Embedded line | 读取嵌入行中的一项，或保存若干行 |
+| Fault injection | 打开或关闭一个 Passthrough 故障 |
+| FuSa check | 执行项目中的一条反应分析规则 |
+| Camera flashing | 依次执行 SerDes、Boot loader、擦除和固件 |
+| Snap image / Show image | 保存 BMP / RAW，或实时显示一个虚拟通道 |
+| Operator check | 由操作员用 Pass 或 Fail 回答的问题 |
+| Wait | 等待若干毫秒 |
+
+* **What it does** 包含步骤的参数。相机型号、通道、故障和规则从测试台配置中选择（顶部的 **Check against tester**）。
+* **Expected results**：为每个结果设置条件（**between**、**at least**、**at most**、**equals**）及其数值。没有条件的结果仍会被测量、显示和保存。
+* **If it fails, and details**：**On failure**（继续或停止序列）、**Retries**、**Timeout (ms)**、**Requirement ID** 和 **Step ID**。
+* **Settings**：序列 ID、标题、版本（同时决定文件名）、测试台配置，以及步骤失败时的默认处理。**Variables**：如 `cam` 和 `ch` 之类的名称，在步骤中写作 `${cam}`。
+
+顶部的标记显示 **Ready to run** 或问题数量；问题列在步骤下方，点击可跳转到对应步骤。**Ctrl+Z** / **Ctrl+Y** 撤销和重做，**Ctrl+S** 保存到序列文件夹。
+
+## 运行序列
+
+打开测试台配置，按下 **Start** 并选择 **Sequence**。**Open…** 列出序列文件夹（**Browse…** 可选择其他文件）。文件会先与运行中的测试台配置核对：有问题的文件会列出问题，无法运行。**Edit** 在编辑器中打开序列，并按运行中的测试台配置检查；保存后会加载新版本。**New sequence for this tester** 从冒烟测试开始。
+
+**Run** 开始运行。每个步骤显示其用时，并变为绿色（通过）、红色（失败）或灰色（跳过）。序列运行期间，视图切换和 **Stop** 会等待它结束：**Pause** 在下一步之前暂停，**Abort** 停止当前步骤（清理步骤仍会执行）。操作员确认会显示问题和该通道的实时图像；用 **Pass** 或 **Fail** 回答，也可按 **P** 和 **F** 键。超时未回答则跳过该步骤。
+
+![运行中的操作员确认](images/34_sequence_prompt.png)
+
+## 结果
+
+运行结束后，顶部显示判定（**Passed**、**Failed**、步骤无法执行时为 **Error**，或 **Aborted**）及各项计数。点击步骤可查看其消息，以及每个测量值的限值和 **OK** / **NOK**。**Save result** 写出 `<sequenceId>_<yyyymmdd_hhmmss>_result.json`，包含每个步骤及其测量值、限值和时间。**Run again** 重新运行。
+
+![运行结束：失败的步骤会说明原因](images/35_sequence_result.png)
+
+> **注意：** 序列打开后未再关闭的故障，会在清理步骤之后自动关闭，并显示为额外的清理步骤 *Switch off fault …*。正在写入的固件绝不会被中断：Abort 会等待其完成。完整的文件格式见 `docs/sequences.md`。
+
 # Camera Flashing
 
-工具栏中的 **Camera Flashing** 按钮（位于 **Start** 旁边）打开烧录窗口。只有在测试运行期间（按下 **Start** 之后）才可用。该窗口为模态窗口：关闭它（**×** 或 **Esc**）之前，无法使用后面的编辑器。
+**File › Camera Flashing…** 打开烧录窗口。只有在测试运行期间（按下 **Start** 之后）且没有序列运行时才可用；序列也可以执行烧录（步骤类型 *Camera flashing*）。该窗口为模态窗口：关闭它（**×** 或 **Esc**）之前，无法使用后面的编辑器。
 
 1. **SERDES Initialization。** *Select Camera Model (Board Name)* 列出当前测试台的相机型号；随后 *Select Input Channel* 列出该型号的通道。**Initialize SERDES** 发送 `vision.channel.connect` `{"cameraModels":"<型号>","channelNames":["<通道>"]}`。
 2. **Boot Loader Configurations。** 选择引导加载程序脚本（**…**，仅限 `.txt`），然后按 **Flash Boot Loader**：`vision.channel.sendI2CFile` `{"cameraModel","channelName","filepath":"<完整路径>"}`，回复 `{"completed":true,"Response":[44]}`。

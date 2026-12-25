@@ -93,7 +93,7 @@ until a configuration is open.
 
 The window has six areas:
 
-1. **Toolbar** at the top: the **File** menu, **Save**, **Undo** / **Redo**, **Camera Flashing** and
+1. **Toolbar** at the top: the **File** menu, **Save**, **Undo** / **Redo** and
    **Start**. On the right are the file name of the open configuration, the theme switch, the
    **Details** button and the **Help** button (**User manual**: this manual in five languages,
    opened in your web browser).
@@ -438,7 +438,7 @@ and I2C files. Keys of an opened file that Vision Studio does not edit are writt
 
 # Starting a test run
 
-**Start** is next to **Camera Flashing**. **Validate** (**F5**) is in the **File** menu. It is enabled only while a tester configuration is open.
+**Start** is in the toolbar; it is enabled only while a tester configuration is open. **Validate** (**F5**) and **Camera Flashing…** are in the **File** menu.
 
 When you press **Start**, Vision Studio:
 
@@ -711,10 +711,142 @@ check box to hide its chart.
 > `vision.image.saveEL`. Frame Analysis queries `vision.measurements.query_measurements` for the
 > record `Frame_Measurement`.
 
+# Open bench
+
+After **Start**, the toolbar switches between three views of the running bench:
+
+* **Cockpit**: a camera wall with the channels you chose, and a side panel for the selected channel.
+* **Classic**: the tree and the Run pages described in *Run mode*.
+* **Sequence**: the test sequence runner (see *Test sequences*).
+
+The view you used last is used again at the next **Start**.
+
+## Choosing the channels
+
+Right after **Start**, *Which cameras do you want to watch?* opens. Pick up to 4 channels, from any
+camera model. The preview shows the layout: 1 channel fills the screen, 2 are side by side, and 3
+or 4 use a 2 × 2 grid. **Show channels** sends `vision.channel.selection`
+`{"cameraModel":"…","channels":[…]}` for each camera model; the requests are listed in the window
+before they are sent. **Not now** closes the window without telling the backend anything.
+**Remember for this tester** pre-selects the same channels at the next Start. **Show channels** in
+the Cockpit opens the window again at any time.
+
+![Choosing the channels after Start](images/29_open_bench_picker.png)
+
+> **Note:** For now the backend writes one live image. The first channel is shown live; the
+> other tiles show their frame information and a **Show live here** button that switches the
+> live image to that channel (`vision.show.imageDisplay`).
+
+## Cockpit: the camera wall
+
+Each tile shows the channel's image and, below it, its frame information (state, size, bit rate,
+dropped frames) with the fps on top. Click a tile to select it: the side panel then controls that
+channel:
+
+* **Connect**, **Open viewer** and **All controls** (switches to Classic, on the channel's Status page);
+* **Camera power** on/off, with the voltage and current, measured again every 10 seconds when ticked;
+* **First valid frame** with **Measure**;
+* **I2C**: Read or Write with slave address, register mode, number of bytes and data
+  (`vision.channel.sendI2C`), with the reply below.
+
+![The camera wall with the side panel](images/30_open_bench_cockpit.png)
+
+## The image viewer
+
+Double-click a tile (or **Open viewer**) to see the channel full size. The tools on the left zoom,
+pan, fit and show the pixel under the cursor; **Thirds grid**, **Clipping** and **Focus peaking**
+lay helpers over the image. On the right: the histogram, *Live quality* (exposure, contrast,
+clipped and crushed pixels, sharpness, a frozen-frame check), and **Save image** / **Save RAW**
+(`vision.channel.frameGrab`, into the folder set on the channel's Image Display page).
+**Camera wall** returns to the wall.
+
+![The image viewer](images/31_open_bench_viewer.png)
+
+# Test sequences
+
+A test sequence is a list of steps that Vision Studio runs on the running tester by itself: power,
+connect, measure, stream, I2C, embedded line, fault injection, FuSa checks, camera flashing, image
+snaps and operator checks. Each result is checked against limits, and the run ends with a verdict
+and a result file. Sequences are files `<sequenceId>_v<version>.sequence.json` in the sequence
+folder (`[app] sequence_dir`); the Config Manager shares them like projects and testers.
+
+## Writing a sequence
+
+**New Sequence** on the start screen (or **File › New › Sequence**) asks for the tester the
+sequence is for, and starts from a smoke test for its first channel: power on, wait, voltage and
+current, connect, stream 5 s, read the sensor ID, an image check, snap an image, and power off as
+cleanup. **Open Sequence…** and the files listed on the start screen open an existing one.
+
+![The sequence editor](images/32_sequence_editor.png)
+
+* **Steps** on the left are run in order; **Cleanup – always runs** steps run at the end, also
+  after a failure or **Abort**. Drag a step to move it, or use the arrows (**Alt+↑/↓**).
+  The buttons above the step duplicate, delete or switch it off (**On**).
+* **Add** puts a new step after the selected one. Choose its type:
+
+![Adding a step](images/33_sequence_add_step.png)
+
+| Step type | What it does |
+| --- | --- |
+| Hardware control | power on/off, connect, measure voltage and current, first valid frame |
+| Frame analysis | listens to the frame information for a while: fps, size, bit rate, dropped frames |
+| I2C transaction | an I2C read or write; checks the bytes read |
+| I2C monitoring | starts or stops monitoring, or checks the rows logged during the step |
+| Embedded line | reads an item of the embedded line, or saves lines |
+| Fault injection | switches a Passthrough fault on or off |
+| FuSa check | runs a reaction analysis rule of the project |
+| Camera flashing | SerDes, boot loader, erase and firmware, in this order |
+| Snap image / Show image | saves BMP / RAW, or shows a virtual channel live |
+| Operator check | a question the operator answers with Pass or Fail |
+| Wait | waits a number of milliseconds |
+
+* **What it does** holds the step's parameters. Camera models, channels, faults and rules are
+  chosen from the tester (**Check against tester** at the top).
+* **Expected results**: for each result a condition (**between**, **at least**, **at most**,
+  **equals**) and its values. A result without a condition is still measured, shown and saved.
+* **If it fails, and details**: **On failure** (continue or stop the sequence), **Retries**,
+  **Timeout (ms)**, **Requirement ID** and **Step ID**.
+* **Settings**: sequence ID, title, version (they also make the file name), the tester, and what a
+  failed step does by default. **Variables**: names like `cam` and `ch` used as `${cam}` in the steps.
+
+The badge at the top shows **Ready to run** or the number of problems; the problems are listed
+under the steps and lead to their step. **Ctrl+Z** / **Ctrl+Y** undo and redo, **Ctrl+S** saves into
+the sequence folder.
+
+## Running a sequence
+
+Open the tester, press **Start** and choose **Sequence**. **Open…** lists the sequence folder
+(**Browse…** for another file). The file is checked against the running tester first: a file with
+problems lists them and cannot run. **Edit** opens the sequence in the editor, checked against the
+running tester; saving it loads the new version. **New sequence for this tester** starts from the
+smoke test.
+
+**Run** starts it. Each step shows its time and turns green (passed), red (failed) or grey
+(skipped). While a sequence runs, the view switch and **Stop** wait for it: **Pause** holds before
+the next step, **Abort** stops the current one (the cleanup steps still run). An operator check
+shows its question with the channel's live image; answer with **Pass** or **Fail**, or the keys **P**
+and **F**. No answer in time skips the step.
+
+![An operator check during a run](images/34_sequence_prompt.png)
+
+## Results
+
+At the end the bar shows the verdict (**Passed**, **Failed**, **Error** when a step could not run,
+or **Aborted**) and the counts. Click a step to see its message and each measurement with its
+limit and **OK** / **NOK**. **Save result** writes `<sequenceId>_<yyyymmdd_hhmmss>_result.json` with
+every step, its measurements, limits and times. **Run again** repeats it.
+
+![A finished run: the failed step explains itself](images/35_sequence_result.png)
+
+> **Note:** A fault that the sequence switched on and did not switch off again is switched off
+> after the cleanup steps, shown as an extra cleanup step *Switch off fault …*. A firmware that is
+> being written is never interrupted: Abort waits for its end. The full file format is in
+> `docs/sequences.md`.
+
 # Camera Flashing
 
-The **Camera Flashing** button in the toolbar (next to **Start**) opens the flashing window. It is
-available only while a test run is active (after **Start**). The window is modal: the editor behind it can't
+**File › Camera Flashing…** opens the flashing window. It is available only while a test run is
+active (after **Start**) and no sequence is running; a sequence can flash too (step type *Camera flashing*). The window is modal: the editor behind it can't
 be used until you close it (**×** or **Esc**).
 
 1. **SERDES Initialization.** *Select Camera Model (Board Name)* lists the camera models of the

@@ -96,8 +96,8 @@ até que uma configuração seja aberta.
 
 A janela tem seis áreas:
 
-1. **Barra de ferramentas** no topo: o menu **File**, **Save**, **Undo** / **Redo**,
-   **Camera Flashing** e **Start**. À direita ficam o nome do arquivo da configuração aberta, a troca
+1. **Barra de ferramentas** no topo: o menu **File**, **Save**, **Undo** / **Redo**
+   e **Start**. À direita ficam o nome do arquivo da configuração aberta, a troca
    de tema, o botão **Details** e o botão **Help** (**User manual**: este manual em cinco
    idiomas, aberto no navegador).
 2. **Árvore de configuração** à esquerda. Cada parte da configuração é um nó. O
@@ -453,8 +453,8 @@ arquivo aberto que o Vision Studio não edita são gravadas de volta sem altera�
 
 # Iniciando uma execução de teste
 
-**Start** fica ao lado de **Camera Flashing**. **Validate** (**F5**) fica no menu **File**. Ele só está ativo enquanto uma configuração de tester
-estiver aberta.
+**Start** fica na barra de ferramentas e só está ativo enquanto uma configuração de tester estiver aberta.
+**Validate** (**F5**) e **Camera Flashing…** ficam no menu **File**.
 
 Quando você pressiona **Start**, o Vision Studio:
 
@@ -731,10 +731,143 @@ naquele instante. Desmarque a caixa de um sinal para ocultar o gráfico.
 > `vision.image.saveEL`. Frame Analysis consulta `vision.measurements.query_measurements` pelo
 > record `Frame_Measurement`.
 
+# Open bench
+
+Depois de **Start**, a barra de ferramentas alterna entre três visões da bancada em execução:
+
+* **Cockpit**: uma parede de câmeras com os canais escolhidos e um painel lateral para o canal selecionado.
+* **Classic**: a árvore e as páginas de execução descritas em *Run mode*.
+* **Sequence**: o executor de sequências de teste (veja *Sequências de teste*).
+
+No próximo **Start** volta a visão usada por último.
+
+## Escolher os canais
+
+Logo depois de **Start** abre *Which cameras do you want to watch?*. Escolha até 4 canais, de
+qualquer modelo de câmera. A prévia mostra a disposição: 1 canal ocupa a tela, 2 ficam lado a
+lado e 3 ou 4 usam uma grade 2 × 2. **Show channels** envia `vision.channel.selection`
+`{"cameraModel":"…","channels":[…]}` para cada modelo de câmera; as solicitações aparecem na janela
+antes de serem enviadas. **Not now** fecha a janela sem avisar nada ao backend.
+**Remember for this tester** pré-seleciona os mesmos canais no próximo Start. **Show channels** no
+Cockpit abre a janela de novo a qualquer momento.
+
+![Escolhendo os canais depois de Start](images/29_open_bench_picker.png)
+
+> **Observação:** Por enquanto o backend grava uma imagem ao vivo. O primeiro canal aparece ao
+> vivo; os outros blocos mostram as informações de frame e o botão **Show live here**, que passa a
+> imagem ao vivo para aquele canal (`vision.show.imageDisplay`).
+
+## Cockpit: a parede de câmeras
+
+Cada bloco mostra a imagem do canal e, abaixo, as informações de frame (estado, tamanho, taxa de
+bits, frames perdidos), com o fps no topo. Clique em um bloco para selecioná-lo: o painel lateral
+passa a controlar esse canal:
+
+* **Connect**, **Open viewer** e **All controls** (muda para Classic, na página Status do canal);
+* **Camera power** liga/desliga, com tensão e corrente, medidas de novo a cada 10 segundos quando marcado;
+* **First valid frame** com **Measure**;
+* **I2C**: Read ou Write com endereço do escravo, modo de registrador, número de bytes e dados
+  (`vision.channel.sendI2C`), com a resposta abaixo.
+
+![A parede de câmeras com o painel lateral](images/30_open_bench_cockpit.png)
+
+## O visualizador de imagem
+
+Dê um duplo clique em um bloco (ou **Open viewer**) para ver o canal em tamanho cheio. As
+ferramentas à esquerda dão zoom, movem, ajustam e mostram o pixel sob o cursor; **Thirds grid**,
+**Clipping** e **Focus peaking** colocam guias sobre a imagem. À direita: o histograma,
+*Live quality* (exposição, contraste, pixels estourados e esmagados, nitidez, verificação de imagem
+congelada) e **Save image** / **Save RAW** (`vision.channel.frameGrab`, na pasta definida na página
+Image Display do canal). **Camera wall** volta para a parede.
+
+![O visualizador de imagem](images/31_open_bench_viewer.png)
+
+# Sequências de teste
+
+Uma sequência de teste é uma lista de passos que o Vision Studio executa sozinho no tester em
+execução: energia, conexão, medição, stream, I2C, embedded line, injeção de falhas, verificações
+FuSa, gravação da câmera, captura de imagens e verificações do operador. Cada resultado é conferido
+com limites, e a execução termina com um veredito e um arquivo de resultado. As sequências são
+arquivos `<sequenceId>_v<version>.sequence.json` na pasta de sequências (`[app] sequence_dir`); o
+Config Manager as compartilha como projetos e testers.
+
+## Escrever uma sequência
+
+**New Sequence** na tela inicial (ou **File › New › Sequence**) pergunta para qual tester é a
+sequência e começa com um smoke test do primeiro canal: ligar, esperar, tensão e corrente,
+conectar, stream de 5 s, ler o ID do sensor, uma verificação de imagem, capturar uma imagem e, como
+limpeza, desligar. **Open Sequence…** e os arquivos listados na tela inicial abrem uma existente.
+
+![O editor de sequências](images/32_sequence_editor.png)
+
+* **Steps** à esquerda rodam em ordem; os passos de **Cleanup – always runs** rodam no fim, também
+  após uma falha ou **Abort**. Arraste um passo para movê-lo, ou use as setas (**Alt+↑/↓**). Os
+  botões acima do passo duplicam, excluem ou desativam (**On**).
+* **Add** coloca um novo passo depois do selecionado. Escolha o tipo:
+
+![Adicionando um passo](images/33_sequence_add_step.png)
+
+| Tipo de passo | O que faz |
+| --- | --- |
+| Hardware control | liga/desliga, conecta, mede tensão e corrente, primeiro frame válido |
+| Frame analysis | escuta as informações de frame por um tempo: fps, tamanho, taxa de bits, frames perdidos |
+| I2C transaction | uma leitura ou escrita I2C; confere os bytes lidos |
+| I2C monitoring | inicia ou para o monitoramento, ou confere as linhas registradas durante o passo |
+| Embedded line | lê um item da embedded line, ou salva linhas |
+| Fault injection | liga ou desliga uma falha de Passthrough |
+| FuSa check | executa uma regra de análise de reação do projeto |
+| Camera flashing | SerDes, boot loader, apagamento e firmware, nesta ordem |
+| Snap image / Show image | salva BMP / RAW, ou mostra um canal virtual ao vivo |
+| Operator check | uma pergunta que o operador responde com Pass ou Fail |
+| Wait | espera alguns milissegundos |
+
+* **What it does** traz os parâmetros do passo. Modelos de câmera, canais, falhas e regras são
+  escolhidos a partir do tester (**Check against tester** no topo).
+* **Expected results**: para cada resultado uma condição (**between**, **at least**, **at most**,
+  **equals**) e seus valores. Um resultado sem condição é medido, mostrado e salvo assim mesmo.
+* **If it fails, and details**: **On failure** (continuar ou parar a sequência), **Retries**,
+  **Timeout (ms)**, **Requirement ID** e **Step ID**.
+* **Settings**: ID, título e versão da sequência (que também formam o nome do arquivo), o tester e
+  o que um passo com falha faz por padrão. **Variables**: nomes como `cam` e `ch`, usados como
+  `${cam}` nos passos.
+
+O selo no topo mostra **Ready to run** ou o número de problemas; os problemas aparecem abaixo dos
+passos e levam ao seu passo. **Ctrl+Z** / **Ctrl+Y** desfazem e refazem, **Ctrl+S** salva na pasta de
+sequências.
+
+## Executar uma sequência
+
+Abra o tester, clique em **Start** e escolha **Sequence**. **Open…** lista a pasta de sequências
+(**Browse…** para outro arquivo). O arquivo é conferido primeiro com o tester em execução: um
+arquivo com problemas os lista e não pode rodar. **Edit** abre a sequência no editor, conferida com
+o tester em execução; ao salvar, a nova versão é carregada. **New sequence for this tester** começa
+pelo smoke test.
+
+**Run** inicia. Cada passo mostra seu tempo e fica verde (passou), vermelho (falhou) ou cinza
+(pulado). Enquanto uma sequência roda, a troca de visão e **Stop** esperam por ela: **Pause** segura
+antes do próximo passo, **Abort** interrompe o atual (os passos de limpeza ainda rodam). Uma
+verificação do operador mostra a pergunta com a imagem ao vivo do canal; responda com **Pass** ou
+**Fail**, ou com as teclas **P** e **F**. Sem resposta no tempo, o passo é pulado.
+
+![Uma verificação do operador durante a execução](images/34_sequence_prompt.png)
+
+## Resultados
+
+No fim, a barra mostra o veredito (**Passed**, **Failed**, **Error** quando um passo não pôde
+rodar, ou **Aborted**) e as contagens. Clique em um passo para ver a mensagem e cada medição com seu
+limite e **OK** / **NOK**. **Save result** grava `<sequenceId>_<yyyymmdd_hhmmss>_result.json` com
+cada passo, suas medições, limites e tempos. **Run again** repete.
+
+![Uma execução terminada: o passo com falha se explica](images/35_sequence_result.png)
+
+> **Observação:** Uma falha que a sequência ligou e não desligou é desligada depois dos passos de
+> limpeza, como um passo extra *Switch off fault …*. Um firmware sendo gravado nunca é interrompido:
+> Abort espera o fim. O formato completo do arquivo está em `docs/sequences.md`.
+
 # Camera Flashing
 
-O botão **Camera Flashing** da barra de ferramentas (ao lado de **Start**) abre a janela de
-gravação (flashing). Ele só fica disponível durante uma execução (depois de **Start**). A
+**File › Camera Flashing…** abre a janela de gravação (flashing). Ela só fica disponível durante uma
+execução (depois de **Start**) e sem sequência rodando; uma sequência também pode gravar (tipo de passo *Camera flashing*). A
 janela é modal: o editor atrás dela só pode ser usado depois de fechá-la (**×** ou **Esc**).
 
 1. **SERDES Initialization.** *Select Camera Model (Board Name)* lista os modelos de câmera do

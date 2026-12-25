@@ -180,7 +180,7 @@ html.vs-branded .vs-start-logo { display: flex; }
   .vs-actions { display: none; }
   .cover { height: 297mm !important; break-after: page; }
 }
-</style><script id="vs-branding" type="application/json">/*VS_BRANDING*/null</script></head><body><div class="vs-actions"><button class="vs-print" onclick="window.print()">Imprimir / Guardar como PDF</button></div><div class="cover"><div><img class="vs-logo" src="images/logo.png" alt=""><h1><span data-vs="app">Vision Studio</span></h1><h2>Manual de Usuario</h2><div class="rule"></div><div class="desc">Creación de configuraciones de proyecto y de tester para la plataforma de prueba de cámaras, y su ejecución en el banco de pruebas.</div></div><div class="foot">Edición 1.0 · Diciembre de 2026</div></div><div class="page"><section class="toc"><h1 style="break-before:avoid">Contenido</h1><ol><li class="t1"><a href="#h0"><span class="n">1</span><span>Acerca de este manual</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h1"><span class="n">2</span><span>Instalación e inicio</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h2"><span class="n">2.1</span><span>Modo de escritorio y modo web</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h3"><span class="n">2.2</span><span>El archivo INI</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h4"><span class="n">3</span><span>La pantalla de inicio</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h5"><span class="n">4</span><span>La ventana principal</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h6"><span class="n">4.1</span><span>Convertir hoja en proyecto</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h7"><span class="n">4.2</span><span>Config Manager (repositorio compartido de configuraciones)</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h8"><span class="n">4.3</span><span>Marca: nombre e ícono</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h9"><span class="n">4.4</span><span>Trabajar con el árbol</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h10"><span class="n">4.5</span><span>Deshacer, temas y vista previa JSON</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h11"><span class="n">5</span><span>Crear una configuración de proyecto</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h12"><span class="n">5.1</span><span>Parámetros EMC</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h13"><span class="n">5.2</span><span>Hardware</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h14"><span class="n">5.3</span><span>Información de frames</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h15"><span class="n">5.4</span><span>Inyección de fallas</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h16"><span class="n">5.5</span><span>Monitoreo I2C</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h17"><span class="n">5.6</span><span>Duplicar</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h18"><span class="n">6</span><span>Validación y el panel Problems</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h19"><span class="n">7</span><span>Guardar y abrir</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h20"><span class="n">8</span><span>Configuración</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h21"><span class="n">8.1</span><span>Valores predeterminados de la tarjeta FPGA</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h22"><span class="n">8.2</span><span>Configuraciones de debayer</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h23"><span class="n">9</span><span>Crear una configuración de tester</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h24"><span class="n">9.1</span><span>Duplicar canales</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h25"><span class="n">9.2</span><span>El I2C worker</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h26"><span class="n">9.3</span><span>Canales virtuales</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h27"><span class="n">9.4</span><span>Lo que agrega Save</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h28"><span class="n">10</span><span>Iniciar una ejecución de prueba</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h29"><span class="n">11</span><span>Modo Run</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h30"><span class="n">11.1</span><span>Modelo de cámara: Status</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h31"><span class="n">11.2</span><span>Modelo de cámara: Pulse</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h32"><span class="n">11.3</span><span>Modelo de cámara: Reaction FuSa</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h33"><span class="n">11.4</span><span>Modelo de cámara: Fault Injection (PassthroughMode)</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h34"><span class="n">11.5</span><span>Modelo de cámara: Frame Analysis Worker</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h35"><span class="n">11.6</span><span>Canal: Status</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h36"><span class="n">11.7</span><span>Canal: I2C Transaction</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h37"><span class="n">11.8</span><span>I2C worker: registro de mediciones</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h38"><span class="n">11.9</span><span>Canal virtual: Image Display</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h39"><span class="n">11.10</span><span>Canal virtual: Embedded Line Info</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h40"><span class="n">11.11</span><span>Canal virtual: Frame Analysis</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h41"><span class="n">12</span><span>Camera Flashing</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h42"><span class="n">13</span><span>Atajos de teclado</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h43"><span class="n">14</span><span>Solución de problemas</span><span class="dots"></span><span class="pg">00</span></a></li></ol></section><h1 id="h0"><span class="num">1</span>Acerca de este manual</h1>
+</style><script id="vs-branding" type="application/json">/*VS_BRANDING*/null</script></head><body><div class="vs-actions"><button class="vs-print" onclick="window.print()">Imprimir / Guardar como PDF</button></div><div class="cover"><div><img class="vs-logo" src="images/logo.png" alt=""><h1><span data-vs="app">Vision Studio</span></h1><h2>Manual de Usuario</h2><div class="rule"></div><div class="desc">Creación de configuraciones de proyecto y de tester para la plataforma de prueba de cámaras, y su ejecución en el banco de pruebas.</div></div><div class="foot">Edición 1.0 · Diciembre de 2026</div></div><div class="page"><section class="toc"><h1 style="break-before:avoid">Contenido</h1><ol><li class="t1"><a href="#h0"><span class="n">1</span><span>Acerca de este manual</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h1"><span class="n">2</span><span>Instalación e inicio</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h2"><span class="n">2.1</span><span>Modo de escritorio y modo web</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h3"><span class="n">2.2</span><span>El archivo INI</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h4"><span class="n">3</span><span>La pantalla de inicio</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h5"><span class="n">4</span><span>La ventana principal</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h6"><span class="n">4.1</span><span>Convertir hoja en proyecto</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h7"><span class="n">4.2</span><span>Config Manager (repositorio compartido de configuraciones)</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h8"><span class="n">4.3</span><span>Marca: nombre e ícono</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h9"><span class="n">4.4</span><span>Trabajar con el árbol</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h10"><span class="n">4.5</span><span>Deshacer, temas y vista previa JSON</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h11"><span class="n">5</span><span>Crear una configuración de proyecto</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h12"><span class="n">5.1</span><span>Parámetros EMC</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h13"><span class="n">5.2</span><span>Hardware</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h14"><span class="n">5.3</span><span>Información de frames</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h15"><span class="n">5.4</span><span>Inyección de fallas</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h16"><span class="n">5.5</span><span>Monitoreo I2C</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h17"><span class="n">5.6</span><span>Duplicar</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h18"><span class="n">6</span><span>Validación y el panel Problems</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h19"><span class="n">7</span><span>Guardar y abrir</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h20"><span class="n">8</span><span>Configuración</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h21"><span class="n">8.1</span><span>Valores predeterminados de la tarjeta FPGA</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h22"><span class="n">8.2</span><span>Configuraciones de debayer</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h23"><span class="n">9</span><span>Crear una configuración de tester</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h24"><span class="n">9.1</span><span>Duplicar canales</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h25"><span class="n">9.2</span><span>El I2C worker</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h26"><span class="n">9.3</span><span>Canales virtuales</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h27"><span class="n">9.4</span><span>Lo que agrega Save</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h28"><span class="n">10</span><span>Iniciar una ejecución de prueba</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h29"><span class="n">11</span><span>Modo Run</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h30"><span class="n">11.1</span><span>Modelo de cámara: Status</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h31"><span class="n">11.2</span><span>Modelo de cámara: Pulse</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h32"><span class="n">11.3</span><span>Modelo de cámara: Reaction FuSa</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h33"><span class="n">11.4</span><span>Modelo de cámara: Fault Injection (PassthroughMode)</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h34"><span class="n">11.5</span><span>Modelo de cámara: Frame Analysis Worker</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h35"><span class="n">11.6</span><span>Canal: Status</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h36"><span class="n">11.7</span><span>Canal: I2C Transaction</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h37"><span class="n">11.8</span><span>I2C worker: registro de mediciones</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h38"><span class="n">11.9</span><span>Canal virtual: Image Display</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h39"><span class="n">11.10</span><span>Canal virtual: Embedded Line Info</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h40"><span class="n">11.11</span><span>Canal virtual: Frame Analysis</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h41"><span class="n">12</span><span>Open bench</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h42"><span class="n">12.1</span><span>Elegir los canales</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h43"><span class="n">12.2</span><span>Cockpit: la pared de cámaras</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h44"><span class="n">12.3</span><span>El visor de imagen</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h45"><span class="n">13</span><span>Secuencias de prueba</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h46"><span class="n">13.1</span><span>Escribir una secuencia</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h47"><span class="n">13.2</span><span>Ejecutar una secuencia</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t2"><a href="#h48"><span class="n">13.3</span><span>Resultados</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h49"><span class="n">14</span><span>Camera Flashing</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h50"><span class="n">15</span><span>Atajos de teclado</span><span class="dots"></span><span class="pg">00</span></a></li><li class="t1"><a href="#h51"><span class="n">16</span><span>Solución de problemas</span><span class="dots"></span><span class="pg">00</span></a></li></ol></section><h1 id="h0"><span class="num">1</span>Acerca de este manual</h1>
 <p><span data-vs="app">Vision Studio</span> es el editor de configuraciones de la plataforma de prueba de cámaras. Con él
 creas dos tipos de archivo:</p>
 <ul>
@@ -306,7 +306,7 @@ desactivados hasta que se abre una configuración.</p>
 <p>La ventana tiene seis áreas:</p>
 <ol>
 <li><strong>Barra de herramientas</strong> en la parte superior: el menú <strong>File</strong>, <strong>Save</strong>, <strong>Undo</strong> /
-   <strong>Redo</strong>, <strong>Camera Flashing</strong> y <strong>Start</strong>. A la derecha están el nombre del archivo de la
+   <strong>Redo</strong> y <strong>Start</strong>. A la derecha están el nombre del archivo de la
    configuración abierta, el cambio de tema, el botón <strong>Details</strong> y el botón <strong>Help</strong>
    (<strong>User manual</strong>: este manual en cinco idiomas, abierto en el navegador).</li>
 <li><strong>Árbol de configuración</strong> a la izquierda. Cada parte de la configuración es un nodo. La
@@ -673,8 +673,8 @@ proyecto; los valores predeterminados de la tarjeta FPGA y las configuraciones d
 configuración; y las rutas completas del archivo de bits, del datalogger y de los archivos I2C.
 Las claves de un archivo abierto que <span data-vs="app">Vision Studio</span> no edita se escriben de vuelta sin cambios.</p>
 <h1 id="h28"><span class="num">10</span>Iniciar una ejecución de prueba</h1>
-<p><strong>Start</strong> está junto a <strong>Camera Flashing</strong>. <strong>Validate</strong> (<strong>F5</strong>) está en el menú <strong>File</strong>. Solo está activo mientras hay una configuración de tester
-abierta.</p>
+<p><strong>Start</strong> está en la barra de herramientas y solo está activo mientras hay una configuración de tester abierta.
+<strong>Validate</strong> (<strong>F5</strong>) y <strong>Camera Flashing…</strong> están en el menú <strong>File</strong>.</p>
 <p>Cuando presionas <strong>Start</strong>, <span data-vs="app">Vision Studio</span>:</p>
 <ol>
 <li>espera a que se carguen el proyecto y las carpetas del banco del tester;</li>
@@ -942,9 +942,163 @@ cuatro valores en ese instante. Desmarque la casilla de una señal para ocultar 
 <code><span data-vs="topic">vision</span>.image.saveEL</code>. Frame Analysis consulta <code><span data-vs="topic">vision</span>.measurements.query_measurements</code> por el
 record <code>Frame_Measurement</code>.</p>
 </blockquote>
-<h1 id="h41"><span class="num">12</span>Camera Flashing</h1>
-<p>El botón <strong>Camera Flashing</strong> de la barra de herramientas (junto a <strong>Start</strong>) abre la ventana de
-programación (flashing). Solo está disponible durante una ejecución (después de <strong>Start</strong>). La
+<h1 id="h41"><span class="num">12</span>Open bench</h1>
+<p>Después de <strong>Start</strong>, la barra de herramientas cambia entre tres vistas del banco en ejecución:</p>
+<ul>
+<li><strong>Cockpit</strong>: una pared de cámaras con los canales elegidos y un panel lateral para el canal seleccionado.</li>
+<li><strong>Classic</strong>: el árbol y las páginas de ejecución descritas en <em>Run mode</em>.</li>
+<li><strong>Sequence</strong>: el ejecutor de secuencias de prueba (vea <em>Secuencias de prueba</em>).</li>
+</ul>
+<p>En el siguiente <strong>Start</strong> se usa otra vez la última vista.</p>
+<h2 id="h42"><span class="num">12.1</span>Elegir los canales</h2>
+<p>Justo después de <strong>Start</strong> se abre <em>Which cameras do you want to watch?</em>. Elija hasta 4 canales, de
+cualquier modelo de cámara. La vista previa muestra la distribución: 1 canal llena la pantalla, 2
+quedan lado a lado y 3 o 4 usan una cuadrícula de 2 × 2. <strong>Show channels</strong> envía
+<code><span data-vs="topic">vision</span>.channel.selection</code> <code>{"cameraModel":"…","channels":[…]}</code> por cada modelo de cámara; las
+solicitudes aparecen en la ventana antes de enviarse. <strong>Not now</strong> cierra la ventana sin avisar nada
+al backend. <strong>Remember for this tester</strong> preselecciona los mismos canales en el siguiente Start.
+<strong>Show channels</strong> en el Cockpit abre la ventana otra vez en cualquier momento.</p>
+<figure><div class="shot full"><img src="images/29_open_bench_picker.jpg" alt="Elegir los canales después de Start" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 29</b> · Elegir los canales después de Start</figcaption></figure>
+<blockquote>
+<p><strong>Nota:</strong> Por ahora el backend escribe una sola imagen en vivo. El primer canal se muestra en
+vivo; los otros mosaicos muestran su información de frames y el botón <strong>Show live here</strong>, que
+cambia la imagen en vivo a ese canal (<code><span data-vs="topic">vision</span>.show.imageDisplay</code>).</p>
+</blockquote>
+<h2 id="h43"><span class="num">12.2</span>Cockpit: la pared de cámaras</h2>
+<p>Cada mosaico muestra la imagen del canal y, debajo, su información de frames (estado, tamaño, tasa
+de bits, frames perdidos), con los fps arriba. Haga clic en un mosaico para seleccionarlo: el panel
+lateral controla entonces ese canal:</p>
+<ul>
+<li><strong>Connect</strong>, <strong>Open viewer</strong> y <strong>All controls</strong> (cambia a Classic, en la página Status del canal);</li>
+<li><strong>Camera power</strong> encendido/apagado, con voltaje y corriente, medidos otra vez cada 10 segundos si está marcado;</li>
+<li><strong>First valid frame</strong> con <strong>Measure</strong>;</li>
+<li><strong>I2C</strong>: Read o Write con dirección del esclavo, modo de registro, número de bytes y datos
+  (<code><span data-vs="topic">vision</span>.channel.sendI2C</code>), con la respuesta debajo.</li>
+</ul>
+<figure><div class="shot full"><img src="images/30_open_bench_cockpit.jpg" alt="La pared de cámaras con el panel lateral" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 30</b> · La pared de cámaras con el panel lateral</figcaption></figure>
+<h2 id="h44"><span class="num">12.3</span>El visor de imagen</h2>
+<p>Haga doble clic en un mosaico (o <strong>Open viewer</strong>) para ver el canal en tamaño completo. Las
+herramientas de la izquierda hacen zoom, desplazan, ajustan y muestran el píxel bajo el cursor;
+<strong>Thirds grid</strong>, <strong>Clipping</strong> y <strong>Focus peaking</strong> ponen guías sobre la imagen. A la derecha: el
+histograma, <em>Live quality</em> (exposición, contraste, píxeles saturados y empastados, nitidez, revisión
+de imagen congelada) y <strong>Save image</strong> / <strong>Save RAW</strong> (<code><span data-vs="topic">vision</span>.channel.frameGrab</code>, en la carpeta
+definida en la página Image Display del canal). <strong>Camera wall</strong> regresa a la pared.</p>
+<figure><div class="shot full"><img src="images/31_open_bench_viewer.jpg" alt="El visor de imagen" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 31</b> · El visor de imagen</figcaption></figure>
+<h1 id="h45"><span class="num">13</span>Secuencias de prueba</h1>
+<p>Una secuencia de prueba es una lista de pasos que <span data-vs="app">Vision Studio</span> ejecuta solo en el tester en
+ejecución: energía, conexión, medición, stream, I2C, embedded line, inyección de fallas, revisiones
+FuSa, programación de la cámara, captura de imágenes y revisiones del operador. Cada resultado se
+revisa contra límites, y la ejecución termina con un veredicto y un archivo de resultados. Las
+secuencias son archivos <code>&lt;sequenceId&gt;_v&lt;version&gt;.sequence.json</code> en la carpeta de secuencias
+(<code>[app] sequence_dir</code>); el Config Manager las comparte como proyectos y testers.</p>
+<h2 id="h46"><span class="num">13.1</span>Escribir una secuencia</h2>
+<p><strong>New Sequence</strong> en la pantalla de inicio (o <strong>File › New › Sequence</strong>) pregunta para qué tester es
+la secuencia y empieza con una prueba rápida del primer canal: encender, esperar, voltaje y
+corriente, conectar, stream de 5 s, leer el ID del sensor, una revisión de imagen, capturar una
+imagen y, como limpieza, apagar. <strong>Open Sequence…</strong> y los archivos de la pantalla de inicio abren
+una existente.</p>
+<figure><div class="shot full"><img src="images/32_sequence_editor.jpg" alt="El editor de secuencias" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 32</b> · El editor de secuencias</figcaption></figure>
+<ul>
+<li><strong>Steps</strong> a la izquierda corren en orden; los pasos de <strong>Cleanup – always runs</strong> corren al final,
+  también después de una falla o <strong>Abort</strong>. Arrastre un paso para moverlo, o use las flechas
+  (<strong>Alt+↑/↓</strong>). Los botones sobre el paso lo duplican, eliminan o desactivan (<strong>On</strong>).</li>
+<li><strong>Add</strong> agrega un paso después del seleccionado. Elija su tipo:</li>
+</ul>
+<figure><div class="shot"><img src="images/33_sequence_add_step.jpg" alt="Agregar un paso" loading="lazy"></div><figcaption><b>Figura 33</b> · Agregar un paso</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>Tipo de paso</th>
+<th>Qué hace</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hardware control</td>
+<td>enciende/apaga, conecta, mide voltaje y corriente, primer frame válido</td>
+</tr>
+<tr>
+<td>Frame analysis</td>
+<td>escucha la información de frames un tiempo: fps, tamaño, tasa de bits, frames perdidos</td>
+</tr>
+<tr>
+<td>I2C transaction</td>
+<td>una lectura o escritura I2C; revisa los bytes leídos</td>
+</tr>
+<tr>
+<td>I2C monitoring</td>
+<td>inicia o detiene el monitoreo, o revisa las filas registradas durante el paso</td>
+</tr>
+<tr>
+<td>Embedded line</td>
+<td>lee un elemento de la embedded line, o guarda líneas</td>
+</tr>
+<tr>
+<td>Fault injection</td>
+<td>enciende o apaga una falla de Passthrough</td>
+</tr>
+<tr>
+<td>FuSa check</td>
+<td>ejecuta una regla de análisis de reacción del proyecto</td>
+</tr>
+<tr>
+<td>Camera flashing</td>
+<td>SerDes, boot loader, borrado y firmware, en este orden</td>
+</tr>
+<tr>
+<td>Snap image / Show image</td>
+<td>guarda BMP / RAW, o muestra un canal virtual en vivo</td>
+</tr>
+<tr>
+<td>Operator check</td>
+<td>una pregunta que el operador responde con Pass o Fail</td>
+</tr>
+<tr>
+<td>Wait</td>
+<td>espera algunos milisegundos</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>What it does</strong> contiene los parámetros del paso. Los modelos de cámara, canales, fallas y
+  reglas se eligen del tester (<strong>Check against tester</strong> arriba).</li>
+<li><strong>Expected results</strong>: para cada resultado una condición (<strong>between</strong>, <strong>at least</strong>, <strong>at most</strong>,
+  <strong>equals</strong>) y sus valores. Un resultado sin condición se mide, se muestra y se guarda de todos modos.</li>
+<li><strong>If it fails, and details</strong>: <strong>On failure</strong> (continuar o detener la secuencia), <strong>Retries</strong>,
+  <strong>Timeout (ms)</strong>, <strong>Requirement ID</strong> y <strong>Step ID</strong>.</li>
+<li><strong>Settings</strong>: ID, título y versión de la secuencia (también forman el nombre del archivo), el
+  tester y qué hace por omisión un paso que falla. <strong>Variables</strong>: nombres como <code>cam</code> y <code>ch</code>, usados
+  como <code>${cam}</code> en los pasos.</li>
+</ul>
+<p>La etiqueta de arriba muestra <strong>Ready to run</strong> o el número de problemas; los problemas aparecen
+debajo de los pasos y llevan a su paso. <strong>Ctrl+Z</strong> / <strong>Ctrl+Y</strong> deshacen y rehacen, <strong>Ctrl+S</strong> guarda en
+la carpeta de secuencias.</p>
+<h2 id="h47"><span class="num">13.2</span>Ejecutar una secuencia</h2>
+<p>Abra el tester, presione <strong>Start</strong> y elija <strong>Sequence</strong>. <strong>Open…</strong> muestra la carpeta de
+secuencias (<strong>Browse…</strong> para otro archivo). Primero el archivo se revisa contra el tester en
+ejecución: un archivo con problemas los lista y no puede correr. <strong>Edit</strong> abre la secuencia en el
+editor, revisada contra el tester en ejecución; al guardar se carga la nueva versión.
+<strong>New sequence for this tester</strong> empieza con la prueba rápida.</p>
+<p><strong>Run</strong> la inicia. Cada paso muestra su tiempo y se pone verde (pasó), rojo (falló) o gris
+(omitido). Mientras corre una secuencia, el cambio de vista y <strong>Stop</strong> la esperan: <strong>Pause</strong> se
+detiene antes del siguiente paso, <strong>Abort</strong> detiene el actual (los pasos de limpieza sí corren).
+Una revisión del operador muestra su pregunta con la imagen en vivo del canal; responda con <strong>Pass</strong>
+o <strong>Fail</strong>, o con las teclas <strong>P</strong> y <strong>F</strong>. Sin respuesta a tiempo, el paso se omite.</p>
+<figure><div class="shot full"><img src="images/34_sequence_prompt.jpg" alt="Una revisión del operador durante una ejecución" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 34</b> · Una revisión del operador durante una ejecución</figcaption></figure>
+<h2 id="h48"><span class="num">13.3</span>Resultados</h2>
+<p>Al final la barra muestra el veredicto (<strong>Passed</strong>, <strong>Failed</strong>, <strong>Error</strong> cuando un paso no pudo
+correr, o <strong>Aborted</strong>) y los conteos. Haga clic en un paso para ver su mensaje y cada medición con
+su límite y <strong>OK</strong> / <strong>NOK</strong>. <strong>Save result</strong> guarda <code>&lt;sequenceId&gt;_&lt;yyyymmdd_hhmmss&gt;_result.json</code> con
+cada paso, sus mediciones, límites y tiempos. <strong>Run again</strong> la repite.</p>
+<figure><div class="shot full"><img src="images/35_sequence_result.jpg" alt="Una ejecución terminada: el paso que falló se explica" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figura 35</b> · Una ejecución terminada: el paso que falló se explica</figcaption></figure>
+<blockquote>
+<p><strong>Nota:</strong> Una falla que la secuencia encendió y no volvió a apagar se apaga después de los pasos
+de limpieza, como un paso extra <em>Switch off fault …</em>. Un firmware que se está escribiendo nunca se
+interrumpe: Abort espera a que termine. El formato completo del archivo está en <code>docs/sequences.md</code>.</p>
+</blockquote>
+<h1 id="h49"><span class="num">14</span>Camera Flashing</h1>
+<p><strong>File › Camera Flashing…</strong> abre la ventana de programación (flashing). Solo está disponible durante una
+ejecución (después de <strong>Start</strong>) y sin una secuencia corriendo; una secuencia también puede programar (tipo de paso <em>Camera flashing</em>). La
 ventana es modal: el editor de atrás no se puede usar hasta cerrarla (<strong>×</strong> o <strong>Esc</strong>).</p>
 <ol>
 <li><strong>SERDES Initialization.</strong> <em>Select Camera Model (Board Name)</em> lista los modelos de cámara del
@@ -970,7 +1124,7 @@ PC del backend. En modo web un navegador no puede dar la ruta de un archivo: esc
 completa. Las rutas se recuerdan para la próxima vez. Cerrar la ventana durante la programación
 del firmware pide confirmación; el backend sigue programando.</p>
 </blockquote>
-<h1 id="h42"><span class="num">13</span>Atajos de teclado</h1>
+<h1 id="h50"><span class="num">15</span>Atajos de teclado</h1>
 <p>En macOS usa <strong>Cmd</strong> en lugar de <strong>Ctrl</strong>.</p>
 <table>
 <thead>
@@ -1026,7 +1180,7 @@ del firmware pide confirmación; el backend sigue programando.</p>
 </tr>
 </tbody>
 </table>
-<h1 id="h43"><span class="num">14</span>Solución de problemas</h1>
+<h1 id="h51"><span class="num">16</span>Solución de problemas</h1>
 <table>
 <thead>
 <tr>

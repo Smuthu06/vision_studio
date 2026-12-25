@@ -1908,6 +1908,7 @@ function Studio() {
             { label: "Info", icon: "info", hint: later, disabled: true, onSelect: () => {} },
             { label: "Support", icon: "lifebuoy", hint: later, disabled: true, onSelect: () => {} },
             { label: "Getting started video", icon: "flag", hint: "Make a project and a tester, then run", onSelect: () => openUserManual("video") },
+            { label: "Test sequence video", icon: "flag", hint: "Write a sequence, run it on the bench", onSelect: () => openUserManual("sequenceVideo") },
           ] });
         }}>
           <Icon name="help" />

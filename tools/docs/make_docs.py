@@ -1,8 +1,9 @@
-"""Generates the user manuals and the getting-started video from the program you built.
+"""Generates the user manuals and the documentation videos from the program you built.
 
     python tools/docs/make_docs.py                       # the exe in release\\<name>\\, everything
     python tools/docs/make_docs.py --exe D:\\CTP\\CTP_UI.exe
     python tools/docs/make_docs.py --skip-video          # manuals only
+    python tools/docs/make_docs.py --skip-manual --videos sequence   # one video only
     python tools/docs/make_docs.py --langs en de         # some languages
 
 What it does:
@@ -12,10 +13,11 @@ What it does:
   2. takes the manual's screenshots from it (docs/user manual/source/screenshots.py);
   3. builds the manuals (HTML + PDF, 5 languages) with your name, exe name and topic in the text
      (docs/user manual/source/build.py);
-  4. records the getting-started video (tools/docs/getting_started.py): create a project and a
-     tester, Start, run the test; one MP4 with 5 subtitle tracks + a player page with a language menu;
+  4. records the videos, each one MP4 with 5 subtitle tracks + a player page with a language menu:
+     getting started (tools/docs/getting_started.py): create a project and a tester, Start, run;
+     test sequences (tools/docs/sequence_video.py): write a sequence, run it, fix a limit, save the result;
   5. puts everything in the exe's manual\\ folder (what Help > User manual and Help > Getting
-     started video open). A rebuild with build-windows.bat keeps a generated manual folder.
+     started video and Help > Test sequence video open). A rebuild with build-windows.bat keeps a generated manual folder.
 
 Needs: Python 3.10+, the packages in tools/docs/requirements.txt (+ `python -m playwright install
 chromium` – or none: your installed Chrome or Edge is used, see VS_BROWSER in docs/user manual/source/pw_browser.py), and
@@ -37,6 +39,7 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+VIDEOS = {"getting_started": "getting_started.py", "sequence": "sequence_video.py"}   # name: script (tools/docs)
 ROOT = HERE.parents[1]
 MANUAL_SRC = ROOT / "docs" / "user manual" / "source"
 LANGS = ["en", "zh-CN", "de", "pt-BR", "es-MX"]
@@ -127,6 +130,7 @@ def write_bench(work: Path, topic: str, nats_port: int, web_port: int) -> Path:
     shutil.copytree(HERE / "bench", bench)
     shutil.copy2(ROOT / "config" / "ui_config.json", bench / "ui_config.json")
     (bench / "grabs").mkdir()
+    (bench / "configurations" / "sequence_configuration").mkdir(exist_ok=True)
     ini = bench / "make_docs.ini"
     ini.write_text(f"""[app]
 mode = web
@@ -191,6 +195,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, help="output folder (default: <exe folder>\\manual)")
     ap.add_argument("--langs", nargs="+", default=LANGS, choices=LANGS)
     ap.add_argument("--skip-video", action="store_true")
+    ap.add_argument("--videos", nargs="+", default=list(VIDEOS), choices=list(VIDEOS), help="which videos to record (default: all)")
     ap.add_argument("--skip-manual", action="store_true")
     ap.add_argument("--skip-pdf", action="store_true", help="HTML manuals only")
     ap.add_argument("--keep", action="store_true", help="keep the temporary bench and screenshots")
@@ -233,8 +238,9 @@ def main() -> None:
 
         video_dir = out / "video"
         if not a.skip_video:
-            say("getting-started video")
-            run([sys.executable, HERE / "getting_started.py", url, work / "video", brand["name"], *a.langs], env)
+            for v in a.videos:   # in this order: the sequence video uses the bench as the getting-started video left it
+                say(f"{v} video")
+                run([sys.executable, HERE / VIDEOS[v], url, work / "video", brand["name"], *a.langs], env)
 
         say("installing into " + str(out))
         out.mkdir(parents=True, exist_ok=True)
@@ -244,8 +250,9 @@ def main() -> None:
                      "--name", brand["name"], "--subtitle", brand["subtitle"], "--exe", stem, "--topic", topic, "--native-shots"]
             if logo:
                 build += ["--icon", logo]
-            if not a.skip_video or (video_dir / "getting_started.html").is_file():
-                build.append("--video")
+            have = [v for v in VIDEOS if (not a.skip_video and v in a.videos) or (video_dir / f"{v}.html").is_file()]
+            if have:
+                build += ["--video", *have]
             if a.skip_pdf:
                 build.append("--html")
             # images missing from this run (e.g. a language subset) come from the repository's set
@@ -254,10 +261,11 @@ def main() -> None:
                     shutil.copy2(f, shots / f.name)
             say("building the manuals")
             run(build, env)
-        if not a.skip_video:
-            if video_dir.exists():
-                shutil.rmtree(video_dir)
-            shutil.copytree(work / "video", video_dir)
+        if not a.skip_video:   # replaces only the videos recorded now
+            video_dir.mkdir(parents=True, exist_ok=True)
+            for f in (work / "video").iterdir():
+                if f.is_file():
+                    shutil.copy2(f, video_dir / f.name)
         (out / "GENERATED.txt").write_text(
             f"Generated by tools/docs/make_docs.py on {datetime.datetime.now():%Y-%m-%d %H:%M}\n"
             f"from {exe}\nname {brand['name']}, exe {stem}, topic {topic}\n"

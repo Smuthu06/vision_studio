@@ -30,9 +30,21 @@ pub fn file_name(code: &str) -> Option<&'static str> {
     MANUALS.iter().find(|(c, _)| *c == code).map(|(_, f)| *f)
 }
 
-/// Help › Getting started: the video made by tools/docs/make_docs.py, in `<manual_dir>/video/`.
+/// Help › Getting started video: made by tools/docs/make_docs.py, in `<manual_dir>/video/`.
 pub const VIDEO: &str = "video";
 pub const VIDEO_PAGE: &str = "video/getting_started.html";
+/// Help › Test sequence video (tools/docs/sequence_video.py), next to it.
+pub const SEQUENCE_VIDEO: &str = "sequenceVideo";
+pub const SEQUENCE_VIDEO_PAGE: &str = "video/sequence.html";
+
+/// The player page and the name of the video for a Help code, or None for a manual.
+fn video(code: &str) -> Option<(&'static str, &'static str)> {
+    match code {
+        VIDEO => Some((VIDEO_PAGE, "getting-started video")),
+        SEQUENCE_VIDEO => Some((SEQUENCE_VIDEO_PAGE, "test-sequence video")),
+        _ => None,
+    }
+}
 
 /// The token in each HTML manual that the program's values replace (see docs/user manual/source/build.py).
 pub const FILL_TOKEN: &str = "/*VS_BRANDING*/null";
@@ -70,10 +82,10 @@ impl Manuals {
 
     /// Path of the manual for `code` (the HTML manual, else the PDF), or a message for the user.
     pub fn path(&self, code: &str) -> Result<PathBuf, String> {
-        if code == VIDEO {
-            let page = self.dir.join(VIDEO_PAGE);
+        if let Some((page, what)) = video(code) {
+            let page = self.dir.join(page);
             return if page.is_file() { Ok(page) } else {
-                Err(format!("The getting-started video is not in {} yet. It is made from your program by tools\\make_docs.bat \
+                Err(format!("The {what} is not in {} yet. It is made from your program by tools\\make_docs.bat \
                     (tools/docs/make_docs.py) – see the README.", self.dir.join(VIDEO).display()))
             };
         }
@@ -122,7 +134,7 @@ impl Manuals {
                 None => *port.insert(self.start_server()?),
             }
         };
-        let page = if code == VIDEO { VIDEO_PAGE } else { code };
+        let page = video(code).map_or(code, |(page, _)| page);
         open::that_detached(format!("http://127.0.0.1:{port}/manual/{page}"))
             .map_err(|e| format!("Could not open the default browser: {e}"))
     }
@@ -156,11 +168,11 @@ impl Manuals {
     /// `range`: the request's Range header (the video player seeks with it).
     pub fn response(&self, rest: &str, head_only: bool, range: Option<&str>) -> Response<std::io::Cursor<Vec<u8>>> {
         let body = |b: Vec<u8>| if head_only { Vec::new() } else { b };
-        if rest == VIDEO {
-            return match self.path(VIDEO) {
+        if let Some((page, _)) = video(rest) {
+            return match self.path(rest) {
                 // relative to …/manual/video → …/manual/video/getting_started.html (desktop and web alike)
                 Ok(_) => Response::from_data(Vec::new()).with_status_code(StatusCode(302))
-                    .with_header(header("Location", VIDEO_PAGE)),
+                    .with_header(header("Location", page)),
                 Err(msg) => missing_page(&msg, head_only),
             };
         }
@@ -298,6 +310,11 @@ mod tests {
         let r = m.response(VIDEO, false, None);
         assert_eq!(r.status_code(), StatusCode(302));
         assert_eq!(m.response(VIDEO_PAGE, false, None).status_code(), StatusCode(200));
+        assert_eq!(m.response(VIDEO, false, None).status_code(), StatusCode(302));
+        assert_eq!(m.response(SEQUENCE_VIDEO, false, None).status_code(), StatusCode(404), "not made yet: a page that says so");
+        std::fs::write(dir.join(SEQUENCE_VIDEO_PAGE), "<video>").unwrap();
+        assert_eq!(m.response(SEQUENCE_VIDEO, false, None).status_code(), StatusCode(302));
+        assert!(m.path(SEQUENCE_VIDEO).unwrap().ends_with("sequence.html"));
         let full = m.response("video/getting_started.mp4", false, None);
         assert_eq!((full.status_code(), full.data_length()), (StatusCode(200), Some(10)));
         let part = m.response("video/getting_started.mp4", false, Some("bytes=2-5"));

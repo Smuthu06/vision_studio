@@ -376,7 +376,7 @@ HTML_SCRIPT = """
 # installation; its values replace the defaults in the text, and are what the program may update.
 BRAND = {"name": DEFAULT_NAME, "subtitle": DEFAULT_SUBTITLE, "exe": DEFAULT_EXE, "topic": DEFAULT_TOPIC}
 NATIVE_SHOTS = False   # screenshots taken from the branded program: no overlays needed
-VIDEO = False          # a getting-started video sits next to the manuals (video/getting_started.html)
+VIDEOS: list[str] = []   # videos next to the manuals: video/<name>.html (getting_started, sequence)
 
 
 def brand_md(text: str) -> str:
@@ -476,11 +476,14 @@ def build_html(lang: str, cache: dict, fonts: str) -> Path:
     parts.append(htm[pos:])
     body = "".join(p if p.startswith('<figure><div class="shot') else mark_text(p) for p in parts)
     body = re.sub(r'<span class="marker">@@h\d+@@</span>', "", body)
-    video = ""
-    if VIDEO:
-        vlabel = {"en": "Getting started video", "de": "Video: Erste Schritte", "pt-BR": "Vídeo: primeiros passos",
-                  "es-MX": "Video: primeros pasos", "zh-CN": "入门视频"}.get(lang, "Getting started video")
-        video = f'<a class="vs-video" href="video/getting_started.html?lang={lang}">&#9654; {vlabel}</a>'
+    labels = {
+        "getting_started": {"en": "Getting started video", "de": "Video: Erste Schritte", "pt-BR": "Vídeo: primeiros passos",
+                            "es-MX": "Video: primeros pasos", "zh-CN": "入门视频"},
+        "sequence": {"en": "Test sequence video", "de": "Video: Testsequenzen", "pt-BR": "Vídeo: sequências de teste",
+                     "es-MX": "Video: secuencias de prueba", "zh-CN": "测试序列视频"},
+    }
+    video = "".join(f'<a class="vs-video" href="video/{v}.html?lang={lang}">&#9654; {labels[v].get(lang, labels[v]["en"])}</a>'
+                    for v in VIDEOS if v in labels)
     cover = (f'<div class="cover"><div>{logo_tag(icon_uri)}'
              f'<h1>{mark_text(html.escape(meta["title"]))}</h1><h2>{mark_text(html.escape(meta["subtitle"]))}</h2>'
              f'<div class="rule"></div><div class="desc">{mark_text(html.escape(meta["description"]))}</div></div>'
@@ -505,7 +508,7 @@ def build_html(lang: str, cache: dict, fonts: str) -> Path:
 
 
 def main() -> None:
-    global FONTS, IMAGES, OUT_DIR, HTML_DIR, ICON, NATIVE_SHOTS, VIDEO
+    global FONTS, IMAGES, OUT_DIR, HTML_DIR, ICON, NATIVE_SHOTS, VIDEOS
     import argparse
     ap = argparse.ArgumentParser(description="Builds the user manuals (PDF + HTML).")
     ap.add_argument("langs", nargs="*", help=f"languages (default: all: {' '.join(LANGS)})")
@@ -519,7 +522,8 @@ def main() -> None:
     ap.add_argument("--exe", help="program file name without .exe (also the INI's name)")
     ap.add_argument("--topic", help="NATS topic prefix (INI [Topic Name] topic)")
     ap.add_argument("--native-shots", action="store_true", help="the screenshots already show this branding: no overlays")
-    ap.add_argument("--video", action="store_true", help="link the getting-started video (video/getting_started.html)")
+    ap.add_argument("--video", nargs="*", default=None, metavar="NAME",
+                    help="link the videos video/<NAME>.html (getting_started, sequence); no name: getting_started")
     a = ap.parse_args()
     if a.images:
         IMAGES = a.images.resolve()
@@ -533,7 +537,8 @@ def main() -> None:
     for k in ("name", "subtitle", "exe", "topic"):
         if getattr(a, k) is not None:
             BRAND[k] = getattr(a, k)
-    NATIVE_SHOTS, VIDEO = a.native_shots, a.video
+    NATIVE_SHOTS = a.native_shots
+    VIDEOS = [] if a.video is None else (a.video or ["getting_started"])
     html_only = a.html
     langs = a.langs or LANGS
     if unknown := [l for l in langs if l not in LANGS]:
