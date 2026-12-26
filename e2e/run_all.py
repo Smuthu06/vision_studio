@@ -243,6 +243,23 @@ def assistant() -> None:
     py("e2e/assistant.py", serve(b), SHOTS)
 
 
+def i2c_assistant() -> None:
+    step("I2C Assistant (F2, second tab): chips from the tester, answers, live read")
+    port = free_port()
+    b = bench("i2c-assistant", fixtures=True, ini_edit=lambda ini: ini.replace("url = nats://127.0.0.1:4222", f"url = nats://127.0.0.1:{port}"))
+    tdir = b / "configurations" / "tester_configuration"
+    tdir.mkdir(parents=True, exist_ok=True)
+    text = (ROOT / "e2e" / "fixtures" / "backend" / "Backend_Bench_v1.0.0.json").read_text(encoding="utf-8")
+    (tdir / "Backend_Bench_v1.0.0.json").write_text(text, encoding="utf-8")
+    # the chips come from the tester's project, as for Save: a second project with other chips
+    chips = lambda t: t.replace("SER_IC_PART_A", "MAX96717").replace("DES_IC_PART_B", "MAX96716A").replace('"sample"', '"serdes"')
+    (tdir / "Serdes_Bench_v1.0.0.json").write_text(chips(text.replace("Backend_Bench", "Serdes_Bench")), encoding="utf-8")
+    pdir = b / "configurations" / "project_configuration"
+    (pdir / "serdes_v1.0.0.json").write_text(chips((pdir / "sample_v1.0.0.json").read_text(encoding="utf-8")), encoding="utf-8")
+    fake_nats(port, WORK / "nats-i2c-assistant", WORK / "fake-nats-i2c-assistant.log")
+    py("e2e/i2c_assistant.py", serve(b), b, SHOTS)
+
+
 def web_exit() -> None:
     step("web mode exits when the last browser tab is closed ([web] exit_when_closed)")
     port = free_port()
@@ -323,7 +340,7 @@ def robot_suites():
 
 
 SUITES = {"flow": static_web, "project_folder": project_folder, "bench_settings": bench_settings,
-          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic, "branding": branding, "assistant": assistant, "web_exit": web_exit, "cm": config_manager,
+          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic, "branding": branding, "assistant": assistant, "i2c_assistant": i2c_assistant, "web_exit": web_exit, "cm": config_manager,
           "robot": robot_suites}
 
 

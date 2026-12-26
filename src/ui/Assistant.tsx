@@ -1,5 +1,6 @@
 /**
- * Help Assistant (F2): type a question, get step-by-step instructions from the knowledge base
+ * Help Assistant (F2), two tabs: UI Assistant (this file) and I2C Assistant (I2cAssistant.tsx).
+ * UI Assistant: type a question, get step-by-step instructions from the knowledge base
  * (core/assistant.ts) – no AI, nothing leaves the PC. "Show me" selects the node / opens the page
  * or window a step is about and highlights the control.
  */
@@ -8,7 +9,11 @@ import {
   byCategory, didYouMean, fill, search, suggestions,
   type AssistContext, type AssistEntry, type AssistGo, type Kb,
 } from "../core/assistant";
+import { storage } from "../platform";
+import { I2cAssistant, type I2cAssistantProps } from "./I2cAssistant";
 import { Icon } from "./icons";
+
+const TAB_KEY = "vision-studio.assistant.tab";
 
 export interface KbSource {
   /** the bench's knowledge base file ([app] assistant_kb), if any */
@@ -27,6 +32,7 @@ interface Props {
   /** carries out a step's "go"; returns why it can't (e.g. "Open a tester first"), or null */
   onGo: (go: AssistGo) => string | null;
   onClose: () => void;
+  i2c: I2cAssistantProps;
 }
 
 /** **bold** and `code` in knowledge base texts (no HTML). */
@@ -61,7 +67,9 @@ export function highlightControl(label: string, contentFirst: boolean): boolean 
   return false;
 }
 
-export function Assistant({ kb, source, ctx, topic, app, onGo, onClose }: Props) {
+export function Assistant({ kb, source, ctx, topic, app, onGo, onClose, i2c }: Props) {
+  const [tab, setTabState] = useState<"ui" | "i2c">(() => (storage.get(TAB_KEY) === "i2c" ? "i2c" : "ui"));
+  const setTab = (t: "ui" | "i2c") => { setTabState(t); storage.set(TAB_KEY, t); };
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [back, setBack] = useState<string[]>([]);
@@ -69,7 +77,7 @@ export function Assistant({ kb, source, ctx, topic, app, onGo, onClose }: Props)
   const [browse, setBrowse] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [top, setTop] = useState<number | undefined>(undefined);
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => { if (tab === "ui") inputRef.current?.focus(); }, [tab]);
   // just below the toolbar, whatever its height (branding)
   useLayoutEffect(() => {
     const place = () => setTop(document.querySelector("header.toolbar")?.getBoundingClientRect().bottom);
@@ -128,6 +136,18 @@ export function Assistant({ kb, source, ctx, topic, app, onGo, onClose }: Props)
         <span className="spacer" />
         <button className="icon-btn" onClick={onClose} title="Close (F2)" aria-label="Close the assistant"><Icon name="x" size={15} /></button>
       </div>
+      <div className="assist-tabs" role="tablist" aria-label="Assistant"
+        onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { const t = tab === "ui" ? "i2c" : "ui"; setTab(t); (e.currentTarget.querySelector(`#assist-tab-${t}`) as HTMLElement)?.focus(); } }}>
+        {(["ui", "i2c"] as const).map((k) => (
+          <button key={k} type="button" role="tab" id={`assist-tab-${k}`} aria-selected={tab === k} aria-controls={`assist-pane-${k}`} tabIndex={tab === k ? 0 : -1} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+            {k === "ui" ? "UI Assistant" : "I2C Assistant"}</button>
+        ))}
+      </div>
+      <div className="assist-pane" role="tabpanel" id="assist-pane-i2c" aria-labelledby="assist-tab-i2c" hidden={tab !== "i2c"}
+        onKeyDown={(e) => { if (e.key === "Escape") { onClose(); e.stopPropagation(); } }}>
+        <I2cAssistant {...i2c} active={tab === "i2c"} />
+      </div>
+      <div className="assist-pane" role="tabpanel" id="assist-pane-ui" aria-labelledby="assist-tab-ui" hidden={tab !== "ui"}>
       <div className="assist-search">
         <Icon name="search" size={15} />
         <input ref={inputRef} value={query} placeholder="Ask, e.g. how do I read a register?" aria-label="Question"
@@ -219,6 +239,7 @@ export function Assistant({ kb, source, ctx, topic, app, onGo, onClose }: Props)
         {kb.entries.length} answers · built in{source.custom ? ` + ${source.custom} from your team's file` : ""}
         {source.warnings.length > 0 && <span className="assist-warn"> · {source.warnings.length} entr{source.warnings.length === 1 ? "y" : "ies"} skipped (hover)</span>}
         <span className="muted"> · offline, no AI</span>
+      </div>
       </div>
     </aside>
   );

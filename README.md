@@ -763,6 +763,8 @@ Other features:
 
 ### Assistant (F2): how-to answers, no AI
 
+The panel has two tabs: **UI Assistant**, described here, and **I2C Assistant** (next section).
+
 **Help › Assistant**, the speech-bubble button in the toolbar, or **F2** opens a panel on the
 right. Type a question ("how do I read a register", "1st frame time", "flash firmware") and press
 Enter. The answer has numbered steps; **Show me** selects the node in the tree, opens the Run page
@@ -816,6 +818,29 @@ and `highlight` is the text or label of the control to flash. In texts, `**bold*
 work, `%s.channel.connect` shows the subject with this installation's topic, and `{app}` is the
 program's name.
 
+### I2C Assistant (F2, second tab): chip registers, no AI
+
+Ask what a register does instead of searching the PDFs: "what is the 0x30 register in the serializer",
+"link lock status", "GPIO_FWD_CDLY", "set link A to 3Gbps". The answer shows the bits with their reset
+value, what each value means, and the PDF page.
+
+* **Chips:** serializer, deserializer and imager are filled in from the open tester or project, per camera
+  model. The serializer is the camera's own; the serializer of a PassthroughMode board sends on to the ECU
+  and is another chip. Without a tester, or to look at another chip, use the dropdowns. Your choice is kept
+  on this PC only and never changes the tester.
+* **Similar names:** when the tester says MAX96717 and the database has MAX96717F, that one is shown with a
+  note to check the variant.
+* **Decode a value:** add it to the question, e.g. `0x13 = 0x18 in the serializer`.
+* **Read live value** (after Start) reads one byte over `vision.channel.sendI2C` and decodes it. Enter the
+  slave address yourself: chips have several, and nothing is guessed. The panel never writes to a chip.
+* **Database:** `[app] register_db` in the INI (default `i2c_registers.sqlite` next to it; a shared network
+  path gives every PC the same chips). Make and update it from datasheet PDFs with
+  [tools/i2c_db](tools/i2c_db/README.md):
+
+```
+python tools/i2c_db/i2c_db.py <PDF or folder> --db <folder of the INI>/i2c_registers.sqlite
+```
+
 ## Project layout
 
 ```
@@ -825,6 +850,7 @@ src/core/        schema.ts (field specs, parsing, value checks)
                  docs.ts   (input documentation for the Details pane)
                  catalog.ts (Settings lists: defaults, cascades, validation, renames)
 src/state/       store.ts  (document state, undo/redo)
+tools/i2c_db/    datasheet PDFs → the I2C Assistant's register database (Python)
 src/ui/          Tree, Editor (+ section registry), Settings, DetailsPane, fields/DataTable, Panels, overlays, icons
 src/platform.ts  web ⇄ desktop file I/O abstraction
 src-tauri/       native shell (Rust): INI config (config.rs), web-mode server (web.rs),

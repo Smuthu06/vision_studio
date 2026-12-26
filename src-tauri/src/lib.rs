@@ -16,6 +16,7 @@ mod manual;
 mod nats;
 mod snap_env;
 mod projects;
+mod register_db;
 mod shm;
 mod ui_config;
 mod web;
@@ -39,6 +40,15 @@ fn ui_config_load(store: State<'_, Arc<Store>>) -> UiConfigFile {
 #[tauri::command]
 fn assistant_kb_load(cfg: State<'_, config::Config>) -> serde_json::Value {
     assistant::load(&cfg.assistant_kb_path())
+}
+
+/// The I2C Assistant's register database ([app] register_db): the chips, or one chip's registers.
+#[tauri::command(async)]
+fn register_db_load(cfg: State<'_, config::Config>, device: Option<String>) -> Result<serde_json::Value, String> {
+    match device {
+        Some(d) => register_db::device(&cfg.register_db_path(), &d),
+        None => Ok(register_db::devices(&cfg.register_db_path())),
+    }
 }
 
 /// Desktop mode: save ui_config.json if it is unchanged since `base_modified`.
@@ -173,7 +183,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, assistant_kb_load, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, shm_read, branding_info, cm_call])
+        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, assistant_kb_load, register_db_load, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, shm_read, branding_info, cm_call])
         .setup(move |app| {
             let mut extra = Vec::new();
             if let Ok(d) = app.path().app_config_dir() { extra.push(d); }
@@ -298,7 +308,7 @@ fn start_web_mode(app: &mut App, cfg: &Config, brand: &Branding) -> tauri::Resul
     let nats = app.state::<Arc<nats::Nats>>().inner().clone();
     let manuals = app.state::<Arc<manual::Manuals>>().inner().clone();
     let presence = Arc::new(presence::Presence::default());
-    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone(), app.state::<Arc<cm::ConfigManager>>().inner().clone(), cfg.assistant_kb_path(), presence.clone()) {
+    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone(), app.state::<Arc<cm::ConfigManager>>().inner().clone(), cfg.assistant_kb_path(), cfg.register_db_path(), presence.clone()) {
         let handle = app.handle().clone();
         app.dialog()
             .message(format!("{msg}\n\nChange [web] port in the INI file (or close the program using it) and start {name} again."))

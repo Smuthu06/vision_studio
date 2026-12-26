@@ -5,6 +5,7 @@
  *
  *   GET  /api/ui-config                     the Settings lists (ui_config.json)
  *   GET  /api/assistant-kb                  the bench's Assistant entries ([app] assistant_kb): {path, text | null, error}
+ *   GET  /api/i2c-db[/<chip>]               the I2C Assistant's chips / one chip's registers ([app] register_db; needs Node 22.13 or later)
  *   PUT  /api/ui-config      {text, baseModified}            → 409 when changed meanwhile
  *   GET  /api/files/<kind>                  folder listing  (project, tester, sequence, bitfile, datalogger, i2c)
  *   GET  /api/files/<kind>/<name>           file text
@@ -39,6 +40,7 @@ interface Folder { dir: string; ext: string; writable: boolean }
 const DEFAULTS: Record<string, string> = {
   ui_config: "ui_config.json",
   assistant_kb: "assistant_kb.json",
+  register_db: "i2c_registers.sqlite",
   project_dir: "configurations/project_configuration",
   tester_dir: "configurations/tester_configuration",
   sequence_dir: "configurations/sequence_configuration",
@@ -89,7 +91,38 @@ export function benchConfig(root: string) {
   return {
     nats, ini, base, uiConfig: at(app.ui_config), folders, manualDir, sharedMemory,
     // the bench's Assistant entries; without a built app the repository's starter file
-    assistantKb: fs.existsSync(at(app.assistant_kb)) ? at(app.assistant_kb) : path.join(root, "config", app.assistant_kb) };
+    assistantKb: fs.existsSync(at(app.assistant_kb)) ? at(app.assistant_kb) : path.join(root, "config", app.assistant_kb), registerDb: at(app.register_db) };
+}
+
+/** The I2C Assistant's register database, as src-tauri/src/register_db.rs. */
+async function registerDb(file: string, device: string | null): Promise<unknown> {
+  if (!fs.existsSync(file)) return { path: file, devices: [], error: null, missing: true };
+  const name = "node:sqlite";                       // not in older Node versions: only an error for this request
+  const { DatabaseSync } = await import(/* @vite-ignore */ name) as typeof import("node:sqlite");
+  const db = new DatabaseSync(file, { readOnly: true });
+  type Row = Record<string, string | number | null>;
+  const all = (sql: string, ...x: string[]) => db.prepare(sql).all(...x) as Row[];
+  const list = (s: unknown) => String(s ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+  try {
+    if (device === null) return { path: file, error: null, missing: false, devices: all("select d.*,(select count(*) from register r where r.device=d.device and not reserved) n from device d order by device").map((d) => ({
+      device: d.device, vendor: d.vendor ?? "", role: d.role ?? "", document: d.document ?? "", status: d.status ?? "", regAddrBits: d.reg_addr_bits ?? 8,
+      i2cWrite: list(d.i2c_write_addresses), i2c7bit: list(d.i2c_7bit_addresses), selectedBy: d.address_selected_by ?? "", registers: d.n })) };
+    const fields = new Map<string, unknown[]>();
+    for (const f of all("select * from field where device=? order by space,addr,msb desc", device)) {
+      const k = `${f.space} ${f.addr}`;
+      if (!fields.has(k)) fields.set(k, []);
+      fields.get(k)!.push({ msb: f.msb, lsb: f.lsb, name: f.name ?? "", type: f.type, def: f.default_value, description: f.description ?? "", decode: f.decode ?? "", reserved: f.reserved === 1, review: f.review ?? "" });
+    }
+    const steps = all("select * from recipe_step where recipe_id in (select id from recipe where device=?) order by recipe_id,step", device);
+    return {
+      device,
+      registers: all("select * from register where device=? order by space<>'main',space,addr", device).map((r) => ({ space: r.space, addr: r.addr, hex: r.addr_hex, name: r.name ?? "", reset: r.reset_hex, page: r.page,
+        reserved: r.reserved === 1, block: r.block ?? "", portPaged: r.port_paged === 1, description: r.description ?? "", review: r.review ?? "", fields: fields.get(`${r.space} ${r.addr}`) ?? [] })),
+      recipes: all("select * from recipe where device=? order by id", device).map((r) => ({ name: r.name, when: r.used_when ?? "", conditions: r.conditions ?? "", page: r.page, status: r.status ?? "",
+        steps: steps.filter((s) => s.recipe_id === r.id).map((s) => ({ addr: s.addr_hex, value: s.value_hex, mask: s.mask_hex, note: s.note ?? "" })) })),
+      rules: all("select text,page from rule where device=? order by rowid", device),
+    };
+  } finally { db.close(); }
 }
 
 const validName = (name: string, ext: string) =>
@@ -226,6 +259,10 @@ export function benchApi(root: string): Plugin {
         try { text = fs.readFileSync(f, "utf8").replace(/^\uFEFF/, ""); }
         catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") error = `Cannot read ${f}: ${(e as Error).message}`; }
         return send(res, 200, { path: f, text, error });
+      }
+      if (p === "/api/i2c-db" || p.startsWith("/api/i2c-db/")) {
+        try { return send(res, 200, await registerDb(cfg.registerDb, p.length > 12 ? decodeURIComponent(p.slice(12)) : null)); }
+        catch (e) { return send(res, 500, { error: `Cannot read ${cfg.registerDb}: ${(e as Error).message}` }); }
       }
       if (p === "/api/ui-config") {
         if (req.method === "GET" || req.method === "HEAD") return send(res, 200, fileDto(local));

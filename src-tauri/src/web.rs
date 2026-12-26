@@ -14,7 +14,7 @@ use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 /// Start the server on a background thread. Returns an error message if the
 /// address cannot be bound (e.g. the port is already in use).
 #[allow(clippy::too_many_arguments)]
-pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>, shm_name: String, brand: Arc<crate::branding::Branding>, cm: Arc<crate::cm::ConfigManager>, assistant_kb: std::path::PathBuf,
+pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>, shm_name: String, brand: Arc<crate::branding::Branding>, cm: Arc<crate::cm::ConfigManager>, assistant_kb: std::path::PathBuf, register_db: std::path::PathBuf,
     presence: Arc<crate::presence::Presence>) -> Result<(), String> {
     let addr = if host.contains(':') && !host.starts_with('[') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
     let server = Server::http(&addr).map_err(|e| format!("Could not start the web server on {addr}: {e}"))?;
@@ -31,6 +31,15 @@ pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<St
                 } else if path == "/api/assistant-kb" {
                     // the bench's own Assistant entries: read-only, for every PC that can open the editor
                     let _ = request.respond(json_response(200, &crate::assistant::load(&assistant_kb)));
+                } else if path == "/api/i2c-db" || path.starts_with("/api/i2c-db/") {
+                    // the I2C Assistant's chips, or one chip's registers: read-only, for every PC that can open the editor
+                    let _ = request.respond(match path.strip_prefix("/api/i2c-db/") {
+                        None => json_response(200, &crate::register_db::devices(&register_db)),
+                        Some(d) => match crate::register_db::device(&register_db, d) {
+                            Ok(v) => json_response(200, &v),
+                            Err(e) => json_response(500, &serde_json::json!({ "error": e })),
+                        },
+                    });
                 } else if path == "/api/ui-config" {
                     handle_ui_config(&store, request);
                 } else if path == "/api/image" {

@@ -147,6 +147,33 @@ export function exportTester(root: CNode, catalog: Catalog, reuse = false): Json
   };
 }
 
+/** A camera model's chips, for the I2C Assistant. */
+export interface CameraChips { id: string; name: string; mode: string; serializer: string; deserializer: string; imager: string; channels: { id: string; name: string }[] }
+/**
+ * The chips between camera and bench of each camera model of a tester or project. The serializer is the camera's own
+ * (Camera Model › Serializer IC): the serializer of a PassthroughMode board sends on to the ECU and is another chip.
+ */
+export function cameraChips(root: CNode, catalog: Catalog): CameraChips[] {
+  const t = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+  if (root.type !== "tester") {
+    return (findChild(root, "cameras")?.children ?? []).map((c) => ({
+      id: c.id, name: t(c.params.model), mode: "", imager: t(c.params.imager), serializer: t(c.params.serializer), channels: [],
+      deserializer: t(projectHardware(root, c.params.model, "").find((h) => h.deserializer)?.deserializer),
+    }));
+  }
+  const x = makeCtx(catalog);
+  return root.children.flatMap((m) => m.children.filter((c) => c.type === "testerCamera").map((c) => {
+    const p = c.params, pc = x.projectCamera(p.cameraModel);
+    const from = pc ? pc.params : src(c);
+    const boards: Json[] = x.project ? projectHardware(x.project, p.cameraModel, m.params.mode) : src(m).hardwareInfo ?? [];
+    const hw = Array.isArray(boards) ? boards.find((h) => h?.manufacture === p.manufacturer && h?.model === p.deviceModel) : undefined;
+    return {
+      id: c.id, name: t(p.name || p.cameraModel), mode: t(m.params.mode), imager: t(from.imager), serializer: t(from.serializer), deserializer: t(hw?.deserializer),
+      channels: c.children.filter((k) => k.type === "testerChannel" && k.params.channelName).map((k) => ({ id: k.id, name: t(k.params.channelName) })),
+    };
+  }));
+}
+
 export function exportMode(m: CNode, x: Ctx): Json {
   const s = src(m);
   const mode = m.params.mode;

@@ -16,6 +16,7 @@ import { addFrames, channelState, type TileState } from "./core/streamTiles";
 import { buildKb, type AssistContext, type AssistGo, type Kb, type KbFile } from "./core/assistant";
 import builtinKb from "./core/assistantKb.json";
 import { Assistant, type KbSource } from "./ui/Assistant";
+import type { LiveRead } from "./ui/I2cAssistant";
 import { MANUALS } from "./core/manuals";
 import { initialState, useAppStore, type Action, type Recipe } from "./state/store";
 import { StartScreen } from "./ui/StartScreen";
@@ -62,7 +63,8 @@ import { newFrameErrors, type FrameErrorState } from "./ui/LogPanels";
 import { popoutStaysOpen, type PopoutInfo, type PopoutMessage } from "./core/popout";
 import { FLASH_SUBJECT, HEALTH_AFTER_START_MS, HEALTH_EVERY_MS, HEALTH_TEXT, noHealth, parseHealth, type Health } from "./core/flash";
 import { configFileName } from "./core/filename";
-import { exportNodeJson, multipleDisplayOn, syncTesterFusa, testerFusaRules, testerPassFaults } from "./core/ctpTester";
+import { i2cBytes } from "./core/sequenceEngine";
+import { cameraChips, exportNodeJson, multipleDisplayOn, syncTesterFusa, testerFusaRules, testerPassFaults } from "./core/ctpTester";
 import { elFaultPayload, i2cFaultPayload, parseFaultReply } from "./core/faultInjection";
 import { newFaultRun, type FaultRunState } from "./ui/FaultPanels";
 import { fusaPayload, parseFusaReply } from "./core/fusa";
@@ -1588,6 +1590,23 @@ function Studio() {
   const showShortcuts = () => void confirm({ title: "Keyboard shortcuts", confirmLabel: "Close", cancelLabel: "OK", message: <Shortcuts /> });
   const assistCtx = useMemo<AssistContext>(() => ({ running: runMode, doc: hasDoc ? kind : null, node: hasDoc ? selected.type : undefined }),
     [runMode, hasDoc, kind, selected.type]);
+  // I2C Assistant (second tab): the chips of the open tester / project, and a live read through the backend
+  const assistCams = useMemo(() => (assistOpen && hasDoc && (kind === "tester" || kind === "project") ? cameraChips(root, catalog) : []), [assistOpen, hasDoc, kind, root, catalog]);
+  const assistCam = useMemo(() => {
+    if (!hasDoc) return null;
+    const type = kind === "tester" ? "testerCamera" : "camera";
+    return (selected.type === type ? selected : idx.ancestor(selected, type))?.id ?? null;
+  }, [hasDoc, kind, selected, idx]);
+  const assistRead = async (r: LiveRead): Promise<{ value: number } | { error: string }> => {
+    const cam = idx.get(r.cameraId), ch = idx.get(r.channelId);
+    if (!cam || !ch) return { error: "The channel is no longer there" };
+    const reply = await command(`I2C Assistant: read 0x${r.data} of 0x${r.slave}`, TOPIC.sendI2c,
+      sendI2cPayload(String(cam.params.name ?? ""), String(ch.params.channelName ?? ""), { operation: "Read", slave: r.slave, mode: r.mode, data: r.data, count: 1 }), false, false);
+    if (!reply) return { error: "No reply from the backend" };
+    if (!reply.ok) return { error: `Refused: ${reply.message}` };
+    const v = i2cBytes(reply)?.[0];
+    return v === undefined ? { error: "The backend sent no data" } : { value: v & 0xff };
+  };
   /** The Assistant's "Show me": selects the node, opens the page or window; says why not when it can't. */
   const assistGo = (go: AssistGo): string | null => {
     if (go.open) {
@@ -2029,7 +2048,8 @@ function Studio() {
       </footer>
 
       {assistOpen && <Assistant kb={assist.kb} source={assist.source} ctx={assistCtx} topic={nats?.topic ?? "vision"} app={brand.name}
-        onGo={assistGo} onClose={() => setAssistOpen(false)} />}
+        onGo={assistGo} onClose={() => setAssistOpen(false)}
+        i2c={{ cameras: assistCams, selectedCamera: assistCam, source: assistCams.length ? kind as "tester" | "project" : null, running: runMode, onRead: assistRead }} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
       {picker && runMode && <ChannelPicker models={pickerModels} initial={picker.initial} shown={wall} remember={picker.remember}
         subject={wireSubject(TOPIC.channelSelection, nats?.topic)} sending={pickerBusy} error={pickerError} first={picker.first}
@@ -2075,7 +2095,7 @@ function Shortcuts() {
   const rows: Array<[string, string]> = [
     [`${isDesktop ? MOD : "Alt+" + MOD}N`, "New project"], [`${MOD}O`, "Open (project or tester, like the open file)"], [`${MOD}S`, "Save (<project>_v<version>.json)"],
     [`${MOD}Z / ${MOD}Y`, "Undo / Redo"], ["F5 or " + MOD + "Enter", "Validate"], ["Right-click / Shift+F10 / Insert", "Node menu: add, duplicate, delete"],
-    ["F1", "Show / hide the Details pane"], ["F2", "Assistant: ask how to do something"], [`${MOD},`, "Settings (dropdown lists)"], ["↑ ↓ ← →", "Navigate the tree"], ["Del (tree focused)", "Delete node"], [`${MOD}D`, "Duplicate camera model / VC / channel"],
+    ["F1", "Show / hide the Details pane"], ["F2", "Assistant: ask how to do something, or about a chip's registers"], [`${MOD},`, "Settings (dropdown lists)"], ["↑ ↓ ← →", "Navigate the tree"], ["Del (tree focused)", "Delete node"], [`${MOD}D`, "Duplicate camera model / VC / channel"],
   ];
   return <table className="shortcuts"><tbody>{rows.map(([k, v]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{v}</td></tr>)}</tbody></table>;
 }

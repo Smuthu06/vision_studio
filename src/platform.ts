@@ -7,6 +7,7 @@
 import { decodeLiveFrame, type LiveFrame } from "./core/vision";
 import { popoutUrl, type PopoutInfo, type PopoutMessage } from "./core/popout";
 import { appName } from "./branding";
+import type { ChipData, RegisterDbFile } from "./core/i2cAssistant";
 
 export const isDesktop: boolean = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 export const platformName = isDesktop ? "Desktop" : "Web";
@@ -203,6 +204,35 @@ export async function loadAssistantKb(): Promise<AssistantKbFile> {
     return { path: null, text: null, error: `Could not read the Assistant file: ${String(e)}` };
   }
   return { path: null, text: null, error: null };   // static hosting: built-in answers only
+}
+
+// ---------------------------------------------------------------------------
+// i2c_registers.sqlite – the I2C Assistant's register database ([app] register_db), read-only
+// ---------------------------------------------------------------------------
+/** The chips in the database; missing: true when there is no file. */
+export async function loadRegisterDb(): Promise<RegisterDbFile> {
+  try {
+    if (isDesktop) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      return await invoke<RegisterDbFile>("register_db_load");
+    }
+    const r = await fetch("api/i2c-db", { cache: "no-store" });
+    if (r.ok && (r.headers.get("content-type") ?? "").includes("application/json")) return await r.json();
+  } catch (e) {
+    return { path: null, devices: [], error: `Could not read the register database: ${String(e)}`, missing: false };
+  }
+  return { path: null, devices: [], error: null, missing: true };
+}
+/** One chip's registers. Throws with the reason. */
+export async function loadChip(device: string): Promise<ChipData> {
+  if (isDesktop) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<ChipData>("register_db_load", { device });
+  }
+  const r = await fetch(`api/i2c-db/${encodeURIComponent(device)}`, { cache: "no-store" });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j?.error ?? `HTTP ${r.status}`);
+  return j;
 }
 
 // ---------------------------------------------------------------------------

@@ -42,6 +42,8 @@ pub struct Config {
     pub manual_dir: String,
     /// `[app] assistant_kb`: the bench's own Assistant entries (JSON; optional file).
     pub assistant_kb: String,
+    /// `[app] register_db`: the I2C Assistant's register database (SQLite; optional file).
+    pub register_db: String,
     /// `[image] shared_memory`: name of the backend's live-image shared memory (Windows file mapping).
     pub shared_memory: String,
     /// `[Topic Name] topic`: first token of every NATS subject (default `vision`).
@@ -96,6 +98,7 @@ impl Default for Config {
             i2c_dir: DEFAULT_I2C_DIR.into(),
             manual_dir: DEFAULT_MANUAL_DIR.into(),
             assistant_kb: "assistant_kb.json".into(),
+            register_db: "i2c_registers.sqlite".into(),
             shared_memory: DEFAULT_SHARED_MEMORY.into(),
             topic_prefix: crate::nats::LOGICAL_PREFIX.into(),
             nats_url: DEFAULT_NATS_URL.into(),
@@ -181,6 +184,9 @@ impl Config {
             }
             ("app", "assistant_kb") => {
                 if value.is_empty() { self.warnings.push(bad("assistant_kb path")); } else { self.assistant_kb = value.to_string(); }
+            }
+            ("app", "register_db") => {
+                if value.is_empty() { self.warnings.push(bad("register_db path")); } else { self.register_db = value.to_string(); }
             }
             ("app", "project_dir") | ("app", "tester_dir") | ("app", "sequence_dir") | ("app", "bitfile_dir") | ("app", "datalogger_dir") | ("app", "i2c_dir") | ("app", "manual_dir") => {
                 if value.is_empty() {
@@ -306,6 +312,11 @@ impl Config {
     /// Absolute path of the Assistant's knowledge base file (same rule as ui_config).
     pub fn assistant_kb_path(&self) -> PathBuf {
         crate::ui_config::resolve(&self.assistant_kb, &self.base_dir())
+    }
+
+    /// Absolute path of the I2C Assistant's register database (same rule as ui_config).
+    pub fn register_db_path(&self) -> PathBuf {
+        crate::ui_config::resolve(&self.register_db, &self.base_dir())
     }
 
     /// Absolute path of the project folder (same rule as ui_config).

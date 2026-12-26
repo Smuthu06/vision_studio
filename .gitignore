@@ -25,3 +25,8 @@ tests/robot/results/
 output.xml
 log.html
 report.html
+
+# datasheet contents: made with tools/i2c_db, never in the repository
+*.sqlite
+*.sqlite.bak
+.pytest_cache/

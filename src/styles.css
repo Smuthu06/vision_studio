@@ -1201,7 +1201,7 @@ textarea.fusa-ro { font-family: var(--mono, monospace); font-size: 12px; resize:
 
 /* ===================================================================== Assistant (F2) */
 .assistant {
-  position: absolute; right: 0; top: 51px; bottom: 26px; width: min(400px, 92vw); z-index: 40; display: flex; flex-direction: column;
+  position: absolute; right: 0; top: 51px; bottom: 26px; width: min(460px, 92vw); z-index: 40; display: flex; flex-direction: column;
   background: var(--bg-elev); border-left: 1px solid var(--border-strong); box-shadow: -10px 0 30px rgba(0, 0, 0, 0.22); animation: slide 0.15s ease-out;
 }
 .assist-head {
@@ -1264,6 +1264,74 @@ textarea.fusa-ro { font-family: var(--mono, monospace); font-size: 12px; resize:
 .flip { transform: scaleX(-1); }
 .assist-flash { animation: assist-flash 0.65s ease-in-out 4; border-radius: 6px; }
 @keyframes assist-flash { 50% { box-shadow: 0 0 0 3px var(--accent), 0 0 18px var(--accent); } }
+
+.assist-tabs { display: flex; gap: 18px; padding: 0 14px; border-bottom: 1px solid var(--border); }
+.assist-tabs button { padding: 9px 2px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; }
+.assist-tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+.assist-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.assist-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.assist-pane[hidden] { display: none; }
+.assist-warntext { color: var(--err); }
+
+/* I2C Assistant (second tab) */
+.i2ca-chips { padding: 10px 12px 12px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.i2ca-source { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--text-2); font-size: 12.5px; min-height: 22px; }
+.i2ca-source select { max-width: 230px; }
+.i2ca-chips select, .i2ca-live select, .i2ca-live input { font: inherit; color: var(--text); background: var(--bg-input); border: 1px solid var(--border-strong); border-radius: 7px; padding: 4px 6px; }
+.i2ca-row { display: flex; align-items: center; gap: 8px; }
+.i2ca-row label { width: 84px; flex: none; color: var(--text-2); }
+.i2ca-row select { flex: 1; min-width: 0; height: 34px; font-weight: 600; }
+.i2ca-row.warn select { border-color: var(--warn); }
+.i2ca-tag { flex: none; min-width: 88px; text-align: center; padding: 2px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; background: var(--bg-hover); color: var(--text-2); }
+.i2ca-tag.ok { background: var(--ok-soft); color: var(--text); }
+.i2ca-tag.warn { background: var(--warn-soft); color: var(--text); }
+.i2ca-note { margin: 2px 0 0; font-size: 12px; color: var(--text-2); }
+.i2ca-alert { margin: 2px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-soft); font-size: 12.5px; }
+.i2ca-ask { padding: 10px 12px 6px; }
+.i2ca-askrow { display: flex; gap: 8px; }
+.i2ca-askrow input { flex: 1; min-width: 0; height: 38px; padding: 0 11px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--bg-input); color: var(--text); font: inherit; font-size: 13.5px; }
+.i2ca-askrow input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.i2ca-idle { display: flex; flex-direction: column; gap: 6px; color: var(--text-2); }
+.i2ca-try { text-align: left; padding: 8px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-panel); color: var(--text); font: inherit; cursor: pointer; }
+.i2ca-try:hover, .i2ca-links button:hover { border-color: var(--accent); background: var(--accent-soft); }
+.i2ca-pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; border-radius: 8px; background: var(--bg-hover); font: 12px/1.5 ui-monospace, Consolas, monospace; }
+.i2ca-card { margin-bottom: 12px; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--bg-panel); overflow: hidden; }
+.i2ca-card .mono, .i2ca-recipe .mono { font-family: var(--font-mono, ui-monospace, Consolas, monospace); font-variant-numeric: tabular-nums; }
+.i2ca-top { padding: 10px 12px; }
+.i2ca-top h3 { margin: 2px 0; font-size: 16px; overflow-wrap: anywhere; }
+.i2ca-top p { margin: 4px 0 0; line-height: 1.45; }
+.i2ca-where { font-size: 12px; color: var(--text-2); }
+.i2ca-bits { padding: 0 12px 10px; }
+.i2ca-bitshead { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-2); margin-bottom: 4px; }
+.i2ca-bitshead b { color: var(--text); }
+.i2ca-bar { display: flex; gap: 3px; }
+.i2ca-bar > div { flex: 1 1 0; min-width: 0; text-align: center; }
+.i2ca-bar span { display: block; padding: 5px 0; border-radius: 6px; background: var(--accent-soft); font-weight: 600; letter-spacing: 0.08em; }
+.i2ca-bar .res span { background: var(--bg-hover); color: var(--text-2); }
+.i2ca-bar small { color: var(--text-2); font-size: 11px; }
+.i2ca-card table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--border); }
+.i2ca-card th { text-align: left; font-size: 11.5px; font-weight: 500; color: var(--text-2); padding: 5px 8px; background: var(--bg-hover); }
+.i2ca-card td { vertical-align: top; padding: 7px 8px; border-top: 1px solid var(--border); }
+.i2ca-fields td:first-child, .i2ca-fields th:first-child { width: 38px; padding-left: 12px; }
+.i2ca-fields td:last-child { width: 58px; color: var(--text-2); }
+.i2ca-fields b { overflow-wrap: anywhere; }
+.i2ca-desc { white-space: pre-line; color: var(--text-2); margin-top: 3px; line-height: 1.45; overflow-wrap: anywhere; }
+.i2ca-val { margin-top: 2px; }
+.i2ca-review { color: var(--warn); font-size: 12px; }
+[data-theme="light"] .i2ca-review { color: #8a5300; }
+.i2ca-pad { padding: 0 12px; }
+.i2ca-notes { padding: 9px 12px; border-top: 1px solid var(--border); font-size: 12.5px; }
+.i2ca-notes ul { margin: 4px 0 0; padding-left: 18px; }
+.i2ca-links { padding: 9px 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 5px; }
+.i2ca-links > span { font-size: 12px; color: var(--text-2); }
+.i2ca-links button { display: flex; gap: 10px; align-items: baseline; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.i2ca-links small { margin-left: auto; color: var(--text-2); }
+.i2ca-recipe { border-top: 1px solid var(--border); padding: 9px 12px; }
+.i2ca-recipe summary { cursor: pointer; }
+.i2ca-recipe summary .i2ca-tag { margin-left: 8px; }
+.i2ca-recipe p { margin: 6px 0; font-size: 12.5px; color: var(--text-2); }
+.i2ca-foot { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
+.i2ca-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
 
 /* ===================================================================== Streaming status tiles */
 .stiles { display: flex; flex-direction: column; gap: 12px; }
