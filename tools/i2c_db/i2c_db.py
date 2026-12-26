@@ -6,6 +6,7 @@
   python i2c_db.py D:\\datasheets --db S:\\vision\\i2c_registers.sqlite
   python i2c_db.py D:\\datasheets --dry-run            read and report, change nothing
   python i2c_db.py --list                             the chips in the database
+  python i2c_db.py --review MAX96717F                 what to compare with the datasheet before --approve
 
 A chip that is already in the database is replaced; the other chips stay as they are. A PDF that was already
 imported is skipped. A file that can't be read never stops the others. See README.md."""
@@ -240,16 +241,25 @@ def main(argv=None):
     ap.add_argument("-v", "--verbose", action="store_true", help="list every irregularity found in the PDFs")
     ap.add_argument("--list", action="store_true", help="show the chips in the database")
     ap.add_argument("--remove", metavar="DEVICE", help="delete one chip from the database")
+    ap.add_argument("--review", metavar="DEVICE", help="list the entries of a chip to compare with the datasheet, by page")
     ap.add_argument("--approve", metavar="DEVICE", help="mark a chip as reviewed by an engineer (with --by)")
     ap.add_argument("--by", metavar="NAME")
     a = ap.parse_args(argv)
-    if a.list or a.remove or a.approve:
+    if a.list or a.remove or a.approve or a.review:
         if not os.path.exists(a.db):
             ap.error(f"{a.db} not found")
         db = Database(a.db)
-        name = a.remove or a.approve
+        name = a.remove or a.approve or a.review
         if name and not any(d["device"] == name for d in db.devices()):
             ap.error(f"{name} is not in {a.db}")
+        if a.review:
+            rows = db.flagged(name)
+            for page, space, addr, reg, bits, field, note, *_ in rows:
+                where = f"{addr} {reg}" + (f" [{bits}] {field}" if bits != "" else "") + (f" ({space})" if space != "main" else "")
+                print(f"page {page}: {where}: {note}")
+            print(f"\n{name}: {len(rows)} entries to compare with the datasheet")
+            db.close()
+            return 0
         if a.remove:
             db.backup()
             db.remove(name)

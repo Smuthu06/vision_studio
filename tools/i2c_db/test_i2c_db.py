@@ -166,3 +166,15 @@ def test_role_and_part_number():
     t = ["DS90UB999-Q1 FPD-Link III Deserializer Hub\nWorks with the DS90UB953-Q1 serializer. DS90UB999-Q1 is AEC-Q100 qualified"]
     assert (detect.part_number(t), detect.role_of(t)) == ("DS90UB999-Q1", "deserializer")
     assert detect.part_number(["AEC-Q100 qualified, ISO26262"]) is None
+
+
+def test_review_lists_flagged_entries_by_page(env, capsys):
+    d, db, run, sql = env
+    rows = bit_rows()
+    rows[5][5] = "0x1F"                                   # CTRL2 bits 7:4: doesn't fit four bits
+    run(pdf(d / "a.pdf", "MAX20999 power management IC", [rows]))
+    capsys.readouterr()
+    assert i2c_db.main(["--review", "MAX20999", "--db", str(db)]) == 0
+    out = capsys.readouterr().out
+    assert "page 2: 0x02 CTRL2 [7:4] MODE2: printed default 0x1F exceeds 4-bit field" in out and "1 entries" in out
+    assert sql("select status from device")[0][0].startswith("draft")

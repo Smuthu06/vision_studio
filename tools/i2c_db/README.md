@@ -41,10 +41,11 @@ Scanned PDFs need OCR first. For another layout, add a reader in `readers/` with
 
 ## Review
 
-Imported chips are marked "Not reviewed yet" in the Assistant. After an engineer has compared the flagged
-entries (`-v` lists what the reader noticed) with the PDF:
+Imported chips are marked "Not reviewed yet" in the Assistant. List the entries the
+importer was unsure about, with their PDF pages, compare them with the datasheet, then approve the chip:
 
 ```
+python i2c_db.py --review MAX96717F
 python i2c_db.py --approve MAX96717F --by "A. Engineer"
 ```
 

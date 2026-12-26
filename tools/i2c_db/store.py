@@ -140,5 +140,12 @@ class Database:
         self.db.execute("delete from device_config where device=?", (device,))
         self.db.execute("commit")
 
+    def flagged(self, device):
+        """Entries to compare with the datasheet, in page order: (page, space, address, register, bits, field, note)"""
+        return [tuple(r) for r in self.db.execute(
+            "select page,space,addr_hex,name,'' bits,'' field,review,addr,8 msb from register where device=:d and review<>'' union all "
+            "select r.page,r.space,r.addr_hex,r.name,case when f.msb=f.lsb then f.msb else f.msb||':'||f.lsb end,f.name,f.review,f.addr,f.msb from field f "
+            "join register r on r.device=f.device and r.space=f.space and r.addr=f.addr where f.device=:d and f.review<>'' order by 1,2,8,9 desc", {"d": device})]
+
     def approve(self, device, name):
         return self.db.execute("update device set status=? where device=?", (f"reviewed by {name}, {datetime.date.today().isoformat()}", device)).rowcount
