@@ -751,8 +751,12 @@ PassthroughMode 下的测试仪相机型号会出现 <strong>Fault Injection</st
 <td>一次 I2C 读或写；检查读到的字节</td>
 </tr>
 <tr>
-<td>I2C monitoring</td>
-<td>启动或停止监控，或检查该步骤期间记录的行</td>
+<td>Continuous monitoring</td>
+<td>启动或停止一个或全部通道的 I2C 监控，或检查其记录：该步骤期间的记录，或自启动以来的全部记录</td>
+</tr>
+<tr>
+<td>Logging</td>
+<td>启动、停止、暂停或恢复一个相机型号的日志记录</td>
 </tr>
 <tr>
 <td>Embedded line</td>
@@ -784,6 +788,7 @@ PassthroughMode 下的测试仪相机型号会出现 <strong>Fault Injection</st
 </tr>
 </tbody>
 </table>
+<p>序列启动的日志记录和监控会在序列结束时停止，失败或 <strong>Abort</strong> 之后也是如此。如需保持开启，请将启动步骤的 <strong>When the sequence ends</strong> 设为 <strong>Leave it on</strong>。</p>
 <ul>
 <li><strong>What it does</strong> 包含步骤的参数。相机型号、通道、故障和规则从测试台配置中选择（顶部的 <strong>Check against tester</strong>）。</li>
 <li><strong>Expected results</strong>：为每个结果设置条件（<strong>between</strong>、<strong>at least</strong>、<strong>at most</strong>、<strong>equals</strong>）及其数值。没有条件的结果仍会被测量、显示和保存。</li>

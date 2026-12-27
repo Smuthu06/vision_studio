@@ -85,6 +85,8 @@ function fakeExec(opts: { answers?: Record<string, unknown>; prompt?: PromptAnsw
     },
     frameInfo: () => (opts.frames ? { at: t, frames: opts.frames() } : undefined),
     vcs: () => ["Image"],
+    channels: () => ["Front"],
+    isRecording: () => false,
     fault: (_cm, _t, name) => ({ faultName: name }),
     fusaRule: (_cm, name) => ({ faultName: name }),
     flashEvents: async () => () => undefined,
@@ -190,7 +192,7 @@ describe("SequenceRunner", () => {
     let runner: SequenceRunner | null = null;
     const exec: SeqExec = {
       async request(_t, subject) { sent.push(subject); return readCommandReply('{"status":200}'); },
-      frameInfo: () => undefined, vcs: () => [], fault: () => undefined, fusaRule: () => undefined, flashEvents: async () => () => undefined,
+      frameInfo: () => undefined, vcs: () => [], channels: () => [], isRecording: () => false, fault: () => undefined, fusaRule: () => undefined, flashEvents: async () => () => undefined,
       prompt: async () => "pass",
       sleep: (ms, signal) => { if (ms >= 1000) setTimeout(() => runner?.abort(), 5); return abortableSleep(Math.min(ms, 50), signal); },
       now: () => Date.now(),
@@ -208,7 +210,7 @@ describe("SequenceRunner", () => {
 
   it("times a slow step out", async () => {
     const exec: SeqExec = {
-      request: () => new Promise(() => undefined), frameInfo: () => undefined, vcs: () => [], fault: () => undefined, fusaRule: () => undefined, flashEvents: async () => () => undefined,
+      request: () => new Promise(() => undefined), frameInfo: () => undefined, vcs: () => [], channels: () => [], isRecording: () => false, fault: () => undefined, fusaRule: () => undefined, flashEvents: async () => () => undefined,
       prompt: async () => "pass", sleep: async () => undefined, now: () => Date.now(),
     };
     const { seq } = parseSequence(seqText([{ id: "p", feature: "HardwareControl", timeoutMs: 30, params: { cameraModel: "${cam}", channel: "${ch}", action: "powerOn" } }]), TESTER);
@@ -446,5 +448,67 @@ describe("camera flashing", () => {
     expect(res.steps[0].message).toMatch(/^Too slow: the firmware was written completely, but the step's Timeout is 0.03 s/);
     expect(res.steps[0].message).not.toMatch(/erased/);
     expect(log.slice(-2)).toEqual(["written", "powerDisable"]);
+  });
+});
+
+describe("logging and continuous monitoring", () => {
+  const log = (action: string, more: object = {}) => ({ id: `l_${action}`, feature: "Logging", params: { cameraModel: "${cam}", action, ...more } });
+  const mon = (action: string, more: object = {}) => ({ id: `m_${action}`, feature: "I2CMonitoring", params: { cameraModel: "${cam}", action, ...more } });
+  const short = (sent: Array<{ subject: string; payload: unknown }>) => sent.map((s) => { const p = s.payload as Record<string, unknown>;
+    return s.subject.includes("logging") ? `log ${String(p.Action)}` : s.subject.endsWith("i2cCheck") ? `mon ${String(p.channel)} ${p.state ? "on" : "off"}` : s.subject.split(".").pop(); });
+
+  it("stops what the sequence started, monitoring before logging, and only that", async () => {
+    const { exec, sent } = fakeExec();
+    const res = await runWith([log("start"), mon("start"), log("pause"), log("resume")], { ...exec, channels: () => ["Front", "Rear"] });
+    expect(short(sent)).toEqual(["log start", "mon Front on", "mon Rear on", "log pause", "log resume", "mon Front off", "mon Rear off", "log stop"]);
+    expect(sent[0]).toEqual({ subject: "vision.logging.startStop", payload: { cameraModel: "Capture_Camera", Action: "start" } });
+    expect(sent[3].subject).toBe("vision.logging.pauseResume");
+    expect(res.steps.slice(4).map((s) => [s.title, s.cleanup, s.status])).toEqual([["Stop continuous monitoring – Capture_Camera", true, "passed"], ["Stop logging – Capture_Camera", true, "passed"]]);
+    expect(res.verdict).toBe("passed");
+  });
+  it("does not stop twice, keeps what should stay on or was on before", async () => {
+    const a = fakeExec(); await runWith([log("start"), mon("start"), mon("stop"), log("stop")], a.exec);
+    expect(short(a.sent)).toEqual(["log start", "mon Front on", "mon Front off", "log stop"]);
+    const b = fakeExec(); await runWith([log("start", { atEnd: "keep" }), mon("start", { atEnd: "keep" })], b.exec);
+    expect(short(b.sent)).toEqual(["log start", "mon Front on"]);
+    const c = fakeExec(); await runWith([log("start"), mon("start", { channel: "${ch}" })], { ...c.exec, isRecording: () => true });
+    expect(short(c.sent)).toEqual(["log start", "mon Front on"]);
+  });
+  it("stops after a failure too; a refused start is not stopped, a lost answer is", async () => {
+    const a = fakeExec({ answers: { "vision.channel.powerEnable": { code: 500 } } });
+    await runWith([log("start"), { id: "p", feature: "HardwareControl", params: { ...T, action: "powerOn" } }], a.exec, { onStepFail: "stop" });
+    expect(short(a.sent)).toEqual(["log start", "powerEnable", "log stop"]);
+    const b = fakeExec({ answers: { "vision.logging.startStop": { status: "error", message: "disk full" } } });
+    const r = await runWith([log("start")], b.exec);
+    expect(r.steps).toHaveLength(1);
+    expect(r.steps[0]).toMatchObject({ status: "failed", message: "Refused: disk full" });
+    const c = fakeExec(); let n = 0;
+    const lost = await runWith([log("start")], { ...c.exec, request: async (t, s, p) => (n++ ? c.exec.request(t, s, p) : null) });
+    expect(lost.steps.map((s) => s.status)).toEqual(["error", "passed"]);
+  });
+  it("all channels: names the one that refused and still stops the others", async () => {
+    const f = fakeExec();
+    const res = await runWith([mon("start")], { ...f.exec, channels: () => ["Front", "Rear"], request: async (t, s, p) => { const r = await f.exec.request(t, s, p);
+      return (p as { channel: string; state: boolean }).channel === "Rear" && (p as { state: boolean }).state ? readCommandReply('{"status":"error","message":"not connected"}') : r; } });
+    expect(res.steps[0]).toMatchObject({ status: "failed", message: "Refused for 1 of 2 channels: Rear: not connected" });
+    expect(short(f.sent)).toEqual(["mon Front on", "mon Rear on", "mon Front off"]);
+  });
+  it("checks everything since monitoring was started, without waiting", async () => {
+    const row = (t: number, status = "Passed") => ({ timestamp: `2026-12-22 10:00:0${t}.000000`, measurement_type: "Front_Lock", measurement_value: 1, status, device: "Front", metadata: {} });
+    let t = 1; const { exec } = fakeExec();
+    const bench: SeqExec = { ...exec, sleep: async (ms) => { t += ms / 1000; },
+      request: async (_x, s) => readCommandReply(s.endsWith("query_measurements") ? JSON.stringify(Array.from({ length: t }, (_, i) => row(t - i, t - i === 3 ? "Failed" : "Passed"))) : "{}") };
+    const res = await runWith([mon("start"), { id: "w", feature: "Wait", params: { ms: 4000 } },
+      { id: "c", feature: "I2CMonitoring", params: { ...T, action: "check", window: "start" }, expected: { failed: 0 } }], bench);
+    expect(res.steps[2].measurements.slice(0, 2).map((m) => [m.name, m.value])).toEqual([["failed", 1], ["rows", 4]]);
+    expect(res.steps[2].status).toBe("failed");
+    expect(t).toBe(5);                                     // only the Wait took time
+  });
+  it("problems: a check without its start or without a channel; a duration that does not count", () => {
+    const of = (steps: unknown[]) => parseSequence(seqText(steps), FAULTY).problems.map((p) => `${p.path} ${p.message}`);
+    expect(of([{ id: "c", feature: "I2CMonitoring", params: { ...T, action: "check", window: "start" } }, mon("start")])).toEqual([expect.stringMatching(/steps\[0\] \(c\) .*no step before it starts monitoring/)]);
+    expect(of([mon("check")])).toEqual([expect.stringMatching(/choose the channel whose log is checked/)]);
+    expect(of([mon("start"), { id: "c", feature: "I2CMonitoring", timeoutMs: 2000, params: { ...T, action: "check", window: "start" } }])).toEqual([]);
+    expect(of([{ id: "l", feature: "Logging", params: { cameraModel: "Nope", action: "start" } }])).toEqual([expect.stringMatching(/“Nope” is not in tester/)]);
   });
 });

@@ -93,7 +93,8 @@ Results without a limit are still shown and saved ("not checked").
 | `HardwareControl` | `cameraModel`, `channel`, `action`: `powerOn`, `powerOff`, `connect`, `measurePower`, `firstFrame` | `voltage` V, `current` A (measurePower); `firstFrameMs` (connect, firstFrame) | `channel.powerEnable` / `powerDisable` / `connect` / `getVoltage` + `getCurrent` / `getFirstFrame` |
 | `FrameAnalysis` | `cameraModel`, `channel`, `vc` (number, default first), `durationMs` (default 5000) | `fps` (average), `fpsMin`, `width`, `height`, `bitRate` Gb/s, `drops` (new dropped frames during the step) | listens to `frameInfo.<cameraModel>.<channel>`; the channel must be connected |
 | `I2CTransaction` | `cameraModel`, `channel`, `operation` `Read`/`Write`, `slave` (hex), `data` (hex bytes: register, and the data for a Write), `mode` `8 Bit`/`16 Bit` (default 16), `count` (bytes to read, default 1) | `response` (hex bytes, e.g. `"0x37 0x02"`) | `channel.sendI2C` |
-| `I2CMonitoring` | `cameraModel`, `channel`, `action`: `start`, `stop`, `check`. For `check`: `log` `registers` (default) / `errorCount` / `temperature`, `signal` (one register, counter or sensor by its name in the log; default all), `durationMs` (default 10000) | for `check`, over the rows logged during the step: `failed` (rows with status failed), `rows`, `min`, `max`, and for `errorCount` `increase` (largest rise of one counter) | `channel.i2cCheck`; `measurements.query_measurements` |
+| `I2CMonitoring` (*Continuous monitoring*) | `cameraModel`, `action`: `start`, `stop`, `check`; `channel` (for `start` / `stop`: leave it out for all channels). For `start`: `atEnd` `stop` (default) / `keep`. For `check`: `log` `registers` (default) / `errorCount` / `temperature`, `signal` (one register, counter or sensor by its name in the log; default all), `window` `step` (default, waits `durationMs`, default 10000) / `start` (everything since the sequence started monitoring, no waiting) | for `check`, over the rows logged in that time: `failed` (rows with status failed), `rows`, `min`, `max`, and for `errorCount` `increase` (largest rise of one counter) | `channel.i2cCheck`, once per channel; `measurements.query_measurements` |
+| `Logging` | `cameraModel` (all its channels), `action`: `start`, `stop`, `pause`, `resume`. For `start`: `atEnd` `stop` (default) / `keep` | – | `logging.startStop`, `logging.pauseResume` |
 | `EmbeddedLine` | `cameraModel`, `channel`, `action` `read` (default) / `save`; read: `item` (name as in Embedded Line Info); save: `position`, `lines` | `data` (hex) and `value` of the item, `items`, `bitErrors` (bitwise items with errors) | `image.getELInfo` / `image.saveEL` |
 | `FaultInjection` | `cameraModel` (PassthroughMode), `type` `embeddedLine` / `i2c`, `fault` (its name in the project's Passthrough Faults), `action` `enable` / `disable` | – | `faultInjection.setEmbeddedLineFault` / `setI2CFault` |
 | `FusaCheck` | `cameraModel`, `channel`, `rule` (fault name of the project's reaction analysis rule) | passes when the backend reports passed; `timeMs`, `data` (hex) | `channel.fusaCheck` |
@@ -111,7 +112,21 @@ firmware that is being written is never interrupted: Abort and `timeoutMs` wait 
 steps (e.g. power off) run. Without any progress for 120 s the step ends with an error and is not retried. Leave
 `timeoutMs` out: it covers the whole step.
 
-`I2CMonitoring` › `check` fails when nothing was logged during the step: monitoring must run (`start`, or Classic).
+**Logging and monitoring end with the sequence:** what a `start` step switched on and no step switched off is stopped
+after the cleanup steps, monitoring first (shown as extra cleanup steps *Stop …*), also after a failure or Abort. It
+stays on with `"atEnd": "keep"`, or when it was on already before the sequence.
+
+`I2CMonitoring` › `check` fails when nothing was logged in its time: monitoring must run (`start`, or Classic). To watch
+the bus in the background of a whole test, start monitoring, run the other steps, then check with `"window": "start"`:
+
+```json
+{ "id": "log",   "feature": "Logging",       "params": { "cameraModel": "${cam}", "action": "start" } },
+{ "id": "watch", "feature": "I2CMonitoring", "params": { "cameraModel": "${cam}", "action": "start" } },
+{ "id": "run",   "feature": "FrameAnalysis", "params": { "cameraModel": "${cam}", "channel": "${ch}", "durationMs": 60000 } },
+{ "id": "bus",   "feature": "I2CMonitoring", "params": { "cameraModel": "${cam}", "channel": "${ch}", "action": "check", "window": "start" },
+  "expected": { "failed": 0 } }
+```
+
 A number parameter can be a variable too: `"durationMs": "${time}"`.
 
 The operator answers with the buttons or the keys **P** (Pass) and **F** (Fail).

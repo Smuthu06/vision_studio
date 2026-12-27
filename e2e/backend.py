@@ -814,9 +814,12 @@ with sync_playwright() as p:
          "uiView": {"prompt": "Is the image sharp?", "timeoutMs": 30000}},
         {"id": "late", "title": "Nobody answers", "feature": "OperatorPrompt", "params": {"message": "Press nothing"}, "uiView": {"timeoutMs": 1500}},
         {"id": "snap", "title": "Snap image", "feature": "SnapImage", "params": {**CH, "format": "BMP"}},
-        {"id": "mon", "title": "Monitoring on", "feature": "I2CMonitoring", "params": {**CH, "action": "start"}},
+        {"id": "rec", "title": "Logging on", "feature": "Logging", "params": {"cameraModel": CH["cameraModel"], "action": "start"}},
+        {"id": "mon", "title": "Monitoring on", "feature": "I2CMonitoring", "params": {"cameraModel": CH["cameraModel"], "action": "start"}},
         {"id": "log", "title": "Counters stay low", "feature": "I2CMonitoring", "params": {**CH, "action": "check", "log": "errorCount", "durationMs": 1500},
          "expected": {"failed": 0, "rows": {"min": 1}}},
+        {"id": "since", "title": "Counters since the start", "feature": "I2CMonitoring", "params": {**CH, "action": "check", "log": "errorCount", "window": "start"},
+         "expected": {"rows": {"min": 1}}},
         {"id": "el", "title": "Embedded line", "feature": "EmbeddedLine", "params": {**CH, "item": "Exposure, long"},
          "expected": {"data": "01F4", "value": {"min": 400, "max": 600}, "bitErrors": 1}},
         {"id": "fusa", "title": "Decoder reaction", "feature": "FusaCheck", "params": {**CH, "rule": "Decoder Test"}, "expected": {"timeMs": {"max": 30}}},
@@ -828,7 +831,7 @@ with sync_playwright() as p:
     sp.get_by_test_id("seq-open").click()
     dlg.locator(".open-row", has_text="smoke.sequence.json").dblclick()
     page.wait_for_selector("[data-testid=seq-problems]", state="detached")
-    assert sp.get_by_test_id("seq-steps").locator("[data-status=pending]").count() == 16
+    assert sp.get_by_test_id("seq-steps").locator("[data-status=pending]").count() == 18
     n = len(commands())
     sp.get_by_test_id("seq-run").click()
     # while it runs: the view switch and Stop wait for it
@@ -844,17 +847,21 @@ with sync_playwright() as p:
     pr.get_by_text("Press nothing").wait_for()
     sp.get_by_test_id("seq-verdict").wait_for(timeout=30000)
     auto = f"auto-off:Pass_Camera:embeddedLine:{EL_FAULT}"        # the fault the sequence left on is switched off by itself
+    stop_mon, stop_log = "auto-stop:monitoring:Capture_Camera:Front", "auto-stop:logging:Capture_Camera"   # and so are monitoring and logging
     status = {k: sp.get_by_test_id(f"seq-step-{k}").get_attribute("data-status") for k in
-              ["on", "vi", "stream", "i2c", "look", "late", "snap", "mon", "log", "el", "fusa", "fusa2", "f1", "f2", "f3", "off", auto]}
+              ["on", "vi", "stream", "i2c", "look", "late", "snap", "rec", "mon", "log", "since", "el", "fusa", "fusa2", "f1", "f2", "f3", "off", auto, stop_mon, stop_log]}
     assert {k: v for k, v in status.items() if v != "passed"} == {"vi": "failed", "late": "skipped", "fusa2": "failed"}, status
     assert "Failed" in sp.get_by_test_id("seq-verdict").inner_text()
-    assert sp.get_by_test_id("seq-counts").inner_text() == "12 passed · 2 failed · 1 skipped", sp.get_by_test_id("seq-counts").inner_text()
+    assert sp.get_by_test_id("seq-counts").inner_text() == "14 passed · 2 failed · 1 skipped", sp.get_by_test_id("seq-counts").inner_text()
     subjects = [c["subject"] for c in commands()[n:]]
     for want in ["vision.channel.powerEnable", "vision.channel.getVoltage", "vision.channel.getCurrent", "vision.channel.sendI2C",
                  "vision.show.imageDisplay", "vision.channel.frameGrab", "vision.channel.powerDisable", "vision.channel.i2cCheck",
                  "vision.measurements.query_measurements", "vision.image.getELInfo", "vision.channel.fusaCheck"]:
         assert want in subjects, (want, subjects)
-    assert subjects[-2:] == ["vision.channel.powerDisable", "vision.faultInjection.setEmbeddedLineFault"], subjects
+    assert subjects[-4:] == ["vision.channel.powerDisable", "vision.faultInjection.setEmbeddedLineFault", "vision.channel.i2cCheck", "vision.logging.startStop"], subjects
+    rec = [c["payload"] for c in commands()[n:] if c["subject"] in ("vision.channel.i2cCheck", "vision.logging.startStop")]
+    assert rec == [{"cameraModel": "Capture_Camera", "Action": "start"}, {"cameraModel": "Capture_Camera", "channel": "Front", "state": True},
+                   {"cameraModel": "Capture_Camera", "channel": "Front", "state": False}, {"cameraModel": "Capture_Camera", "Action": "stop"}], rec
     faults = [c["payload"] for c in commands()[n:] if c["subject"].startswith("vision.faultInjection.")]
     assert [f["enableFault"] for f in faults] == [True, False, True, False], faults
     assert faults[0]["cameraModel"] == "Pass_Camera" and faults[0]["fault"][0]["faultName"] == I2C_FAULT and faults[-1]["fault"]["faultName"] == EL_FAULT, faults
@@ -926,6 +933,19 @@ with sync_playwright() as p:
     assert sp.get_by_test_id("seq-message").inner_text() == "Aborted after the firmware was written completely", sp.get_by_test_id("seq-message").inner_text()
     assert commands()[-1]["subject"] == "vision.channel.powerDisable"
 
+    # logging paused and monitoring left on: Classic shows both below
+    seq_file(seq_dir, "keep.sequence.json", [
+        {"id": "rec", "title": "Logging on", "feature": "Logging", "params": {"cameraModel": "${cam}", "action": "start", "atEnd": "keep"}},
+        {"id": "pau", "title": "Logging paused", "feature": "Logging", "params": {"cameraModel": "${cam}", "action": "pause"}},
+        {"id": "mon", "title": "Monitoring on", "feature": "I2CMonitoring", "params": {"cameraModel": "${cam}", "action": "start", "atEnd": "keep"}}])
+    sp.get_by_test_id("seq-open").click()
+    dlg.locator(".open-row", has_text="keep.sequence.json").dblclick()
+    sp.get_by_test_id("seq-step-pau").wait_for()
+    n = len(commands())
+    sp.get_by_test_id("seq-run").click()
+    sp.get_by_test_id("seq-verdict").wait_for(timeout=20000)
+    assert [c["subject"] for c in commands()[n:]] == ["vision.logging.startStop", "vision.logging.pauseResume", "vision.channel.i2cCheck"], commands()[n:]
+
     # the Cockpit follows what the sequence did: power off, the shown channel is the live one
     bv.get_by_role("radio", name="Cockpit").click()
     page.get_by_test_id("tile-Capture_Camera/Front").locator(".tile-hit").click(position={"x": 40, "y": 60})
@@ -933,6 +953,12 @@ with sync_playwright() as p:
     assert page.get_by_test_id("tile-Capture_Camera/Front").get_by_test_id("show-live").count() == 0
     bv.get_by_role("radio", name="Classic").click()
     node("Capture_Camera")
+    page.wait_for_selector("[data-testid=badge-logging].warn")
+    page.wait_for_selector("[data-testid=badge-monitoring].on")
+    page.locator(".btn", has_text="Stop Continuous Monitoring").click()
+    page.wait_for_selector("[data-testid=badge-monitoring]:not(.on)")
+    page.locator(".btn", has_text="Stop Logging").click()
+    page.wait_for_selector("[data-testid=badge-logging]:not(.on):not(.warn)")
 
     # Stop returns to editing, after telling the backend: vision.stop {}
     page.locator(".tb", has_text="Stop").click()

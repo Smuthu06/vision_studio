@@ -791,7 +791,8 @@ cleanup. **Open Sequence…** and the files listed on the start screen open an e
 | Hardware control | power on/off, connect, measure voltage and current, first valid frame |
 | Frame analysis | listens to the frame information for a while: fps, size, bit rate, dropped frames |
 | I2C transaction | an I2C read or write; checks the bytes read |
-| I2C monitoring | starts or stops monitoring, or checks the rows logged during the step |
+| Continuous monitoring | starts or stops the I2C monitoring of one or all channels, or checks what it logged: during the step, or everything since it was started |
+| Logging | starts, stops, pauses or resumes the logging of a camera model |
 | Embedded line | reads an item of the embedded line, or saves lines |
 | Fault injection | switches a Passthrough fault on or off |
 | FuSa check | runs a reaction analysis rule of the project |
@@ -799,6 +800,9 @@ cleanup. **Open Sequence…** and the files listed on the start screen open an e
 | Snap image / Show image | saves BMP / RAW, or shows a virtual channel live |
 | Operator check | a question the operator answers with Pass or Fail |
 | Wait | waits a number of milliseconds |
+
+Logging and monitoring that a sequence started are stopped when it ends, also after a failure or
+**Abort**. To leave them on, set **When the sequence ends** of the start step to **Leave it on**.
 
 * **What it does** holds the step's parameters. Camera models, channels, faults and rules are
   chosen from the tester (**Check against tester** at the top).

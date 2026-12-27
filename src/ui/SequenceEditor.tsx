@@ -20,7 +20,7 @@ import { Icon, type UiIconName } from "./icons";
 import { useOverlay } from "./overlays";
 
 export const FEATURE_ICON: Record<Feature, UiIconName> = {
-  HardwareControl: "power", FrameAnalysis: "activity", I2CTransaction: "swap", I2CMonitoring: "thermo", EmbeddedLine: "list", FaultInjection: "bolt",
+  HardwareControl: "power", FrameAnalysis: "activity", I2CTransaction: "swap", I2CMonitoring: "thermo", Logging: "record", EmbeddedLine: "list", FaultInjection: "bolt",
   FusaCheck: "check", CameraFlashing: "flash", SnapImage: "download", ImageVisualization: "image", OperatorPrompt: "flag", Wait: "clock",
 };
 
@@ -407,7 +407,7 @@ function StepForm({ doc, at, step, tester, change, problems, actions }: {
                   </select>
                 ) : p.type === "number" ? <Num id={id} value={v} onChange={(n) => setParam(k, n)} placeholder={p.default === undefined ? "" : String(p.default)} bad={badParam(k)} variables />
                   : p.source ? <Choice id={id} value={text} options={options(p) ?? []} known={options(p) !== null} variables={doc.variables} onChange={(x) => setParam(k, x)} bad={badParam(k)}
-                      optional={!p.required} none={p.source === "vc" ? "First one" : p.required ? undefined : "None"} />
+                      optional={!p.required} none={p.none ?? (p.source === "vc" ? "First one" : p.required ? undefined : "None")} />
                   : k === "message" ? <textarea id={id} className={`inp se-area ${badParam(k) ? "has-error" : ""}`} rows={2} value={text} onChange={(e) => setParam(k, e.target.value)} />
                   : p.file ? (
                     <div className="flash-path">

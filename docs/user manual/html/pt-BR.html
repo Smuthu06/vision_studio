@@ -1014,8 +1014,12 @@ limpeza, desligar. <strong>Open Sequence…</strong> e os arquivos listados na t
 <td>uma leitura ou escrita I2C; confere os bytes lidos</td>
 </tr>
 <tr>
-<td>I2C monitoring</td>
-<td>inicia ou para o monitoramento, ou confere as linhas registradas durante o passo</td>
+<td>Continuous monitoring</td>
+<td>inicia ou para o monitoramento I2C de um ou de todos os canais, ou confere o que ele registrou: durante o passo, ou tudo desde o início</td>
+</tr>
+<tr>
+<td>Logging</td>
+<td>inicia, para, pausa ou retoma o registro de um modelo de câmera</td>
 </tr>
 <tr>
 <td>Embedded line</td>
@@ -1047,6 +1051,9 @@ limpeza, desligar. <strong>Open Sequence…</strong> e os arquivos listados na t
 </tr>
 </tbody>
 </table>
+<p>O registro e o monitoramento que uma sequência iniciou são parados quando ela termina, também após
+uma falha ou <strong>Abort</strong>. Para deixá-los ligados, ajuste <strong>When the sequence ends</strong> do passo de início
+para <strong>Leave it on</strong>.</p>
 <ul>
 <li><strong>What it does</strong> traz os parâmetros do passo. Modelos de câmera, canais, falhas e regras são
   escolhidos a partir do tester (<strong>Check against tester</strong> no topo).</li>

@@ -983,6 +983,7 @@ function Studio() {
           const replies = await Promise.all(channels.map((c) =>
             command(`${COMMAND_TITLE[cmd]} – ${camName} › ${chName(c)}`, TOPIC.i2cCheck, i2cCheckPayload(camName, chName(c), state))));
           const failed = replies.filter((r) => !r?.ok).length;
+          seqMonitored.current.delete(camName);
           if (!failed) onCamera(cam.id, { monitoring: state });
           else if (state && failed < replies.length) {
             onCamera(cam.id, { monitoring: true });
@@ -1762,11 +1763,26 @@ function Studio() {
   // ---- Sequence view: the running tester's shape and the bench functions the runner uses
   const testerShape = useMemo((): TesterShape => { const t = testerShapeOf(root, catalog); return { ...t, name: t.name || targetName }; }, [root, catalog, targetName]);
   testerShapeRef.current = runMode ? testerShape : null;
-  /** What a sequence changed on the bench shows in the Cockpit and in Classic too: power, connection, the live channel. */
+  const cameraRunsRef = useRef(cameraRuns);
+  cameraRunsRef.current = cameraRuns;
+  /** channels that a sequence monitors: Classic has one state for the whole camera model */
+  const seqMonitored = useRef(new Map<string, Set<string>>());
+  /** What a sequence changed on the bench shows in the Cockpit and in Classic too: power, connection, logging, monitoring, the live channel. */
   const followSequence = (subject: string, p: Record<string, unknown>, reply: CommandReply) => {
     const cm = String(p.cameraModel ?? p.cameraModels ?? "");
     const names = Array.isArray(p.channelNames) ? p.channelNames.map(String) : [String(p.channelName ?? "")];
     const nodes = wallChoices.filter((g) => g.name === cm).flatMap((g) => g.channels).filter((c) => names.includes(c.channel));
+    const g = wallChoices.find((x) => x.name === cm);
+    if (g && (subject === TOPIC.loggingStartStop || subject === TOPIC.loggingPauseResume))
+      onCamera(g.cam.id, { logging: p.Action === "stop" ? "off" : p.Action === "pause" ? "paused" : "on" });
+    if (g && subject === TOPIC.i2cCheck) {
+      // Classic started it: all channels were on
+      const on = cameraRunsRef.current[g.cam.id]?.monitoring ? seqMonitored.current.get(cm) ?? new Set(g.channels.map((c) => c.channel)) : new Set<string>();
+      if (p.state) on.add(String(p.channel)); else on.delete(String(p.channel));
+      seqMonitored.current.set(cm, on);
+      onCamera(g.cam.id, { monitoring: on.size > 0 });
+      cameraRunsRef.current = { ...cameraRunsRef.current, [g.cam.id]: { ...(cameraRunsRef.current[g.cam.id] ?? newCameraRun()), monitoring: on.size > 0 } };
+    }
     for (const c of nodes) {
       if (subject === TOPIC.powerEnable || subject === TOPIC.powerDisable) onChannel(c.node.id, { powered: subject === TOPIC.powerEnable, powerResponse: reply.message });
       if (subject === TOPIC.connect) { const ms = firstFrames(reply, names)[c.channel]; onChannel(c.node.id, { connected: true, ...(ms !== undefined ? { firstFrameMs: ms } : {}) }); }
@@ -1781,6 +1797,14 @@ function Studio() {
       const reply = await command(title, subject, payload, false, false);
       if (reply?.ok) followSequence(subject, payload as Record<string, unknown>, reply);
       return reply;
+    },
+    isRecording: (what, cm, ch) => {
+      const g = wallChoices.find((x) => x.name === cm);
+      const run = g && cameraRunsRef.current[g.cam.id];
+      if (!run) return false;
+      if (what === "Logging") return run.logging !== "off";
+      const own = seqMonitored.current.get(cm);
+      return run.monitoring && (!own || !ch || own.has(ch));
     },
     fault: (cm, type, name) => findFault(root, catalog, cm, type, name),
     fusaRule: (cm, name) => findFusaRule(root, catalog, cm, name),

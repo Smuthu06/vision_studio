@@ -2235,7 +2235,7 @@
    "id": "test-sequence",
    "title": "Create and run a test sequence",
    "category": "Run mode",
-   "summary": "A sequence runs steps on the bench by itself (power, measure, frames, I2C, faults, FuSa, operator checks) and compares the results with limits.",
+   "summary": "A sequence runs steps on the bench by itself (power, measure, frames, I2C, logging, continuous monitoring, faults, FuSa, operator checks) and compares the results with limits.",
    "steps": [
     {
      "text": "Open **File › New › Sequence**, choose the tester it is for and start with **Smoke test** or **Empty**.",
@@ -2265,7 +2265,9 @@
     "run an automatic test",
     "sequencer",
     "edit a test sequence",
-    "test steps with limits"
+    "test steps with limits",
+    "logging in a sequence",
+    "continuous monitoring in a sequence"
    ],
    "keywords": [
     "sequence",

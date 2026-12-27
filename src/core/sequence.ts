@@ -23,7 +23,7 @@ export const SEQUENCE_SCHEMA_VERSION = 1;
 export const RESULT_KIND = "vision-studio.sequence-result";
 
 export type Feature =
-  | "HardwareControl" | "FrameAnalysis" | "I2CTransaction" | "I2CMonitoring" | "EmbeddedLine" | "FaultInjection" | "FusaCheck" | "CameraFlashing" | "SnapImage"
+  | "HardwareControl" | "FrameAnalysis" | "I2CTransaction" | "I2CMonitoring" | "Logging" | "EmbeddedLine" | "FaultInjection" | "FusaCheck" | "CameraFlashing" | "SnapImage"
   | "ImageVisualization" | "OperatorPrompt" | "Wait";
 
 export interface Limit { min?: number; max?: number; equals?: number | string }
@@ -87,6 +87,8 @@ export interface ParamSpec {
   default?: string | number;
   unit?: string;
   hint?: string;
+  /** how the editor names "no value" of a list from the tester */
+  none?: string;
   /** a number may not be below this */
   min?: number;
   /** a file on the backend PC with this extension (the editor offers Browse in the desktop program) */
@@ -112,6 +114,10 @@ export interface FeatureSpec {
 
 const CAMERA: ParamSpec = { label: "Camera Model", required: true, type: "string", source: "camera" };
 const CHANNEL: ParamSpec = { label: "Channel", required: true, type: "string", source: "channel" };
+const isStart = (p: Params) => p.action === "start";
+/** What becomes of logging or monitoring that a step started, when the sequence has ended. */
+const AT_END: ParamSpec = { label: "When the sequence ends", type: "string", oneOf: ["stop", "keep"], default: "stop", when: isStart,
+  labels: { stop: "Stop it, if still on", keep: "Leave it on" }, hint: "Stopped also after a failure or Abort, after the cleanup steps. Left on if it was on before the sequence" };
 const isCheck = (p: Params) => (p.action ?? "check") === "check";
 /** does a flashing step write this part? */
 const flashes = (part: string) => (p: Params) => (p.action ?? "all") === "all" || p.action === part;
@@ -165,17 +171,20 @@ export const FEATURES: Record<Feature, FeatureSpec> = {
     channel: true,
   },
   I2CMonitoring: {
-    label: "I2C monitoring",
-    summary: "Starts or stops the continuous monitoring of a channel, or checks what its log recorded during the step",
+    label: "Continuous monitoring",
+    summary: "Starts or stops the continuous I2C monitoring (registers, error counters, temperature) of one or all channels, or checks what it logged",
     subjects: ["vision.channel.i2cCheck", "vision.measurements.query_measurements"],
     params: {
-      cameraModel: CAMERA, channel: CHANNEL,
+      cameraModel: CAMERA, channel: { ...CHANNEL, required: false, none: "All channels", hint: "All channels: only to start and stop" },
       action: { label: "Action", required: true, type: "string", oneOf: ["start", "stop", "check"],
         labels: { start: "Start continuous monitoring", stop: "Stop continuous monitoring", check: "Check the log" } },
       log: { label: "Log", type: "string", oneOf: ["registers", "errorCount", "temperature"], default: "registers", when: isCheck,
         labels: { registers: "Register monitoring", errorCount: "Error count", temperature: "Temperature" } },
       signal: { label: "Signal", type: "string", hint: "Empty: all. Otherwise a register, counter or sensor name as in the log", when: isCheck },
-      durationMs: { label: "Duration", type: "number", default: 10000, unit: "ms", min: 1, when: isCheck, hint: "Only rows logged in this time count" },
+      window: { label: "Look at", type: "string", oneOf: ["step", "start"], default: "step", when: isCheck,
+        labels: { step: "What is logged from now on (waits)", start: "Everything since monitoring was started" }, hint: "Since the start: monitoring runs in the background of the steps before" },
+      durationMs: { label: "Duration", type: "number", default: 10000, unit: "ms", min: 1, when: (p) => isCheck(p) && p.window !== "start", hint: "Only rows logged in this time count" },
+      atEnd: AT_END,
     },
     checks: {
       failed: { label: "Failed rows", unit: "rows" }, rows: { label: "Rows logged", unit: "rows" },
@@ -184,6 +193,19 @@ export const FEATURES: Record<Feature, FeatureSpec> = {
     },
     checksFor: (p) => (!isCheck(p) ? [] : p.log === "errorCount" ? ["failed", "rows", "min", "max", "increase"] : ["failed", "rows", "min", "max"]),
     channel: true,
+  },
+  Logging: {
+    label: "Logging",
+    summary: "Starts, stops, pauses or resumes the logging of a camera model (all its channels), like the Status page in Classic",
+    subjects: ["vision.logging.startStop", "vision.logging.pauseResume"],
+    params: {
+      cameraModel: CAMERA,
+      action: { label: "Action", required: true, type: "string", oneOf: ["start", "stop", "pause", "resume"],
+        labels: { start: "Start logging", stop: "Stop logging", pause: "Pause logging", resume: "Resume logging" } },
+      atEnd: AT_END,
+    },
+    checks: {},
+    channel: false,
   },
   EmbeddedLine: {
     label: "Embedded line",
@@ -398,6 +420,7 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
           err(where, "I2C data must be hex bytes, e.g. \"AC03\" or \"0xAC 0x03\"");
         if (typeof params.slave === "string" && !/^(0x)?[0-9a-f]{1,2}$/i.test(params.slave.trim())) err(where, "I2C slave is a hex address, e.g. \"5E\"");
       }
+      if (feature === "I2CMonitoring" && isCheck(params) && !params.channel) err(where, "Continuous monitoring: choose the channel whose log is checked");
       if (feature === "OperatorPrompt" && !!params.cameraModel !== !!params.channel) err(where, "Operator check: give channel together with cameraModel");
 
       const expected: Record<string, Limit> = {};
@@ -445,7 +468,7 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
       const timeoutMs = num("timeoutMs");
       if (timeoutMs) {
         const lasts = feature === "Wait" ? params.ms : feature === "FrameAnalysis" ? params.durationMs ?? 5000
-          : feature === "I2CMonitoring" && isCheck(params) ? params.durationMs ?? 10000 : 0;
+          : feature === "I2CMonitoring" && isCheck(params) && params.window !== "start" ? params.durationMs ?? 10000 : 0;
         if (isNum(lasts) && lasts >= timeoutMs) err(where, `timeoutMs (${timeoutMs}) must be longer than the step itself (${lasts} ms)`);
         if (feature === "CameraFlashing" && timeoutMs < FLASH_MS && flashes("firmware")(params))
           warn(where, `Flashing takes minutes: a Timeout of ${timeoutMs / 1000} s is probably too short (it covers the whole step)`);
@@ -466,6 +489,14 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
   };
   const steps = readSteps("steps");
   const cleanup = readSteps("cleanup");
+  // a check "since the start" needs the start before it
+  steps.forEach((s, i) => {
+    if (s.feature !== "I2CMonitoring" || s.disabled || !isCheck(s.params) || s.params.window !== "start") return;
+    const started = steps.slice(0, i).some((x) => x.feature === "I2CMonitoring" && !x.disabled && isStart(x.params) && x.params.cameraModel === s.params.cameraModel
+      && (!x.params.channel || x.params.channel === s.params.channel));
+    // the place in the file: a list entry with an unknown feature is an error already, so the indexes agree
+    if (!started) err(`steps[${i}] (${s.id})`, "It checks everything since monitoring was started, but no step before it starts monitoring for this channel");
+  });
   for (const k of Object.keys(j))
     if (!["schemaVersion", "sequenceId", "title", "version", "tester", "onStepFail", "variables", "steps", "cleanup", "description", "project"].includes(k))
       warn(k, `“${k}” is not part of a sequence and is ignored`);

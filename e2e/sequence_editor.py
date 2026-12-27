@@ -112,6 +112,28 @@ with sync_playwright() as p:
     assert check.inner_text() == "Ready to run", ed.get_by_test_id("se-problems").inner_text()
     ed.get_by_role("button", name="Delete step").click()
 
+    # ---- logging (camera model only) and continuous monitoring (one or all channels)
+    ed.get_by_test_id("se-add-steps").click(); ed.get_by_test_id("se-feature-Logging").click()
+    assert check.inner_text() == "Ready to run", ed.get_by_test_id("se-problems").inner_text()
+    assert js()["params"] == {"cameraModel": "${cam}", "action": "start"} and ed.locator("#se-p-channel").count() == 0, js()
+    assert ed.locator("#se-p-atEnd").input_value() == "stop"
+    ed.locator("#se-p-action").select_option("pause")
+    assert ed.locator("#se-p-atEnd").count() == 0
+    ed.get_by_role("button", name="Delete step").click()
+    ed.get_by_test_id("se-step-stream").click()
+    ed.get_by_test_id("se-add-steps").click(); ed.get_by_test_id("se-feature-I2CMonitoring").click()
+    assert check.inner_text() == "Ready to run" and "channel" not in js()["params"], js()
+    assert "All channels" in ed.locator("#se-p-channel option").all_inner_texts()
+    page.screenshot(path=f"{OUT}/sequence_editor_monitoring.png")
+    ed.locator("#se-p-action").select_option("check")
+    assert "choose the channel" in ed.get_by_test_id("se-problems").inner_text()
+    ed.locator("#se-p-channel").select_option("${ch}")
+    assert check.inner_text() == "Ready to run", ed.get_by_test_id("se-problems").inner_text()
+    ed.locator("#se-p-window").select_option("start")
+    assert "no step before it starts monitoring" in ed.get_by_test_id("se-problems").inner_text() and ed.locator("#se-p-durationMs").count() == 0
+    ed.get_by_role("button", name="Delete step").click()
+    assert check.inner_text() == "Ready to run"
+
     # ---- order: buttons, keys, drag into Cleanup and back; duplicate, off, delete
     ed.get_by_test_id("se-step-settle").click()
     ed.get_by_role("button", name="Move up").click()

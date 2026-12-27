@@ -824,7 +824,8 @@ una existente.
 | Hardware control | enciende/apaga, conecta, mide voltaje y corriente, primer frame válido |
 | Frame analysis | escucha la información de frames un tiempo: fps, tamaño, tasa de bits, frames perdidos |
 | I2C transaction | una lectura o escritura I2C; revisa los bytes leídos |
-| I2C monitoring | inicia o detiene el monitoreo, o revisa las filas registradas durante el paso |
+| Continuous monitoring | inicia o detiene el monitoreo I2C de uno o todos los canales, o revisa lo que registró: durante el paso, o todo desde que se inició |
+| Logging | inicia, detiene, pausa o reanuda el registro de un modelo de cámara |
 | Embedded line | lee un elemento de la embedded line, o guarda líneas |
 | Fault injection | enciende o apaga una falla de Passthrough |
 | FuSa check | ejecuta una regla de análisis de reacción del proyecto |
@@ -832,6 +833,10 @@ una existente.
 | Snap image / Show image | guarda BMP / RAW, o muestra un canal virtual en vivo |
 | Operator check | una pregunta que el operador responde con Pass o Fail |
 | Wait | espera algunos milisegundos |
+
+El registro y el monitoreo que inició una secuencia se detienen cuando esta termina, también después
+de una falla o **Abort**. Para dejarlos encendidos, ponga **When the sequence ends** del paso de
+inicio en **Leave it on**.
 
 * **What it does** contiene los parámetros del paso. Los modelos de cámara, canales, fallas y
   reglas se eligen del tester (**Check against tester** arriba).

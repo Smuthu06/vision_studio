@@ -1026,8 +1026,12 @@ una existente.</p>
 <td>una lectura o escritura I2C; revisa los bytes leídos</td>
 </tr>
 <tr>
-<td>I2C monitoring</td>
-<td>inicia o detiene el monitoreo, o revisa las filas registradas durante el paso</td>
+<td>Continuous monitoring</td>
+<td>inicia o detiene el monitoreo I2C de uno o todos los canales, o revisa lo que registró: durante el paso, o todo desde que se inició</td>
+</tr>
+<tr>
+<td>Logging</td>
+<td>inicia, detiene, pausa o reanuda el registro de un modelo de cámara</td>
 </tr>
 <tr>
 <td>Embedded line</td>
@@ -1059,6 +1063,9 @@ una existente.</p>
 </tr>
 </tbody>
 </table>
+<p>El registro y el monitoreo que inició una secuencia se detienen cuando esta termina, también después
+de una falla o <strong>Abort</strong>. Para dejarlos encendidos, ponga <strong>When the sequence ends</strong> del paso de
+inicio en <strong>Leave it on</strong>.</p>
 <ul>
 <li><strong>What it does</strong> contiene los parámetros del paso. Los modelos de cámara, canales, fallas y
   reglas se eligen del tester (<strong>Check against tester</strong> arriba).</li>

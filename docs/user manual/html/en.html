@@ -993,8 +993,12 @@ cleanup. <strong>Open Sequence…</strong> and the files listed on the start scr
 <td>an I2C read or write; checks the bytes read</td>
 </tr>
 <tr>
-<td>I2C monitoring</td>
-<td>starts or stops monitoring, or checks the rows logged during the step</td>
+<td>Continuous monitoring</td>
+<td>starts or stops the I2C monitoring of one or all channels, or checks what it logged: during the step, or everything since it was started</td>
+</tr>
+<tr>
+<td>Logging</td>
+<td>starts, stops, pauses or resumes the logging of a camera model</td>
 </tr>
 <tr>
 <td>Embedded line</td>
@@ -1026,6 +1030,8 @@ cleanup. <strong>Open Sequence…</strong> and the files listed on the start scr
 </tr>
 </tbody>
 </table>
+<p>Logging and monitoring that a sequence started are stopped when it ends, also after a failure or
+<strong>Abort</strong>. To leave them on, set <strong>When the sequence ends</strong> of the start step to <strong>Leave it on</strong>.</p>
 <ul>
 <li><strong>What it does</strong> holds the step's parameters. Camera models, channels, faults and rules are
   chosen from the tester (<strong>Check against tester</strong> at the top).</li>

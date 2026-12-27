@@ -812,7 +812,8 @@ limpeza, desligar. **Open Sequence…** e os arquivos listados na tela inicial a
 | Hardware control | liga/desliga, conecta, mede tensão e corrente, primeiro frame válido |
 | Frame analysis | escuta as informações de frame por um tempo: fps, tamanho, taxa de bits, frames perdidos |
 | I2C transaction | uma leitura ou escrita I2C; confere os bytes lidos |
-| I2C monitoring | inicia ou para o monitoramento, ou confere as linhas registradas durante o passo |
+| Continuous monitoring | inicia ou para o monitoramento I2C de um ou de todos os canais, ou confere o que ele registrou: durante o passo, ou tudo desde o início |
+| Logging | inicia, para, pausa ou retoma o registro de um modelo de câmera |
 | Embedded line | lê um item da embedded line, ou salva linhas |
 | Fault injection | liga ou desliga uma falha de Passthrough |
 | FuSa check | executa uma regra de análise de reação do projeto |
@@ -820,6 +821,10 @@ limpeza, desligar. **Open Sequence…** e os arquivos listados na tela inicial a
 | Snap image / Show image | salva BMP / RAW, ou mostra um canal virtual ao vivo |
 | Operator check | uma pergunta que o operador responde com Pass ou Fail |
 | Wait | espera alguns milissegundos |
+
+O registro e o monitoramento que uma sequência iniciou são parados quando ela termina, também após
+uma falha ou **Abort**. Para deixá-los ligados, ajuste **When the sequence ends** do passo de início
+para **Leave it on**.
 
 * **What it does** traz os parâmetros do passo. Modelos de câmera, canais, falhas e regras são
   escolhidos a partir do tester (**Check against tester** no topo).

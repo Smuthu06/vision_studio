@@ -25,6 +25,7 @@ export interface SequenceBench {
   tester: TesterShape;
   request(title: string, subject: string, payload: unknown): Promise<CommandReply | null>;
   frameInfo(cameraModel: string, channel: string): { at: number; frames: FrameRow[] } | undefined;
+  isRecording(what: "Logging" | "I2CMonitoring", cameraModel: string, channel?: string): boolean;
   fault(cameraModel: string, type: "embeddedLine" | "i2c", name: string): Json | undefined;
   fusaRule(cameraModel: string, name: string): Json | undefined;
   flashEvents(on: (m: { subject: string; payload: string }) => void): Promise<() => void>;
@@ -93,6 +94,8 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onO
       request: (t, s, p) => benchRef.current.request(t, s, p),
       frameInfo: (cm, ch) => benchRef.current.frameInfo(cm, ch),
       vcs: (cm, ch) => benchRef.current.tester.cameras.find((c) => c.name === cm)?.channels.find((c) => c.name === ch)?.vcs ?? [],
+      channels: (cm) => benchRef.current.tester.cameras.find((c) => c.name === cm)?.channels.map((c) => c.name) ?? [],
+      isRecording: (what, cm, ch) => benchRef.current.isRecording(what, cm, ch),
       fault: (cm, type, name) => benchRef.current.fault(cm, type, name),
       fusaRule: (cm, name) => benchRef.current.fusaRule(cm, name),
       flashEvents: (on) => benchRef.current.flashEvents(on),

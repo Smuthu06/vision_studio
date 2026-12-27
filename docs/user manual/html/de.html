@@ -1029,8 +1029,12 @@ eine vorhandene.</p>
 <td>ein I2C-Lesen oder -Schreiben; prüft die gelesenen Bytes</td>
 </tr>
 <tr>
-<td>I2C monitoring</td>
-<td>startet oder stoppt die Überwachung oder prüft die während des Schritts geloggten Zeilen</td>
+<td>Continuous monitoring</td>
+<td>startet oder stoppt die I2C-Überwachung eines oder aller Kanäle oder prüft, was sie geloggt hat: während des Schritts oder alles seit ihrem Start</td>
+</tr>
+<tr>
+<td>Logging</td>
+<td>startet, stoppt, pausiert oder setzt das Logging eines Kameramodells fort</td>
 </tr>
 <tr>
 <td>Embedded line</td>
@@ -1062,6 +1066,9 @@ eine vorhandene.</p>
 </tr>
 </tbody>
 </table>
+<p>Logging und Überwachung, die eine Sequenz gestartet hat, werden an ihrem Ende gestoppt, auch nach
+einem Fehler oder <strong>Abort</strong>. Sollen sie weiterlaufen, im Startschritt <strong>When the sequence ends</strong> auf
+<strong>Leave it on</strong> stellen.</p>
 <ul>
 <li><strong>What it does</strong> enthält die Parameter des Schritts. Kameramodelle, Kanäle, Fehler und Regeln
   werden aus dem Tester gewählt (<strong>Check against tester</strong> oben).</li>

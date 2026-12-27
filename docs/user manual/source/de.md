@@ -827,7 +827,8 @@ eine vorhandene.
 | Hardware control | Strom ein/aus, verbinden, Spannung und Strom messen, erster gültiger Frame |
 | Frame analysis | hört eine Zeit lang auf die Frame-Informationen: fps, Größe, Bitrate, verlorene Frames |
 | I2C transaction | ein I2C-Lesen oder -Schreiben; prüft die gelesenen Bytes |
-| I2C monitoring | startet oder stoppt die Überwachung oder prüft die während des Schritts geloggten Zeilen |
+| Continuous monitoring | startet oder stoppt die I2C-Überwachung eines oder aller Kanäle oder prüft, was sie geloggt hat: während des Schritts oder alles seit ihrem Start |
+| Logging | startet, stoppt, pausiert oder setzt das Logging eines Kameramodells fort |
 | Embedded line | liest einen Eintrag der Embedded Line oder speichert Zeilen |
 | Fault injection | schaltet einen Passthrough-Fehler ein oder aus |
 | FuSa check | führt eine Reaktionsanalyse-Regel des Projekts aus |
@@ -835,6 +836,10 @@ eine vorhandene.
 | Snap image / Show image | speichert BMP / RAW oder zeigt einen virtuellen Kanal live |
 | Operator check | eine Frage, die der Bediener mit Pass oder Fail beantwortet |
 | Wait | wartet eine Anzahl Millisekunden |
+
+Logging und Überwachung, die eine Sequenz gestartet hat, werden an ihrem Ende gestoppt, auch nach
+einem Fehler oder **Abort**. Sollen sie weiterlaufen, im Startschritt **When the sequence ends** auf
+**Leave it on** stellen.
 
 * **What it does** enthält die Parameter des Schritts. Kameramodelle, Kanäle, Fehler und Regeln
   werden aus dem Tester gewählt (**Check against tester** oben).

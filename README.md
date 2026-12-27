@@ -586,7 +586,7 @@ connect, voltage and current, frame analysis over a time, I2C read/write and mon
 injection, FuSa checks, camera flashing, snap images, operator checks on the live image (Pass / Fail, keys P / F; no answer in time = skipped), with limits per result, retries, timeouts
 and cleanup steps that always run. The file is checked against the running tester before it can run.
 While it runs, the view switch and Stop wait (Pause, Abort). **Save result** writes a JSON file of every step.
-A fault that the sequence leaves on is switched off when it ends. Format and features:
+A fault that the sequence leaves on is switched off when it ends; logging and monitoring that it started stop too. Format and features:
 [docs/sequences.md](docs/sequences.md). The engine is `src/core/sequenceEngine.ts` (no UI, unit-tested); the page
 is `src/ui/SequencePage.tsx`.
 

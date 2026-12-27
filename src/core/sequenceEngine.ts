@@ -7,7 +7,7 @@ import {
 } from "./sequence";
 import {
   TOPIC, channelPayload, connectPayload, firstFrames, frameGrabPayload, i2cResponseText, replyNumber,
-  i2cCheckPayload, imagePayload, readElInfo, replyPaths, saveElPayload, sendI2cFilePayload, sendI2cPayload, showImagePayload, type CommandReply, type FrameRow, type GrabType,
+  i2cCheckPayload, imagePayload, loggingPayload, readElInfo, replyPaths, saveElPayload, sendI2cFilePayload, sendI2cPayload, showImagePayload, type CommandReply, type FrameRow, type GrabType,
 } from "./vision";
 import { elFaultPayload, i2cFaultPayload, parseFaultReply } from "./faultInjection";
 import { fusaPayload, parseFusaReply } from "./fusa";
@@ -69,6 +69,10 @@ export interface SeqExec {
   frameInfo(cameraModel: string, channel: string): { at: number; frames: FrameRow[] } | undefined;
   /** the virtual channels of a channel, by name, as in the tester */
   vcs(cameraModel: string, channel: string): string[];
+  /** the channels of a camera model, by name, as in the tester */
+  channels(cameraModel: string): string[];
+  /** is logging / continuous monitoring on already, before the sequence touches it? */
+  isRecording(what: Recording, cameraModel: string, channel?: string): boolean;
   /** a fault of the project's camera model, by name (undefined: not there) */
   fault(cameraModel: string, type: "embeddedLine" | "i2c", name: string): Json | undefined;
   /** a reaction analysis rule of the project's camera model, by its fault name */
@@ -83,6 +87,7 @@ export interface SeqExec {
   snapFolder?: string;
 }
 
+type Recording = "Logging" | "I2CMonitoring";
 class Aborted extends Error { constructor(what = "") { super(what ? `Aborted ${what}` : "Aborted"); } }
 class Failed extends Error {}
 /** what happened on the backend is not known: trying again could do harm */
@@ -113,6 +118,12 @@ export class SequenceRunner {
   private paused = false;
   private resumeWait: (() => void) | null = null;
   private aborted = false;
+  /** logging and monitoring that this run started and that ends with it */
+  private recordings = new Map<string, { feature: Recording; cameraModel: string; channel?: string }>();
+  /** what was on before the run changed it */
+  private onBefore = new Map<string, boolean>();
+  /** channel + log → the newest row when this run started its monitoring */
+  private monitoredFrom = new Map<string, string>();
   /** a firmware is being written: nothing else may happen to the camera until this ends (it never rejects) */
   private flashing: Promise<FlashEnd> | null = null;
   /** the part of a flashing step that runs now */
@@ -172,13 +183,25 @@ export class SequenceRunner {
     for (let i = 0; i < this.seq.cleanup.length; i++)
       await this.runStep(this.seq.cleanup[i], this.result.steps[this.seq.steps.length + i], cleanupSignal);
     // safety: no fault stays on after the sequence, whatever failed or was aborted
-    for (const f of [...this.activeFaults.values()]) {
-      const step: SeqStep = { id: `auto-off:${f.cameraModel}:${f.type}:${f.fault}`, title: `Switch off fault “${f.fault}”`, feature: "FaultInjection",
-        params: { ...f, action: "disable" }, expected: {}, retries: 1 };
+    const autoOff = async (step: SeqStep) => {
       const r = this.newResult(step, true);
       this.result.steps.push(r);
       await this.runStep(step, r, cleanupSignal);
+    };
+    for (const f of [...this.activeFaults.values()])
+      await autoOff({ id: `auto-off:${f.cameraModel}:${f.type}:${f.fault}`, title: `Switch off fault “${f.fault}”`, feature: "FaultInjection",
+        params: { ...f, action: "disable" }, expected: {}, retries: 1 });
+    // logging and monitoring end with the sequence too; logging last, so that it still sees everything above
+    const left = [...this.recordings.values()];
+    for (const cameraModel of new Set(left.filter((x) => x.feature === "I2CMonitoring").map((x) => x.cameraModel))) {
+      const on = left.filter((x) => x.feature === "I2CMonitoring" && x.cameraModel === cameraModel).map((x) => x.channel!);
+      const all = on.length > 1 && on.length === this.exec.channels(cameraModel).length;
+      for (const channel of all ? [undefined] : on)
+        await autoOff({ id: `auto-stop:monitoring:${cameraModel}${channel ? `:${channel}` : ""}`, title: `Stop continuous monitoring – ${cameraModel}${channel ? ` › ${channel}` : ""}`,
+          feature: "I2CMonitoring", params: { cameraModel, action: "stop", ...(channel ? { channel } : {}) }, expected: {}, retries: 1 });
     }
+    for (const { cameraModel } of left.filter((x) => x.feature === "Logging"))
+      await autoOff({ id: `auto-stop:logging:${cameraModel}`, title: `Stop logging – ${cameraModel}`, feature: "Logging", params: { cameraModel, action: "stop" }, expected: {}, retries: 1 });
     this.result.endedAt = this.exec.now();
     this.result.verdict = verdictOf(this.result.steps, this.aborted);
     this.emit();
@@ -317,6 +340,28 @@ export class SequenceRunner {
       : `Timed out after ${limit}; the backend answered after ${took}: ${reply.message}`;
   }
 
+  /**
+   * Notes logging or monitoring that is about to be switched on, before the request: one without an answer may still
+   * have done it. What was on before the sequence is not switched off at its end.
+   */
+  private recordingOn(feature: Recording, cameraModel: string, channel: string | undefined, endsWithRun: boolean) {
+    const key = `${feature}|${cameraModel}|${channel ?? ""}`;
+    if (!this.onBefore.has(key)) this.onBefore.set(key, this.exec.isRecording(feature, cameraModel, channel));
+    if (endsWithRun && !this.onBefore.get(key)) this.recordings.set(key, { feature, cameraModel, channel });
+    else this.recordings.delete(key);
+  }
+
+  /** The logs that a later step checks "since the start" for this channel: only these need their newest row now. */
+  private kindsCheckedSinceStart(cameraModel: string, channel: string): LogKind[] {
+    return [...new Set(this.seq.steps.filter((s) => s.feature === "I2CMonitoring" && !s.disabled && s.params.action === "check" && s.params.window === "start"
+      && s.params.cameraModel === cameraModel && s.params.channel === channel).map((s) => String(s.params.log ?? "registers") as LogKind))];
+  }
+
+  private async queryLog(signal: AbortSignal, title: string, channel: string, kind: LogKind, limit: number): Promise<LogRow[]> {
+    const reply = await this.send(signal, `${title} (log)`, QUERY_TOPIC, queryPayload(buildQuery(channel, kind, limit)));
+    return parseQueryReply(replyText(reply));
+  }
+
   private check(r: StepResult, step: SeqStep, name: string, value: number | string | null, always = true) {
     const lim: Limit | undefined = step.expected[name];
     const unit = FEATURES[step.feature].checks[name]?.unit ?? "";
@@ -422,18 +467,38 @@ export class SequenceRunner {
       case "I2CMonitoring": {
         const action = String(p.action);
         if (action === "start" || action === "stop") {
-          await this.send(signal, title, TOPIC.i2cCheck, i2cCheckPayload(cm, ch, action === "start"));
-          return { status: "passed", message: action === "start" ? "Monitoring started" : "Monitoring stopped" };
+          const on = action === "start";
+          const list = ch ? [ch] : this.exec.channels(cm);
+          if (!list.length) throw new Error(`${cm} has no channels in the tester`);
+          const refused: string[] = [];
+          for (const c of list) {
+            if (on) {
+              // where a later check "since the start" begins
+              for (const kind of this.kindsCheckedSinceStart(cm, c)) this.monitoredFrom.set(`${cm}|${c}|${kind}`, showTime((await this.queryLog(signal, title, c, kind, 1))[0]?.timestamp ?? ""));
+              this.recordingOn("I2CMonitoring", cm, c, p.atEnd !== "keep");
+            }
+            const reply = await this.ask1(signal, list.length > 1 ? `${title} › ${c}` : title, TOPIC.i2cCheck, i2cCheckPayload(cm, c, on));
+            if (!reply.ok) refused.push(`${c}: ${reply.message}`);
+            if (on ? !reply.ok : reply.ok) this.recordings.delete(`I2CMonitoring|${cm}|${c}`);
+          }
+          if (refused.length) throw new Failed(`Refused${list.length > 1 ? ` for ${refused.length} of ${list.length} channels` : ""}: ${refused.join("; ")}`);
+          return { status: "passed", message: `Monitoring ${on ? "started" : "stopped"}${list.length > 1 ? ` on ${list.length} channels` : ""}` };
         }
         const kind = String(p.log ?? "registers") as LogKind;
-        const query = async (limit: number): Promise<LogRow[]> => {
-          const reply = await this.send(signal, `${title} (log)`, QUERY_TOPIC, queryPayload(buildQuery(ch, kind, limit)));
-          return parseQueryReply(replyText(reply));
-        };
-        // only rows newer than the newest one now count: both times come from the bench PC's clock
-        const before = showTime((await query(1))[0]?.timestamp ?? "");
-        const duration = Number(p.durationMs ?? 10000);
-        await this.exec.sleep(duration, signal);
+        const query = (limit: number) => this.queryLog(signal, title, ch, kind, limit);
+        // only rows newer than the newest one then count: both times come from the bench PC's clock
+        const since = p.window === "start";
+        let before: string, period: string;
+        if (since) {
+          const from = this.monitoredFrom.get(`${cm}|${ch}|${kind}`);
+          if (from === undefined) throw new Failed("Monitoring was not started by a step before");
+          [before, period] = [from, "since monitoring was started"];
+        } else {
+          before = showTime((await query(1))[0]?.timestamp ?? "");
+          const duration = Number(p.durationMs ?? 10000);
+          await this.exec.sleep(duration, signal);
+          period = `in ${duration / 1000} s`;
+        }
         const all = (await query(LOG_ROWS)).filter((x) => showTime(x.timestamp) > before);
         const want = String(p.signal ?? "").trim().toLowerCase();
         const name = (x: LogRow) => (kind === "errorCount" ? errorCountView(x).error : kind === "registers" ? registerView(x).error : signalName(x.type, x.device));
@@ -441,7 +506,7 @@ export class SequenceRunner {
         if (!rows.length) {
           const seen = [...new Set(all.map(name))];
           throw new Failed(want && seen.length ? `“${String(p.signal)}” was not logged; the log has ${seen.slice(0, 8).join(", ")}`
-            : `Nothing was logged for ${where} in ${duration / 1000} s – is continuous monitoring running?`);
+            : `Nothing was logged for ${where} ${period} – is continuous monitoring running?`);
         }
         const values = rows.map((x) => x.value).filter((v): v is number => v !== null);
         const bad = rows.filter((x) => rowFailed(x.status));
@@ -459,8 +524,18 @@ export class SequenceRunner {
           this.check(r, step, "increase", range.size ? Math.max(...[...range.values()].map(([a, b]) => a - b)) : null);
         }
         const badNames = [...new Set(bad.map(name))];
-        return { status: "passed", message: `${rows.length} rows in ${duration / 1000} s${badNames.length ? ` · failed: ${badNames.slice(0, 5).join(", ")}` : ""}`
+        return { status: "passed", message: `${rows.length} rows ${period}${badNames.length ? ` · failed: ${badNames.slice(0, 5).join(", ")}` : ""}`
           + (all.length >= LOG_ROWS ? ` (only the newest ${LOG_ROWS} were read)` : "") };
+      }
+
+      case "Logging": {
+        const action = String(p.action) as "start" | "stop" | "pause" | "resume";
+        if (action === "start") this.recordingOn("Logging", cm, undefined, p.atEnd !== "keep");
+        const reply = await this.ask1(signal, title, action === "start" || action === "stop" ? TOPIC.loggingStartStop : TOPIC.loggingPauseResume, loggingPayload(cm, action));
+        if (action === "start" ? !reply.ok : action === "stop" && reply.ok) this.recordings.delete(`Logging|${cm}|`);
+        if (!reply.ok) throw new Failed(`Refused: ${reply.message}`);
+        r.files.push(...replyPaths(reply));
+        return { status: "passed", message: `Logging ${{ start: "started", stop: "stopped", pause: "paused", resume: "resumed" }[action]}` };
       }
 
       case "EmbeddedLine": {

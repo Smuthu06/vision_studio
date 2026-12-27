@@ -549,7 +549,8 @@ PassthroughMode 下的测试仪相机型号会出现 **Fault Injection** 节点�
 | Hardware control | 上电/断电、连接、测量电压和电流、第一个有效帧 |
 | Frame analysis | 在一段时间内监听帧信息：fps、尺寸、比特率、丢帧 |
 | I2C transaction | 一次 I2C 读或写；检查读到的字节 |
-| I2C monitoring | 启动或停止监控，或检查该步骤期间记录的行 |
+| Continuous monitoring | 启动或停止一个或全部通道的 I2C 监控，或检查其记录：该步骤期间的记录，或自启动以来的全部记录 |
+| Logging | 启动、停止、暂停或恢复一个相机型号的日志记录 |
 | Embedded line | 读取嵌入行中的一项，或保存若干行 |
 | Fault injection | 打开或关闭一个 Passthrough 故障 |
 | FuSa check | 执行项目中的一条反应分析规则 |
@@ -557,6 +558,8 @@ PassthroughMode 下的测试仪相机型号会出现 **Fault Injection** 节点�
 | Snap image / Show image | 保存 BMP / RAW，或实时显示一个虚拟通道 |
 | Operator check | 由操作员用 Pass 或 Fail 回答的问题 |
 | Wait | 等待若干毫秒 |
+
+序列启动的日志记录和监控会在序列结束时停止，失败或 **Abort** 之后也是如此。如需保持开启，请将启动步骤的 **When the sequence ends** 设为 **Leave it on**。
 
 * **What it does** 包含步骤的参数。相机型号、通道、故障和规则从测试台配置中选择（顶部的 **Check against tester**）。
 * **Expected results**：为每个结果设置条件（**between**、**at least**、**at most**、**equals**）及其数值。没有条件的结果仍会被测量、显示和保存。
