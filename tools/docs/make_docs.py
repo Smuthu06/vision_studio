@@ -177,7 +177,7 @@ def run(cmd: list, env: dict | None = None) -> None:
 def check_deps(video: bool) -> None:
     missing = []
     for mod, pkg in [("playwright", "playwright"), ("markdown", "markdown"), ("pypdf", "pypdf"), ("PIL", "Pillow")] + \
-            ([("imageio_ffmpeg", "imageio-ffmpeg")] if video else []):
+            ([("imageio_ffmpeg", "imageio-ffmpeg")] + ([("sherpa_onnx", "sherpa-onnx")] if os.environ.get("VS_VOICE", "") not in ("off", "windows") else []) if video else []):
         try:
             __import__(mod)
         except ImportError:
@@ -199,10 +199,11 @@ def main() -> None:
     ap.add_argument("--skip-manual", action="store_true")
     ap.add_argument("--skip-pdf", action="store_true", help="HTML manuals only")
     ap.add_argument("--keep", action="store_true", help="keep the temporary bench and screenshots")
-    ap.add_argument("--no-voice", action="store_true", help="videos with subtitles only")
+    ap.add_argument("--voice", choices=["female", "male", "windows", "off"], help="who speaks in the videos (default: female, a natural voice; see voice.py)")
+    ap.add_argument("--no-voice", action="store_true", help="videos with subtitles only (the same as --voice off)")
     a = ap.parse_args()
-    if a.no_voice:
-        os.environ["VS_VOICE"] = "off"
+    if a.voice or a.no_voice:
+        os.environ["VS_VOICE"] = "off" if a.no_voice else a.voice
     check_deps(not a.skip_video)
 
     exe = find_exe(a.exe)

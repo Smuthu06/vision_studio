@@ -47,10 +47,12 @@ tools\make_docs.bat --exe D:\CTP\CTP_UI.exe   :: or a given one
   it, and a rebuild with `build-windows.bat` / `build-linux.sh` keeps it instead of copying the
   generic manuals. Options: `--langs en de`, `--skip-video`, `--skip-manual`, `--skip-pdf`, `--keep`.
 
-**Voice:** the videos speak their subtitles, offline, with the voices installed in Windows (Linux: `espeak-ng`); each
-language is an audio track, and the player page switches voice and subtitles together. `python tools\docs\voice.py`
-lists the voices found; add one in *Settings › Time & language › Speech › Add voices*. A language without a voice
-keeps its subtitles. `--no-voice` leaves speech out.
+**Voice:** the videos speak their subtitles with natural voices, on your PC (no cloud service): Kokoro for English,
+Chinese, Portuguese and Spanish (Apache 2.0), Thorsten for German (CC0). They are downloaded once from GitHub (450 MB,
+checksum verified) into `%LOCALAPPDATA%\vision-studio-voices`; `python tools\docs\voice.py samples` does that and
+writes a sample of each. Each language is an audio track, and the player page switches voice and subtitles together.
+`--voice male` for a male voice, `--voice windows` for the voices installed in Windows (no download, more robotic),
+`--no-voice` for subtitles only. How abbreviations are said: `SPOKEN_IN` in `tools/docs/voice.py`.
 
 It takes about 5 minutes. Needs Python 3.10+, Node.js (`npm install` once, for the fonts) and an
 internet connection the first time (Python packages). Nothing is sent to a real backend.

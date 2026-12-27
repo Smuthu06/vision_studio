@@ -4,3 +4,4 @@ markdown>=3.5
 pypdf>=4.0
 Pillow>=10.0
 imageio-ffmpeg>=0.4.9 # bundles ffmpeg (H.264 + subtitle tracks)
+sherpa-onnx>=1.13.8,<2 # natural voices for the videos (2.x dropped the letter-to-sound part)
