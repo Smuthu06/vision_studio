@@ -3,26 +3,13 @@ on: push
 jobs:
   voice:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: python -m pip install -q imageio-ffmpeg playwright
-      - run: python tools/docs/voice.py
-        env: { PYTHONUTF8: "1" }
-      - name: raw run, with the script's messages
-        if: always()
-        shell: powershell
-        run: |
-          $f = "$env:TEMP\x y.wav"
-          [IO.File]::WriteAllText("$env:TEMP\j.json", (ConvertTo-Json @(@{lang='en';text='Hello from Windows';file=$f}, @{lang='de';text='Hallo';file="$env:TEMP\d.wav"})))
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools/docs/speak_windows.ps1 "$env:TEMP\j.json"
-          Get-Item $f | Select-Object Name, Length
-      - name: old desktop voices, on their own
-        if: always()
-        shell: powershell
-        run: |
-          $s = [IO.File]::ReadAllText("tools/docs/speak_windows.ps1").Replace("Add-Type -AssemblyName System.Runtime.WindowsRuntime", "throw 'switched off for this test'")
-          [IO.File]::WriteAllText("$env:TEMP\s.ps1", $s)
-          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\s.ps1" "$env:TEMP\j.json"
+      - run: python -m pip install -q -r tools/docs/requirements.txt
+      - run: python tools\docs\voice.py samples
+      - run: python tools\docs\voice.py
+      - run: python tools\docs\voice.py
+        env: { VS_VOICE: windows }
