@@ -1,5 +1,6 @@
-"""What the documentation videos share: a drawn cursor, timed subtitles in five languages, the H.264
-encode with one subtitle track per language, and the player page.
+"""What the documentation videos share: a drawn cursor, timed subtitles in five languages, the same
+sentences spoken (voice.py), the H.264 encode with one subtitle and one audio track per language, and the
+player page.
 
 A video script defines CAPTIONS (key → language → text) and story(r: Recorder), then calls record().
 """
@@ -17,6 +18,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "docs" / "user manual" / "source"))
 import pw_browser  # noqa: E402  (Chromium, Chrome or Edge; VS_BROWSER)
+import voice  # noqa: E402  (same folder)
 
 W, H = 1440, 900
 LANG_INFO = {  # code: (ISO 639-2 for the MP4 track, name shown in the menu)
@@ -53,9 +55,10 @@ CURSOR_JS = """
 
 
 class Recorder:
-    def __init__(self, page, captions: dict):
+    def __init__(self, page, captions: dict, spoken: dict | None = None):
         self.page = page
         self.captions = captions
+        self.spoken = spoken or {}   # language → key → sound
         self.t0 = time.monotonic()
         self.cues: list[list] = []  # [start, end, key]
 
@@ -64,7 +67,9 @@ class Recorder:
 
     def reading_time(self, key: str) -> float:
         """Seconds the slowest reader needs for this subtitle (about 15 letters a second; 7 Chinese characters)."""
-        return max(len(t) / (7 if lang.startswith("zh") else 15) + 1.2 for lang, t in self.captions[key].items())
+        read = max(len(t) / (7 if lang.startswith("zh") else 15) + 1.2 for lang, t in self.captions[key].items())
+        # and the slowest voice to say it
+        return max([read] + [voice.seconds(s[key]) + voice.GAP for s in self.spoken.values()])
 
     def say(self, key: str) -> None:
         if self.cues and self.cues[-1][1] is None:
@@ -133,20 +138,28 @@ def write_subtitles(cues: list, lang: str, out: Path, name: str, captions: dict,
     return srt, vtt
 
 
-def encode(webm: Path, srts: list[tuple[str, Path]], mp4: Path, title: str) -> None:
+def encode(webm: Path, srts: list[tuple[str, Path]], audio: list[tuple[str, Path]], mp4: Path, title: str) -> None:
     import imageio_ffmpeg
     ff = imageio_ffmpeg.get_ffmpeg_exe()
     cmd = [ff, "-y", "-loglevel", "error", "-i", str(webm)]
-    for _, s in srts:
+    for _, s in audio + srts:
         cmd += ["-i", str(s)]
-    cmd += ["-map", "0:v"] + sum((["-map", str(i + 1)] for i in range(len(srts))), [])
-    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", "25", "-c:s", "mov_text"]
+    cmd += ["-map", "0:v"] + sum((["-map", str(i + 1)] for i in range(len(audio) + len(srts))), [])
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", "25", "-c:a", "copy", "-c:s", "mov_text"]
+    for i, (lang, _) in enumerate(audio):
+        cmd += [f"-metadata:s:a:{i}", f"language={LANG_INFO[lang][0]}", f"-metadata:s:a:{i}", f"title={LANG_INFO[lang][1]}",
+                f"-metadata:s:a:{i}", f"handler_name={LANG_INFO[lang][1]}", f"-disposition:a:{i}", "default" if i == 0 else "0"]
     for i, (lang, _) in enumerate(srts):
         cmd += [f"-metadata:s:s:{i}", f"language={LANG_INFO[lang][0]}", f"-metadata:s:s:{i}", f"title={LANG_INFO[lang][1]}",
                 f"-metadata:s:s:{i}", f"handler_name={LANG_INFO[lang][1]}",   # the track name MP4 players show
                 f"-disposition:s:{i}", "default" if i == 0 else "0"]
     cmd += ["-metadata", f"title={title}", "-movflags", "+faststart", str(mp4)]
     subprocess.run(cmd, check=True)
+    # a browser plays only the first audio track: the player page uses one file per further language
+    for i, (lang, _) in enumerate(audio[1:], 1):
+        subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(mp4), "-map", "0:v", "-map", f"0:a:{i}", "-c", "copy", "-disposition:a:0", "default",
+                        "-movflags", "+faststart", str(mp4.with_suffix(f".{lang}.mp4"))], check=True)
+
 
 
 PLAYER = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -165,11 +178,18 @@ video::cue { font-size: 1.15em; background: rgba(0,0,0,.72); color: #fff; }
 <video id="v" controls preload="metadata" src="%NAME%.mp4">%TRACKS%</video>
 <div class="chapters" id="ch"></div>
 </main><script>
-const CUES = %CUES%;
+const CUES = %CUES%, FILES = %FILES%;   // FILES: language → the video that speaks it
 const v = document.getElementById('v'), sel = document.getElementById('lang');
 const want = new URLSearchParams(location.search).get('lang') || (navigator.language || 'en');
 const codes = [...sel.options].map(o => o.value);
 sel.value = codes.find(c => c.toLowerCase() === want.toLowerCase()) || codes.find(c => c.split('-')[0] === want.split('-')[0]) || 'en';
+function speak() {   // the chosen language, at the same moment of the video
+  const file = FILES[sel.value];
+  if (!file || v.getAttribute('src') === file) return;
+  const at = v.currentTime, go = !v.paused;
+  v.src = file;
+  v.addEventListener('loadedmetadata', () => { v.currentTime = at; if (go) v.play(); }, { once: true });
+}
 function apply() {
   for (const t of v.textTracks) t.mode = (t.language === sel.value) ? 'showing' : 'disabled';
   const ch = document.getElementById('ch'); ch.innerHTML = '';
@@ -177,17 +197,19 @@ function apply() {
   for (const c of CUES) { const b = document.createElement('button'); b.textContent = c.text[lang]; b.title = c.at;
     b.onclick = () => { v.currentTime = c.start + 0.05; v.play(); }; ch.appendChild(b); }
 }
-sel.onchange = apply; v.addEventListener('loadedmetadata', apply); apply();
+sel.onchange = () => { speak(); apply(); }; v.addEventListener('loadedmetadata', apply); speak(); apply();
 </script></body></html>"""
 
 
-def player(cues: list, langs: list[str], out: Path, name: str, title: str, captions: dict, app: str) -> None:
+def player(cues: list, langs: list[str], out: Path, name: str, title: str, captions: dict, app: str, spoken: list[str]) -> None:
     short = {k: {l: captions[k][l].replace("{app}", app).split(":")[0].split("：")[0].split(".")[0][:48] for l in langs} for k in captions}
     data = [{"start": round(a, 2), "at": ts(a, ".")[3:8], "text": short[k]} for a, b, k in cues]
     tracks = "".join(f'<track kind="subtitles" srclang="{l}" label="{html.escape(LANG_INFO[l][1])}" src="{name}.{l}.vtt"{" default" if i == 0 else ""}>'
                      for i, l in enumerate(langs))
-    options = "".join(f'<option value="{l}">{html.escape(LANG_INFO[l][1])}</option>' for l in langs)
-    page = (PLAYER.replace("%NAME%", name).replace("%TITLE%", html.escape(title)).replace("%SUBS%", "Subtitles · 字幕 · Untertitel · Legendas · Subtítulos")
+    options = "".join(f'<option value="{l}">{html.escape(LANG_INFO[l][1])}{" (CC)" if spoken and l not in spoken else ""}</option>' for l in langs)
+    files = {l: f"{name}.mp4" if i == 0 else f"{name}.{l}.mp4" for i, l in enumerate(spoken)}
+    page = (PLAYER.replace("%NAME%", name).replace("%TITLE%", html.escape(title)).replace("%SUBS%", "Language · 语言 · Sprache · Idioma")
+            .replace("%FILES%", json.dumps(files))
             .replace("%OPTIONS%", options).replace("%TRACKS%", tracks).replace("%CUES%", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")))
     (out / f"{name}.html").write_text(page, encoding="utf-8")
 
@@ -196,6 +218,7 @@ def record(story, captions: dict, out: Path, name: str, title: str, app: str, la
     """Runs story(Recorder) in a recorded browser, then writes <name>.mp4, <name>.<lang>.vtt/.srt and <name>.html."""
     out.mkdir(parents=True, exist_ok=True)
     raw = out / f"raw_{name}"
+    spoken = voice.speak(captions, langs, app)   # first: a scene stays until its sentence is said
     with sync_playwright() as p:
         b = pw_browser.launch(p)
         ctx = b.new_context(viewport={"width": W, "height": H}, record_video_dir=str(raw), record_video_size={"width": W, "height": H},
@@ -204,7 +227,7 @@ def record(story, captions: dict, out: Path, name: str, title: str, app: str, la
         page = ctx.new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        r = Recorder(page, captions)
+        r = Recorder(page, captions, spoken)
         try:
             story(r)
         except Exception:
@@ -224,7 +247,12 @@ def record(story, captions: dict, out: Path, name: str, title: str, app: str, la
     for lang in langs:
         srt, _ = write_subtitles(cues, lang, out, name, captions, app)
         srts.append((lang, srt))
-    encode(webm, srts, out / f"{name}.mp4", title)   # the .srt files stay: for a video site or another player
-    player(cues, langs, out, name, title, captions, app)
+    audio = []
+    for lang, sounds in spoken.items():
+        m4a = raw / f"{lang}.m4a"
+        voice.track(sounds, cues, cues[-1][1] + 0.5, m4a)
+        audio.append((lang, m4a))
+    encode(webm, srts, audio, out / f"{name}.mp4", title)   # the .srt files stay: for a video site or another player
+    player(cues, langs, out, name, title, captions, app, list(spoken))
     shutil.rmtree(raw, ignore_errors=True)
-    print(f"video: {out / (name + '.mp4')} ({cues[-1][1]:.0f} s, subtitles: {', '.join(langs)})")
+    print(f"video: {out / (name + '.mp4')} ({cues[-1][1]:.0f} s, subtitles: {', '.join(langs)}; voice: {', '.join(spoken) or 'none'})")
