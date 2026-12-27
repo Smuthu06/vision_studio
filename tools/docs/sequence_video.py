@@ -4,7 +4,7 @@
 
 Out: sequence.mp4 (one subtitle track per language), sequence.<lang>.vtt / .srt, sequence.html (player).
 The story: New Sequence for the bench's tester (Backend_Bench), look at a step and its limits, add an
-operator check, name and save it; open the tester, Start, Sequence › Open… › Run, answer the operator
+operator check, logging and continuous monitoring with a check of what it logged, name and save it; open the tester, Start, Sequence › Open… › Run, answer the operator
 checks, see why a step failed, Edit its limit, run again, Save result, Stop.
 Run by tools/docs/make_docs.py after the getting-started video, on the same bench.
 """
@@ -53,11 +53,25 @@ CAPTIONS: dict[str, dict[str, str]] = {
         "es-MX": "Seleccione un paso para ver sus parámetros y resultados esperados: aquí voltaje y corriente con mín. y máx.",
     },
     "add": {
-        "en": "Add steps puts a new step after the selected one. Here: an operator check with a question.",
-        "zh-CN": "Add steps 会在所选步骤之后添加新步骤。这里添加一个带问题的操作员确认。",
-        "de": "Add steps fügt hinter dem gewählten Schritt einen neuen ein. Hier: eine Bedienerprüfung mit Frage.",
-        "pt-BR": "Add steps coloca um novo passo depois do selecionado. Aqui: uma verificação do operador com uma pergunta.",
-        "es-MX": "Add steps agrega un paso después del seleccionado. Aquí: una revisión del operador con una pregunta.",
+        "en": "Add puts a new step after the selected one. Here: an operator check with a question.",
+        "zh-CN": "Add 会在所选步骤之后添加新步骤。这里添加一个带问题的操作员确认。",
+        "de": "Add fügt hinter dem gewählten Schritt einen neuen ein. Hier: eine Bedienerprüfung mit Frage.",
+        "pt-BR": "Add coloca um novo passo depois do selecionado. Aqui: uma verificação do operador com uma pergunta.",
+        "es-MX": "Add agrega un paso después del seleccionado. Aquí: una revisión del operador con una pregunta.",
+    },
+    "record": {
+        "en": "Logging and continuous monitoring are steps too. Started here, they run in the background of the steps that follow.",
+        "zh-CN": "日志记录和连续监控也是步骤。在这里启动后，它们会在后续步骤执行时在后台运行。",
+        "de": "Auch Logging und die kontinuierliche Überwachung sind Schritte. Hier gestartet, laufen sie im Hintergrund der folgenden Schritte.",
+        "pt-BR": "O registro e o monitoramento contínuo também são passos. Iniciados aqui, rodam em segundo plano durante os passos seguintes.",
+        "es-MX": "El registro y el monitoreo continuo también son pasos. Iniciados aquí, corren en segundo plano durante los pasos siguientes.",
+    },
+    "check_log": {
+        "en": "At the end, a second monitoring step checks everything logged since the start: no failed rows allowed.",
+        "zh-CN": "最后，第二个监控步骤检查自启动以来的全部记录：不允许有失败的行。",
+        "de": "Am Ende prüft ein zweiter Überwachungsschritt alles, was seit dem Start geloggt wurde: keine fehlerhafte Zeile erlaubt.",
+        "pt-BR": "No fim, um segundo passo de monitoramento confere tudo o que foi registrado desde o início: nenhuma linha com falha é permitida.",
+        "es-MX": "Al final, un segundo paso de monitoreo revisa todo lo registrado desde el inicio: no se permite ninguna fila con falla.",
     },
     "settings": {
         "en": "Settings: the sequence ID, title and version also name the file.",
@@ -129,6 +143,13 @@ CAPTIONS: dict[str, dict[str, str]] = {
         "pt-BR": "Save result grava um arquivo JSON com cada passo, suas medições e limites.",
         "es-MX": "Save result guarda un archivo JSON con cada paso, sus mediciones y límites.",
     },
+    "auto_stop": {
+        "en": "Logging and monitoring that the sequence started are stopped by themselves when it ends.",
+        "zh-CN": "序列启动的日志记录和监控会在序列结束时自动停止。",
+        "de": "Logging und Überwachung, die die Sequenz gestartet hat, werden an ihrem Ende von selbst gestoppt.",
+        "pt-BR": "O registro e o monitoramento que a sequência iniciou são parados sozinhos quando ela termina.",
+        "es-MX": "El registro y el monitoreo que inició la secuencia se detienen solos cuando esta termina.",
+    },
     "stop": {
         "en": "Cleanup steps such as power off always run, also after a failure or Abort. Stop ends the session.",
         "zh-CN": "清理步骤（例如断电）总会执行，失败或 Abort 后也是如此。Stop 结束本次会话。",
@@ -174,6 +195,26 @@ def story(r: Recorder) -> None:
     r.type(ed.get_by_test_id("se-title"), "Lens is clean")
     r.type(ed.locator("#se-p-message"), "Is the lens clean and free of scratches?")
     r.wait(800)
+
+    r.say("record")
+    r.click(ed.get_by_test_id("se-step-connect"))
+    for feature in ("Logging", "I2CMonitoring"):
+        r.click(ed.get_by_test_id("se-add-steps"))
+        r.click(ed.get_by_test_id(f"se-feature-{feature}"))
+        r.wait(1200)
+    r.say("check_log")
+    r.click(ed.get_by_test_id("se-step-snap"))
+    r.click(ed.get_by_test_id("se-add-steps"))
+    r.click(ed.get_by_test_id("se-feature-I2CMonitoring"))
+    r.type(ed.get_by_test_id("se-title"), "No I2C errors")
+    r.choose(ed.locator("#se-p-action"), "Check the log")
+    r.choose(ed.locator("#se-p-channel"), "${ch} = Front")
+    r.choose(ed.locator("#se-p-log"), "Error count")          # the fake backend's register log has failed rows
+    r.choose(ed.locator("#se-p-window"), "Everything since monitoring was started")
+    failed = ed.get_by_test_id("se-limit-failed")
+    r.choose(failed.get_by_role("combobox"), "equals")
+    r.type(failed.get_by_role("textbox"), "0")
+    r.wait(1200)
 
     r.say("settings")
     r.click(ed.get_by_test_id("se-settings"))
@@ -262,12 +303,17 @@ def story(r: Recorder) -> None:
     r.say("rerun")
     run_once(False)
     if "Passed" not in sp.get_by_test_id("seq-verdict").inner_text():
-        raise RuntimeError("second run did not pass: " + sp.inner_text())
+        bad = sp.locator("[data-testid^=seq-step-][data-status=failed], [data-testid^=seq-step-][data-status=error]").first
+        bad.click()
+        raise RuntimeError("second run did not pass: " + bad.inner_text() + " – " + sp.get_by_test_id("seq-message").inner_text())
     r.wait(2000)
     r.say("result")
     with page.expect_download():
         r.click(sp.get_by_test_id("seq-save"))
     r.wait(1500)
+    r.say("auto_stop")
+    r.at(sp.locator("[data-testid^='seq-step-auto-stop:logging']"))
+    r.wait(2000)
     r.say("stop")
     r.at(sp.get_by_test_id("seq-step-off"))
     r.wait(1800)
