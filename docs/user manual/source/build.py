@@ -12,7 +12,7 @@ Two outputs:
     (branding.ini), the program/INI file name (the exe's name) and the NATS topic prefix (INI) –
     see src-tauri/src/manual.rs. Marked spans carry the defaults; a small script swaps them.
 
-Needs: Python packages markdown, pypdf, Pillow, playwright (with Chromium), pdftotext
+Needs: Python packages markdown, pypdf, Pillow, playwright (with Chromium), optionally pdftotext
 (poppler-utils), and `npm install` in the repository (the @fontsource fonts).
 
 Each <lang>.md starts with a small header (title, subtitle, edition, lang, figure, contents,
@@ -250,20 +250,40 @@ def print_pdf(page, doc: str, path: Path, meta: dict | None) -> None:
     page.pdf(**opts)
 
 
-def heading_pages(pdf: Path) -> dict[str, int]:
-    """Page (1-based, in the body) of each heading marker: pdftotext (poppler-utils) when installed,
-    else pypdf."""
+def link_pages(pdf: Path) -> dict[str, int]:
+    """Page of each heading from the link targets the browser writes for the table of contents (#h1, #h2 ...)."""
+    reader = PdfReader(str(pdf))
+    number = {pg.indirect_reference.idnum: i for i, pg in enumerate(reader.pages, start=1)}
+    found: dict[str, int] = {}
+    for name, dest in reader.named_destinations.items():
+        page = dest.get("/Page")
+        idnum = getattr(page, "idnum", None) or getattr(getattr(page, "indirect_reference", None), "idnum", None)
+        name = str(name).lstrip("/#")
+        if re.fullmatch(r"h\d+", name) and idnum in number:
+            found[name] = number[idnum]
+    return found
+
+
+def marker_pages(pdf: Path) -> dict[str, int]:
+    """The same from the invisible markers in the text: pdftotext (poppler-utils) when installed, else pypdf."""
     if shutil.which("pdftotext"):
         text = subprocess.run(["pdftotext", "-enc", "UTF-8", str(pdf), "-"], check=True,
                               capture_output=True, text=True, encoding="utf-8").stdout
         pages = text.split("\f")
-    else:  # Windows without poppler: pypdf finds the markers too (they are plain text)
+    else:
         pages = [pg.extract_text() or "" for pg in PdfReader(str(pdf)).pages]
     found: dict[str, int] = {}
     for i, page in enumerate(pages, start=1):
-        for hid in re.findall(r"@@(h\d+)@@", page):
-            found.setdefault(hid, i)
+        # a reader may put spaces between the characters ("@@h 1 0@@", seen on Windows)
+        for hid in re.findall(r"@\s*@\s*(h[\d\s]*\d)\s*@\s*@", page):
+            found.setdefault(re.sub(r"\s+", "", hid), i)
     return found
+
+
+def heading_pages(pdf: Path) -> dict[str, int]:
+    """Page (1-based, in the body) of each heading. The link targets are exact and do not depend on how the text of
+    the PDF reads; the markers fill in what they lack."""
+    return {**marker_pages(pdf), **link_pages(pdf)}
 
 
 def build(lang: str, browser, cache: dict) -> Path:
@@ -276,7 +296,7 @@ def build(lang: str, browser, cache: dict) -> Path:
         pages = heading_pages(tmp / "pass1.pdf")
         missing = [h[1] for h in heads if h[1] not in pages]
         if missing:
-            raise SystemExit(f"{lang}: no page found for headings {missing}")
+            raise SystemExit(f"{lang}: no page found for headings {missing} ({len(pages)} of {len(heads)} found)")
         html2, _ = body_html(meta, md, pages, cache)
         print_pdf(page, page_doc(meta, CSS, html2), tmp / "body.pdf", meta)
         if heading_pages(tmp / "body.pdf") != pages:
