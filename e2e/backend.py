@@ -896,7 +896,7 @@ with sync_playwright() as p:
     ed.wait_for(state="detached")
     assert "E2E_SEQ_v1.1.0.sequence.json" in sp.inner_text() and sp.get_by_test_id("seq-verdict").count() == 0, "the edited file is loaded, the old result gone"
     with open(os.path.join(seq_dir, "E2E_SEQ_v1.1.0.sequence.json"), encoding="utf-8") as f:
-        assert json.load(f)["steps"][1]["expected"]["voltage"] == {"min": 9, "max": 12.5}
+        assert next(st for st in json.load(f)["steps"] if st["id"] == "vi")["expected"]["voltage"] == {"min": 9, "max": 12.5}
     # Camera flashing: everything in order with progress; then Abort while the firmware is written
     fdir = os.path.join(BENCH, "seq_flash")
     os.makedirs(fdir, exist_ok=True)
