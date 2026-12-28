@@ -50,6 +50,12 @@ def say(msg: str) -> None:
     print(f"\n== {msg}", flush=True)
 
 
+def has_sound(video: Path) -> bool:
+    import imageio_ffmpeg
+    r = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-i", str(video)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return "Audio:" in r.stderr
+
+
 def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -278,6 +284,12 @@ def main() -> None:
         for f in sorted(out.rglob("*")):
             if f.is_file() and f.suffix in (".html", ".pdf", ".mp4") and "images" not in f.parts:
                 print("  ", f.relative_to(out))
+        voice = "off" if a.no_voice else (a.voice or os.environ.get("VS_VOICE", "")).strip().lower()
+        if not a.skip_video and voice not in ("off", "0", "no"):
+            silent = [v for v in VIDEOS if v in a.videos and not has_sound(video_dir / f"{v}.mp4")]
+            if silent:
+                print(f"\nWARNING: no sound in {', '.join(silent)}: the lines \"voice: …\" above say why.\n"
+                      "  Try the voices alone: python tools/docs/voice.py    Then: make_docs.py --skip-manual")
     finally:
         for p in reversed(procs):
             if p.poll() is None:
