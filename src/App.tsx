@@ -530,8 +530,9 @@ function Studio() {
     }
     const reply = readReply(r.reply.payload);
     const replyJson = parseLoose(r.reply.payload);
+    const sent = parseLoose(payload) as { cameraTester?: { applicationName?: unknown } } | undefined;
     benchStart.current = {
-      tester: { name: String(doc.root.params.name ?? targetName), file: targetName, snapshot: parseLoose(payload) ?? null },
+      tester: { name: String(sent?.cameraTester?.applicationName ?? doc.root.params.applicationName ?? targetName), file: targetName, snapshot: sent ?? null },
       project: doc.root.params.project ? { name: String(doc.root.params.project), file: String(doc.root.params.project),
         snapshot: proj?.root ? nodeToJson(proj.root as CNode) : null } : null,
       backend: backendVersions(replyJson && typeof replyJson === "object" ? replyJson as Record<string, unknown> : null),
