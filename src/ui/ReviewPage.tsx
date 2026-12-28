@@ -150,7 +150,7 @@ export function ReviewPage({ hidden, toast }: { hidden: boolean; toast: (t: stri
         </ul>
       </aside>
       <section className="review-detail">
-        {current ? <RunDetail key={current.folder} row={current} toast={toast} />
+        {current ? <RunDetail key={`${current.folder}:${current.state}`} row={current} toast={toast} />
           : <div className="review-empty"><Icon name="activity" size={36} /><b>Choose a run</b>
             <p className="muted">Each Start logging is one run: its folder holds the backend's DuckDB log and Vision Studio's run.json.</p></div>}
       </section>
