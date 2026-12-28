@@ -197,7 +197,9 @@ with sync_playwright() as p:
     det.get_by_test_id("review-tab-sequence").click()
     steps = det.get_by_test_id("review-steps")
     steps.wait_for(timeout=20000)
-    assert steps.locator("tbody tr").count() == 3 and "passed" in steps.locator("[data-step=ask]").inner_text(), steps.inner_text()
+    # the three steps and the cleanup step that stops the logging the sequence started
+    assert steps.locator("tbody tr").count() == 4 and steps.locator("[data-step='auto-stop:logging:Capture_Camera']").count() == 1, steps.inner_text()
+    assert "passed" in steps.locator("[data-step=ask]").inner_text(), steps.inner_text()
     assert "pass" in det.get_by_test_id("review-decisions").inner_text() and "Does it look right?" in det.get_by_test_id("review-decisions").inner_text()
     page.screenshot(path=f"{OUT}/review_sequence.png")
     btn.click()
