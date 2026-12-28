@@ -101,6 +101,13 @@ jobs:
           name: regression-screenshots-windows
           path: ${{ runner.temp }}/regression/*/shots
           if-no-files-found: ignore
+      # the Review pages as the e2e suite left them, to look at without a bench
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: review-screenshots-windows
+          path: ${{ runner.temp }}/regression/*/shots/review_*.png
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: VisionStudio-portable
