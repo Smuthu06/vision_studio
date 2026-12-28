@@ -545,16 +545,16 @@ The request is made by the Vision Studio program (desktop window, or the local w
 from the PC running it). The browser never talks to NATS directly, so the NATS server needs no
 WebSocket port. `npm run dev` does the same with the `nats` npm client.
 
-### Open bench: the camera wall after Start
+### Open bench: Classic and the camera wall
 
-Start now opens **Open bench**, the run workspace. The configuration cannot change while running, so there is
+Start opens the bench in **Classic** and asks nothing; **Cockpit** and **Sequence** are one click away in the toolbar. The configuration cannot change while running, so there is
 no Configure tab: Stop returns to editing.
 
-* **Channel picker:** first it asks which channels to watch – at most 4, from any camera models. A preview
+* **Channel picker:** the first time in a run that you choose **Cockpit**, it asks which channels to watch – at most 4, from any camera models. A preview
   shows the screen: 1 channel fills it, 2 sit side by side, 3 or 4 use a 2 × 2 grid (with 3, the fourth tile
   says *No channel chosen*). Confirming sends `vision.channel.selection`, one request per camera model
   (`{"cameraModel": "sample", "channels": ["front", "rear"]}`; `[]` for a camera model that dropped out).
-  *Remember for this tester* keeps the choice on this PC. **Show channels** opens it again; **Not now** skips it.
+  *Remember for this tester* keeps the choice on this PC. **Show channels** opens it again; **Cancel** leaves the view as it was.
 * **Cockpit:** the chosen channels, each tile with its frame info: fps on top; state, width × height, bit rate,
   dropped frames and an fps sparkline in the strip under the image (always in sight, whatever the image size). **Live image:** the backend
   still writes one shared memory, `[image] shared_memory` (default `Local\SharedImageMemory`), so one tile is
@@ -573,7 +573,7 @@ no Configure tab: Stop returns to editing.
   clipped and crushed pixels, sharpness, frozen-frame check), measured on the 8-bit image shown; **Save Image**
   and **Save RAW**. **Camera wall** goes back.
 * **Classic:** the tree and the Run pages of every node, as before. Cockpit and Classic are one click apart
-  in the toolbar; the last one used is remembered.
+  in the toolbar; Start always begins in Classic.
 * On Start the build guide and the Details pane are hidden; Stop brings them back as they were.
 * Run pages open on their first working page; **Configuration** (locked) is the last tab.
 * **Camera power** is a switch (on = `powerEnable`, off = `powerDisable`). **Every 10 s** reads voltage and

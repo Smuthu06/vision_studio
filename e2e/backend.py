@@ -78,12 +78,11 @@ def last_entry(page):
     return page.locator(".backend-entry").first      # newest first
 
 
-def leave_picker(page, view="Classic"):
-    """After Start: the channel picker opens on Open bench – close it ("Not now") and show the given view."""
-    page.wait_for_selector("[data-testid=channel-picker]", timeout=10000)
-    page.get_by_test_id("channel-picker").get_by_role("button", name="Not now").click()
-    page.wait_for_selector("[data-testid=channel-picker]", state="detached")
-    page.get_by_test_id("bench-view").get_by_role("radio", name=view).click()
+def stays_in_classic(page):
+    """Start shows Classic, whatever was used last, and asks nothing: the channel picker belongs to Cockpit."""
+    page.get_by_test_id("bench-view").get_by_role("radio", name="Classic", checked=True).wait_for()
+    page.wait_for_timeout(300)
+    assert page.get_by_test_id("channel-picker").count() == 0, "the channel picker opened at Start"
 
 
 def start_and_run(page):
@@ -104,7 +103,7 @@ def start_and_run(page):
         page.screenshot(path=f"{OUT}/backend_not_running.png")
         raise AssertionError(f"Start did not run.\n--- Backend log ---\n{why}\n--- fake NATS ---\n{fake}")
     page.wait_for_selector(".tb:has-text('Stop')")
-    leave_picker(page)
+    stays_in_classic(page)
 
 
 with sync_playwright() as p:
@@ -656,11 +655,15 @@ with sync_playwright() as p:
     node("Capture_Camera")
     page.screenshot(path=f"{OUT}/run_camera_status.png")
 
-    # ---- Open bench › Cockpit: Show channels → vision.channel.selection, one live tile per channel
+    # ---- Open bench › Cockpit: channel picker → vision.channel.selection, one live tile per channel
     page.get_by_test_id("bench-view").get_by_role("radio", name="Cockpit").click()
-    page.wait_for_selector("[data-testid=cockpit] .wall-none")       # "Not now" after Start: nothing chosen yet
-    page.get_by_test_id("show-channels").first.click()
     pk = page.get_by_test_id("channel-picker")
+    pk.wait_for()
+    pk.get_by_role("button", name="Cancel").click()                  # nothing chosen: Classic stays, nothing is sent
+    pk.wait_for(state="detached")
+    assert page.get_by_test_id("cockpit").count() == 0
+    assert not [c for c in commands() if c["subject"] == "vision.channel.selection"]
+    page.get_by_test_id("bench-view").get_by_role("radio", name="Cockpit").click()
     pk.wait_for()
     pk.get_by_role("button", name="Clear").click()
     assert pk.get_by_test_id("picker-ok").is_disabled(), "nothing chosen"
@@ -744,6 +747,11 @@ with sync_playwright() as p:
     page.get_by_test_id("channel-viewer").wait_for()
     page.get_by_test_id("viewer-back").click()
     page.wait_for_selector("[data-testid=wall]")
+    # Classic and back: the channels are chosen, so it does not ask again
+    page.get_by_test_id("bench-view").get_by_role("radio", name="Classic").click()
+    page.get_by_test_id("bench-view").get_by_role("radio", name="Cockpit").click()
+    page.wait_for_selector("[data-testid=wall]")
+    assert pk.count() == 0
     # one channel less: the camera model left without channels is told so ([])
     page.get_by_test_id("show-channels").first.click()
     pk.wait_for()
@@ -1003,7 +1011,7 @@ with sync_playwright() as p:
     set_mode("text")
     start_btn(page).click()
     page.wait_for_selector(".toast:has-text('Started – backend: loaded')")
-    leave_picker(page)
+    stays_in_classic(page)
     page.locator(".tb", has_text="Stop").click()
 
     # 4. no backend listening → clear message, still idle
@@ -1053,7 +1061,7 @@ with sync_playwright() as p:
     started_at = time.time()
     start_btn(page).click()
     page.wait_for_selector(".tb:has-text('Stop')")
-    leave_picker(page)
+    stays_in_classic(page)
     item = flash_item()
     assert item.is_enabled()
     item.click()

@@ -27,13 +27,6 @@ ERRORS: list = []
 
 
 
-def leave_picker(page):
-    """After Start the channel picker opens on Open bench: "Not now", then the Classic view (tree and Run pages)."""
-    page.wait_for_selector("[data-testid=channel-picker]", timeout=15000)
-    page.get_by_test_id("channel-picker").get_by_role("button", name="Not now").click()
-    page.wait_for_selector("[data-testid=channel-picker]", state="detached")
-    page.get_by_test_id("bench-view").get_by_role("radio", name="Classic").click()
-
 def shot(page, name, clip=None):
     page.wait_for_timeout(350)
     if not page.locator(".topbar, header").count() or page.locator("#root").inner_html().strip() == "":
@@ -172,7 +165,6 @@ with sync_playwright() as p:
     # ---- Start / Run mode
     page.locator(".tb", has_text="Start").click()
     page.wait_for_selector(".tb:has-text('Stop')")
-    leave_picker(page)
     page.wait_for_timeout(400)
     shot(page, "19_started_backend_tab")
     dismiss_toasts(page)
@@ -236,7 +228,6 @@ with sync_playwright() as p:
     dismiss_toasts(page)
     page.locator(".tb", has_text="Start").click()
     page.wait_for_selector(".tb:has-text('Stop')")
-    leave_picker(page)
     hide = page.locator(".btn[title='Hide panel']")
     if hide.count():
         hide.click()
@@ -283,6 +274,7 @@ with sync_playwright() as p:
     dismiss_toasts(page)
     page.locator(".tb", has_text="Start").click()
     page.wait_for_selector(".tb:has-text('Stop')")
+    page.get_by_test_id("bench-view").get_by_role("radio", name="Cockpit").click()
     pk = page.get_by_test_id("channel-picker")
     pk.wait_for(timeout=15000)
     if pk.get_by_test_id("picker-count").inner_text() != "2":

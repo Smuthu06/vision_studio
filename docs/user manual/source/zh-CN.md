@@ -502,13 +502,13 @@ PassthroughMode 下的测试仪相机型号会出现 **Fault Injection** 节点�
 * **Classic**：*Run mode* 中介绍的配置树和运行页面。
 * **Sequence**：测试序列运行器（见 *测试序列*）。
 
-下次 **Start** 时会沿用上次使用的视图。
+**Start** 始终打开 **Classic**。
 
 ## 选择通道
 
-按下 **Start** 后立即打开 *Which cameras do you want to watch?*。可从任意相机型号中选择最多 4 个通道。预览显示布局：1 个通道占满屏幕，2 个并排，3 或 4 个使用 2 × 2 网格。**Show channels** 为每个相机型号发送 `vision.channel.selection` `{"cameraModel":"…","channels":[…]}`；发送前窗口中会列出这些请求。**Not now** 关闭窗口，不通知后端。**Remember for this tester** 会在下次 Start 时预选相同的通道。随时可以在 Cockpit 中点击 **Show channels** 再次打开该窗口。
+按下 **Start** 后首次选择 **Cockpit** 时，会打开 *Which cameras do you want to watch?*。可从任意相机型号中选择最多 4 个通道。预览显示布局：1 个通道占满屏幕，2 个并排，3 或 4 个使用 2 × 2 网格。**Show channels** 为每个相机型号发送 `vision.channel.selection` `{"cameraModel":"…","channels":[…]}`；发送前窗口中会列出这些请求。**Cancel** 保持原来的视图，不通知后端。**Remember for this tester** 会在下次预选相同的通道。随时可以在 Cockpit 中点击 **Show channels** 再次打开该窗口。
 
-![Start 之后选择通道](images/29_open_bench_picker.png)
+![为 Cockpit 选择通道](images/29_open_bench_picker.png)
 
 > **注意：** 目前后端只写入一路实时图像。第一个通道实时显示；其他磁贴显示其帧信息和 **Show live here** 按钮，点击后实时图像切换到该通道（`vision.show.imageDisplay`）。
 

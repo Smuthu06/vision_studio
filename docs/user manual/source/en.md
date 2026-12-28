@@ -719,19 +719,19 @@ After **Start**, the toolbar switches between three views of the running bench:
 * **Classic**: the tree and the Run pages described in *Run mode*.
 * **Sequence**: the test sequence runner (see *Test sequences*).
 
-The view you used last is used again at the next **Start**.
+**Start** always opens **Classic**.
 
 ## Choosing the channels
 
-Right after **Start**, *Which cameras do you want to watch?* opens. Pick up to 4 channels, from any
+The first time you choose **Cockpit** after **Start**, *Which cameras do you want to watch?* opens. Pick up to 4 channels, from any
 camera model. The preview shows the layout: 1 channel fills the screen, 2 are side by side, and 3
 or 4 use a 2 × 2 grid. **Show channels** sends `vision.channel.selection`
 `{"cameraModel":"…","channels":[…]}` for each camera model; the requests are listed in the window
-before they are sent. **Not now** closes the window without telling the backend anything.
-**Remember for this tester** pre-selects the same channels at the next Start. **Show channels** in
+before they are sent. **Cancel** leaves the view as it was and tells the backend nothing.
+**Remember for this tester** pre-selects the same channels next time. **Show channels** in
 the Cockpit opens the window again at any time.
 
-![Choosing the channels after Start](images/29_open_bench_picker.png)
+![Choosing the channels for the Cockpit](images/29_open_bench_picker.png)
 
 > **Note:** For now the backend writes one live image. The first channel is shown live; the
 > other tiles show their frame information and a **Show live here** button that switches the

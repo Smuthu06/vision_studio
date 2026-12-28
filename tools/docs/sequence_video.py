@@ -239,10 +239,6 @@ def story(r: Recorder) -> None:
     r.wait(800)
     r.click(page.locator(".tb", has_text="Start"))
     page.wait_for_selector(".tb:has-text('Stop')", timeout=20000)
-    picker = page.get_by_test_id("channel-picker")
-    picker.wait_for(timeout=15000)
-    r.click(picker.get_by_role("button", name="Not now"))
-    picker.wait_for(state="detached")
     hide = page.locator(".btn[title='Hide panel']")
     if hide.count():   # the Backend panel opened at Start
         r.click(hide.first)

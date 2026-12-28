@@ -125,8 +125,6 @@ with sync_playwright() as p:
     assert a.get_by_role("button", name="Read live value").is_disabled()
     page.locator(".tb", has_text="Start").click()
     page.wait_for_selector(".status-run.run-running", timeout=20000)
-    page.wait_for_selector("[data-testid=channel-picker]", timeout=15000)
-    page.get_by_test_id("channel-picker").get_by_role("button", name="Not now").click()
     live = a.get_by_test_id("i2c-live")
     live.wait_for()
     assert live.get_by_role("button", name="Read live value").is_disabled(), "no address is guessed"

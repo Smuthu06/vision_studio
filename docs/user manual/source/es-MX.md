@@ -750,19 +750,19 @@ Después de **Start**, la barra de herramientas cambia entre tres vistas del ban
 * **Classic**: el árbol y las páginas de ejecución descritas en *Run mode*.
 * **Sequence**: el ejecutor de secuencias de prueba (vea *Secuencias de prueba*).
 
-En el siguiente **Start** se usa otra vez la última vista.
+**Start** siempre abre **Classic**.
 
 ## Elegir los canales
 
-Justo después de **Start** se abre *Which cameras do you want to watch?*. Elija hasta 4 canales, de
+La primera vez que elige **Cockpit** después de **Start** se abre *Which cameras do you want to watch?*. Elija hasta 4 canales, de
 cualquier modelo de cámara. La vista previa muestra la distribución: 1 canal llena la pantalla, 2
 quedan lado a lado y 3 o 4 usan una cuadrícula de 2 × 2. **Show channels** envía
 `vision.channel.selection` `{"cameraModel":"…","channels":[…]}` por cada modelo de cámara; las
-solicitudes aparecen en la ventana antes de enviarse. **Not now** cierra la ventana sin avisar nada
-al backend. **Remember for this tester** preselecciona los mismos canales en el siguiente Start.
+solicitudes aparecen en la ventana antes de enviarse. **Cancel** deja la vista como estaba y no
+avisa nada al backend. **Remember for this tester** preselecciona los mismos canales la próxima vez.
 **Show channels** en el Cockpit abre la ventana otra vez en cualquier momento.
 
-![Elegir los canales después de Start](images/29_open_bench_picker.png)
+![Elegir los canales para el Cockpit](images/29_open_bench_picker.png)
 
 > **Nota:** Por ahora el backend escribe una sola imagen en vivo. El primer canal se muestra en
 > vivo; los otros mosaicos muestran su información de frames y el botón **Show live here**, que

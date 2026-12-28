@@ -1650,22 +1650,18 @@ function Studio() {
 
 
   // ---- Open bench: the camera wall and its channel picker -----------------------------------------
-  // Start opens Open bench and asks which channels to watch (max 4, any camera models); the choice
-  // goes to the backend as vision.channel.selection. The live image is the backend's one shared
+  // Start always shows Classic. Choosing Cockpit asks which channels to watch (max 4, any camera models), once
+  // per run; the choice goes to the backend as vision.channel.selection. The live image is the backend's one shared
   // memory for now (see Cockpit.tsx). Cockpit (the wall) and Classic (tree and Run pages) are one click apart.
-  const [benchView, setBenchView] = useState<"cockpit" | "classic" | "sequence">(() => {
-    const v = storage.get("vision-studio.benchView");
-    return v === "classic" || v === "sequence" ? v : "cockpit";
-  });
+  const [benchView, setBenchView] = useState<"cockpit" | "classic" | "sequence">("classic");
   /** a sequence is running: the view switch and Stop wait for it */
   const [seqRunning, setSeqRunning] = useState(false);
   seqRunningRef.current = seqRunning;
-  useEffect(() => { storage.set("vision-studio.benchView", benchView); }, [benchView]);
   const [wall, setWall] = useState<string[]>([]);            // what the backend was last told
   const [wallSel, setWallSel] = useState<string | null>(null);
   const [liveKey, setLiveKey] = useState<string | null>(null);     // the channel in the backend's one shared memory
   const [viewerKey, setViewerKey] = useState<string | null>(null); // the channel open in the image viewer
-  const [picker, setPicker] = useState<{ first: boolean; initial: string[]; remember: boolean } | null>(null);
+  const [picker, setPicker] = useState<{ initial: string[]; remember: boolean } | null>(null);
   const [pickerBusy, setPickerBusy] = useState(false);
   const [pickerError, setPickerError] = useState("");
   const beforeRun = useRef<{ guide: boolean; details: boolean } | null>(null);
@@ -1688,11 +1684,13 @@ function Studio() {
   }, [testerCams, idx]);
   const wallAvailable = wallChoices.flatMap((g) => g.channels.map((c) => c.key));
   const savedWall = () => { try { return JSON.parse(storage.get(wallStorageKey(targetName)) ?? "null"); } catch { return null; } };
-  const openPicker = (first: boolean) => {
+  const openPicker = () => {
     setPickerError("");
-    setPicker({ first, initial: !first && wall.length ? wall : restoreWall(savedWall(), wallAvailable),
-      remember: first || storage.get(wallStorageKey(targetName)) !== null });
+    setPicker({ initial: wall.length ? wall : restoreWall(savedWall(), wallAvailable),
+      remember: !wall.length || storage.get(wallStorageKey(targetName)) !== null });
   };
+  /** The first time in a run it asks for the channels; the view changes when they are confirmed (confirmWall). */
+  const showCockpit = () => { if (wall.length) setBenchView("cockpit"); else openPicker(); };
   function onStarted() {
     beforeRun.current = { guide: guideOpen, details: detailsOpen };
     setGuideOpen(false);
@@ -1701,7 +1699,8 @@ function Studio() {
     setWallSel(null);
     setLiveKey(null);
     setViewerKey(null);
-    openPicker(true);
+    setPicker(null);
+    setBenchView("classic");
   }
   // back to editing: the build guide and Details come back as they were before Start
   const prevRun = useRef(run);
@@ -1898,7 +1897,7 @@ function Studio() {
           <div className="tb-group">
             <div className="seg view-seg" role="radiogroup" aria-label="Open bench view" data-testid="bench-view"
               {...(seqRunning ? { inert: true, title: "A sequence is running – Abort it to leave the Sequence view", "aria-disabled": true } : {})}>
-              <button role="radio" aria-checked={benchView === "cockpit"} className={benchView === "cockpit" ? "on" : ""} onClick={() => setBenchView("cockpit")}
+              <button role="radio" aria-checked={benchView === "cockpit"} className={benchView === "cockpit" ? "on" : ""} onClick={showCockpit}
                 title="Camera wall: the chosen channels live, with their controls">Cockpit</button>
               <button role="radio" aria-checked={benchView === "classic"} className={benchView === "classic" ? "on" : ""} onClick={() => setBenchView("classic")}
                 title="The tree and the Run pages of every node, as before">Classic</button>
@@ -1990,7 +1989,7 @@ function Studio() {
       )}
       {benchShown && benchView === "sequence" ? null : benchShown && benchView === "cockpit" ? (
         <div className="main main-cockpit">
-          <Cockpit channels={wallChannels} now={now} selectedKey={inspected?.key ?? null} onSelect={setWallSel} onPick={() => openPicker(false)}
+          <Cockpit channels={wallChannels} now={now} selectedKey={inspected?.key ?? null} onSelect={setWallSel} onPick={openPicker}
             onClassic={openClassic} liveKey={liveKey} onLive={makeLive}
             viewer={{ key: viewerKey,
               onOpen: (ch) => { makeLive(ch); setWallSel(ch.key); setViewerKey(ch.key); },
@@ -2076,7 +2075,7 @@ function Studio() {
         i2c={{ cameras: assistCams, selectedCamera: assistCam, source: assistCams.length ? kind as "tester" | "project" : null, running: runMode, onRead: assistRead }} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
       {picker && runMode && <ChannelPicker models={pickerModels} initial={picker.initial} shown={wall} remember={picker.remember}
-        subject={wireSubject(TOPIC.channelSelection, nats?.topic)} sending={pickerBusy} error={pickerError} first={picker.first}
+        subject={wireSubject(TOPIC.channelSelection, nats?.topic)} sending={pickerBusy} error={pickerError}
         onConfirm={(sel, rem) => void confirmWall(sel, rem)} onCancel={() => setPicker(null)} />}
       {sheetOpen && <SheetImportDialog onClose={() => setSheetOpen(false)} onOpen={openConverted} />}
       {cmOpen && <ConfigManagerDialog onClose={() => setCmOpen(false)}

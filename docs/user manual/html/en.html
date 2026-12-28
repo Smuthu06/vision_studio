@@ -918,16 +918,16 @@ record <code>Frame_Measurement</code>.</p>
 <li><strong>Classic</strong>: the tree and the Run pages described in <em>Run mode</em>.</li>
 <li><strong>Sequence</strong>: the test sequence runner (see <em>Test sequences</em>).</li>
 </ul>
-<p>The view you used last is used again at the next <strong>Start</strong>.</p>
+<p><strong>Start</strong> always opens <strong>Classic</strong>.</p>
 <h2 id="h42"><span class="num">12.1</span>Choosing the channels</h2>
-<p>Right after <strong>Start</strong>, <em>Which cameras do you want to watch?</em> opens. Pick up to 4 channels, from any
+<p>The first time you choose <strong>Cockpit</strong> after <strong>Start</strong>, <em>Which cameras do you want to watch?</em> opens. Pick up to 4 channels, from any
 camera model. The preview shows the layout: 1 channel fills the screen, 2 are side by side, and 3
 or 4 use a 2 × 2 grid. <strong>Show channels</strong> sends <code><span data-vs="topic">vision</span>.channel.selection</code>
 <code>{"cameraModel":"…","channels":[…]}</code> for each camera model; the requests are listed in the window
-before they are sent. <strong>Not now</strong> closes the window without telling the backend anything.
-<strong>Remember for this tester</strong> pre-selects the same channels at the next Start. <strong>Show channels</strong> in
+before they are sent. <strong>Cancel</strong> leaves the view as it was and tells the backend nothing.
+<strong>Remember for this tester</strong> pre-selects the same channels next time. <strong>Show channels</strong> in
 the Cockpit opens the window again at any time.</p>
-<figure><div class="shot full"><img src="images/29_open_bench_picker.jpg" alt="Choosing the channels after Start" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 29</b> · Choosing the channels after Start</figcaption></figure>
+<figure><div class="shot full"><img src="images/29_open_bench_picker.jpg" alt="Choosing the channels for the Cockpit" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Figure 29</b> · Choosing the channels for the Cockpit</figcaption></figure>
 <blockquote>
 <p><strong>Note:</strong> For now the backend writes one live image. The first channel is shown live; the
 other tiles show their frame information and a <strong>Show live here</strong> button that switches the

@@ -1,5 +1,5 @@
 /**
- * Open bench › channel picker: shown right after Start, and again from "Show channels" on the
+ * Open bench › channel picker: shown when Cockpit is chosen for the first time in a run, and again from "Show channels" on the
  * camera wall. Up to 4 channels from any camera models; a preview shows how the screen is split.
  * Confirming sends vision.channel.selection (one request per camera model, see channelWall.ts).
  */
@@ -26,19 +26,17 @@ export interface PickerModel {
   channels: PickerChannel[];
 }
 
-export function ChannelPicker({ models, initial, shown, remember: rememberInit, subject, sending, error, first, onConfirm, onCancel }: {
+export function ChannelPicker({ models, initial, shown, remember: rememberInit, subject, sending, error, onConfirm, onCancel }: {
   models: PickerModel[];
   /** the selection to start from */
   initial: string[];
-  /** what the wall shows now (what the backend was last told); [] right after Start */
+  /** what the wall shows now (what the backend was last told); [] before the first choice */
   shown: string[];
   remember: boolean;
   /** vision.channel.selection as on the wire (topic prefix) */
   subject: string;
   sending: boolean;
   error: string;
-  /** right after Start: "Not now" instead of "Cancel" */
-  first: boolean;
   onConfirm: (selection: string[], remember: boolean) => void;
   onCancel: () => void;
 }) {
@@ -67,7 +65,7 @@ export function ChannelPicker({ models, initial, shown, remember: rememberInit, 
       <div className="modal channel-picker" role="dialog" aria-modal="true" aria-labelledby="picker-title" data-testid="channel-picker">
         <div className="picker-head">
           <div className="picker-titles">
-            <div className="picker-kicker">{first ? "Open bench · before the camera wall" : "Open bench · camera wall"}</div>
+            <div className="picker-kicker">Cockpit · camera wall</div>
             <h2 id="picker-title">Which cameras do you want to watch?</h2>
             <p>Pick up to {MAX_WALL_CHANNELS} channels, from any camera model. You can change this at any time with <b>Show channels</b>.</p>
           </div>
@@ -132,7 +130,7 @@ export function ChannelPicker({ models, initial, shown, remember: rememberInit, 
           <label className="log-auto"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember for this tester</label>
           <span className="spacer" />
           <button type="button" className="btn" onClick={() => setSel([])} disabled={!n || sending}>Clear</button>
-          <button type="button" className="btn" onClick={onCancel} disabled={sending}>{first ? "Not now" : "Cancel"}</button>
+          <button type="button" className="btn" onClick={onCancel} disabled={sending}>Cancel</button>
           <button type="button" ref={okRef} className="btn btn-primary" disabled={!n || sending} data-testid="picker-ok"
             onClick={() => onConfirm(sel, remember)}>
             {sending ? <><Icon name="spinner" size={14} className="spin" />Sending…</> : n ? `Show ${n} channel${n === 1 ? "" : "s"}` : "Choose a channel"}

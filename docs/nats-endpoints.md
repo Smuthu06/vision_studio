@@ -53,7 +53,7 @@ All payloads are JSON.
 | 30 | `%s.channel.frameInfo` | *(testing: Robot keywords)* | `cameraModel`, `channelName` |
 | 31 | `%s.frameInfoAll` | *(testing: Robot keywords)* | `{}` |
 | 32 | `%s.i2cMonitorAll` | *(testing: Robot keywords)* | `{}` |
-| 33 | `%s.channel.selection` | Open bench › channel picker (after Start, Show channels) | `cameraModel`, `channels[]` |
+| 33 | `%s.channel.selection` | Open bench › channel picker (Cockpit, Show channels) | `cameraModel`, `channels[]` |
 
 **Subscriptions** (the backend publishes, Vision Studio listens):
 
@@ -66,8 +66,9 @@ All payloads are JSON.
 
 ## 0. Open bench › camera wall
 
-### `%s.channel.selection` — channel picker (after Start, and Show channels)
-Start opens Open bench and asks which channels to watch: at most 4, from any camera models. Confirming sends
+### `%s.channel.selection` — channel picker (first time in Cockpit, and Show channels)
+Choosing Cockpit for the first time in a run asks which channels to watch: at most 4, from any camera models.
+Start itself stays in Classic and sends nothing. Confirming sends
 one request per camera model, with its chosen channels in the order they were ticked:
 ```json
 { "cameraModel": "sample", "channels": ["front", "rear"] }

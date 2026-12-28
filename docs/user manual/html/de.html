@@ -951,16 +951,16 @@ Werte zu diesem Zeitpunkt. Ohne Häkchen wird das Diagramm eines Signals ausgebl
 <li><strong>Classic</strong>: der Baum und die Run-Seiten, wie unter <em>Run mode</em> beschrieben.</li>
 <li><strong>Sequence</strong>: der Ablauf von Testsequenzen (siehe <em>Testsequenzen</em>).</li>
 </ul>
-<p>Beim nächsten <strong>Start</strong> erscheint wieder die zuletzt benutzte Ansicht.</p>
+<p><strong>Start</strong> öffnet immer <strong>Classic</strong>.</p>
 <h2 id="h42"><span class="num">12.1</span>Kanäle wählen</h2>
-<p>Direkt nach <strong>Start</strong> öffnet sich <em>Which cameras do you want to watch?</em>. Bis zu 4 Kanäle aus
+<p>Beim ersten Wechsel zu <strong>Cockpit</strong> nach <strong>Start</strong> öffnet sich <em>Which cameras do you want to watch?</em>. Bis zu 4 Kanäle aus
 beliebigen Kameramodellen wählen. Die Vorschau zeigt die Aufteilung: 1 Kanal füllt den Bildschirm,
 2 stehen nebeneinander, 3 oder 4 nutzen ein 2 × 2-Raster. <strong>Show channels</strong> sendet
 <code><span data-vs="topic">vision</span>.channel.selection</code> <code>{"cameraModel":"…","channels":[…]}</code> für jedes Kameramodell; die
-Anfragen stehen vor dem Senden im Fenster. <strong>Not now</strong> schließt das Fenster, ohne dem Backend etwas
-mitzuteilen. <strong>Remember for this tester</strong> wählt beim nächsten Start dieselben Kanäle vor.
+Anfragen stehen vor dem Senden im Fenster. <strong>Cancel</strong> lässt die Ansicht, wie sie war, und teilt
+dem Backend nichts mit. <strong>Remember for this tester</strong> wählt beim nächsten Mal dieselben Kanäle vor.
 <strong>Show channels</strong> im Cockpit öffnet das Fenster jederzeit wieder.</p>
-<figure><div class="shot full"><img src="images/29_open_bench_picker.jpg" alt="Kanäle nach Start wählen" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Abbildung 29</b> · Kanäle nach Start wählen</figcaption></figure>
+<figure><div class="shot full"><img src="images/29_open_bench_picker.jpg" alt="Kanäle für das Cockpit wählen" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>Abbildung 29</b> · Kanäle für das Cockpit wählen</figcaption></figure>
 <blockquote>
 <p><strong>Hinweis:</strong> Derzeit schreibt das Backend ein Livebild. Der erste Kanal wird live gezeigt; die
 anderen Kacheln zeigen ihre Frame-Informationen und die Schaltfläche <strong>Show live here</strong>, die das

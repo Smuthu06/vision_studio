@@ -701,10 +701,10 @@ PassthroughMode 下的测试仪相机型号会出现 <strong>Fault Injection</st
 <li><strong>Classic</strong>：<em>Run mode</em> 中介绍的配置树和运行页面。</li>
 <li><strong>Sequence</strong>：测试序列运行器（见 <em>测试序列</em>）。</li>
 </ul>
-<p>下次 <strong>Start</strong> 时会沿用上次使用的视图。</p>
+<p><strong>Start</strong> 始终打开 <strong>Classic</strong>。</p>
 <h2 id="h42"><span class="num">12.1</span>选择通道</h2>
-<p>按下 <strong>Start</strong> 后立即打开 <em>Which cameras do you want to watch?</em>。可从任意相机型号中选择最多 4 个通道。预览显示布局：1 个通道占满屏幕，2 个并排，3 或 4 个使用 2 × 2 网格。<strong>Show channels</strong> 为每个相机型号发送 <code><span data-vs="topic">vision</span>.channel.selection</code> <code>{"cameraModel":"…","channels":[…]}</code>；发送前窗口中会列出这些请求。<strong>Not now</strong> 关闭窗口，不通知后端。<strong>Remember for this tester</strong> 会在下次 Start 时预选相同的通道。随时可以在 Cockpit 中点击 <strong>Show channels</strong> 再次打开该窗口。</p>
-<figure><div class="shot full"><img src="images/29_open_bench_picker.jpg" alt="Start 之后选择通道" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 29</b> · Start 之后选择通道</figcaption></figure>
+<p>按下 <strong>Start</strong> 后首次选择 <strong>Cockpit</strong> 时，会打开 <em>Which cameras do you want to watch?</em>。可从任意相机型号中选择最多 4 个通道。预览显示布局：1 个通道占满屏幕，2 个并排，3 或 4 个使用 2 × 2 网格。<strong>Show channels</strong> 为每个相机型号发送 <code><span data-vs="topic">vision</span>.channel.selection</code> <code>{"cameraModel":"…","channels":[…]}</code>；发送前窗口中会列出这些请求。<strong>Cancel</strong> 保持原来的视图，不通知后端。<strong>Remember for this tester</strong> 会在下次预选相同的通道。随时可以在 Cockpit 中点击 <strong>Show channels</strong> 再次打开该窗口。</p>
+<figure><div class="shot full"><img src="images/29_open_bench_picker.jpg" alt="为 Cockpit 选择通道" loading="lazy"><div class="vs-hdr"><img class="vs-logo" src="images/logo.png" alt=""><div><b data-vs="app">Vision Studio</b><i data-vs="subtitle">Camera Configuration Editor</i></div></div></div><figcaption><b>图 29</b> · 为 Cockpit 选择通道</figcaption></figure>
 <blockquote>
 <p><strong>注意：</strong> 目前后端只写入一路实时图像。第一个通道实时显示；其他磁贴显示其帧信息和 <strong>Show live here</strong> 按钮，点击后实时图像切换到该通道（<code><span data-vs="topic">vision</span>.show.imageDisplay</code>）。</p>
 </blockquote>

@@ -739,19 +739,19 @@ Depois de **Start**, a barra de ferramentas alterna entre três visões da banca
 * **Classic**: a árvore e as páginas de execução descritas em *Run mode*.
 * **Sequence**: o executor de sequências de teste (veja *Sequências de teste*).
 
-No próximo **Start** volta a visão usada por último.
+**Start** sempre abre **Classic**.
 
 ## Escolher os canais
 
-Logo depois de **Start** abre *Which cameras do you want to watch?*. Escolha até 4 canais, de
+Na primeira vez que você escolhe **Cockpit** depois de **Start**, abre *Which cameras do you want to watch?*. Escolha até 4 canais, de
 qualquer modelo de câmera. A prévia mostra a disposição: 1 canal ocupa a tela, 2 ficam lado a
 lado e 3 ou 4 usam uma grade 2 × 2. **Show channels** envia `vision.channel.selection`
 `{"cameraModel":"…","channels":[…]}` para cada modelo de câmera; as solicitações aparecem na janela
-antes de serem enviadas. **Not now** fecha a janela sem avisar nada ao backend.
-**Remember for this tester** pré-seleciona os mesmos canais no próximo Start. **Show channels** no
+antes de serem enviadas. **Cancel** deixa a visão como estava e não avisa nada ao backend.
+**Remember for this tester** pré-seleciona os mesmos canais da próxima vez. **Show channels** no
 Cockpit abre a janela de novo a qualquer momento.
 
-![Escolhendo os canais depois de Start](images/29_open_bench_picker.png)
+![Escolhendo os canais para o Cockpit](images/29_open_bench_picker.png)
 
 > **Observação:** Por enquanto o backend grava uma imagem ao vivo. O primeiro canal aparece ao
 > vivo; os outros blocos mostram as informações de frame e o botão **Show live here**, que passa a

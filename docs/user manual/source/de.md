@@ -752,19 +752,19 @@ Nach **Start** wechselt die Symbolleiste zwischen drei Ansichten des laufenden P
 * **Classic**: der Baum und die Run-Seiten, wie unter *Run mode* beschrieben.
 * **Sequence**: der Ablauf von Testsequenzen (siehe *Testsequenzen*).
 
-Beim nächsten **Start** erscheint wieder die zuletzt benutzte Ansicht.
+**Start** öffnet immer **Classic**.
 
 ## Kanäle wählen
 
-Direkt nach **Start** öffnet sich *Which cameras do you want to watch?*. Bis zu 4 Kanäle aus
+Beim ersten Wechsel zu **Cockpit** nach **Start** öffnet sich *Which cameras do you want to watch?*. Bis zu 4 Kanäle aus
 beliebigen Kameramodellen wählen. Die Vorschau zeigt die Aufteilung: 1 Kanal füllt den Bildschirm,
 2 stehen nebeneinander, 3 oder 4 nutzen ein 2 × 2-Raster. **Show channels** sendet
 `vision.channel.selection` `{"cameraModel":"…","channels":[…]}` für jedes Kameramodell; die
-Anfragen stehen vor dem Senden im Fenster. **Not now** schließt das Fenster, ohne dem Backend etwas
-mitzuteilen. **Remember for this tester** wählt beim nächsten Start dieselben Kanäle vor.
+Anfragen stehen vor dem Senden im Fenster. **Cancel** lässt die Ansicht, wie sie war, und teilt
+dem Backend nichts mit. **Remember for this tester** wählt beim nächsten Mal dieselben Kanäle vor.
 **Show channels** im Cockpit öffnet das Fenster jederzeit wieder.
 
-![Kanäle nach Start wählen](images/29_open_bench_picker.png)
+![Kanäle für das Cockpit wählen](images/29_open_bench_picker.png)
 
 > **Hinweis:** Derzeit schreibt das Backend ein Livebild. Der erste Kanal wird live gezeigt; die
 > anderen Kacheln zeigen ihre Frame-Informationen und die Schaltfläche **Show live here**, die das

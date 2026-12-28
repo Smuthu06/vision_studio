@@ -669,7 +669,7 @@
    "summary": "Connect initializes the SerDes link of a channel so the camera streams; Connect All does it for every channel of a camera model.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -728,7 +728,7 @@
    "summary": "The first valid frame time is how long, in milliseconds, the channel took to deliver its first valid frame.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -793,7 +793,7 @@
    "summary": "Each channel with PoC Mode Internal can power the camera on or off with one switch.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -857,7 +857,7 @@
    "summary": "The channel's power measurements read the camera supply voltage (V) and current (A).",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -910,7 +910,7 @@
    "summary": "Reads bytes from a register of a device on the channel's I2C bus (sensor, serializer, EEPROM…).",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1004,7 +1004,7 @@
    "summary": "Writes bytes to a register of a device on the channel's I2C bus.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1078,7 +1078,7 @@
    "summary": "Sends a .txt I2C script from the I2C folder (INI [app] i2c_dir) to the channel, e.g. an init sequence.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1144,7 +1144,7 @@
    "summary": "The I2C worker of each channel logs register checks, error counters and temperatures while the bench runs.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1206,7 +1206,7 @@
    "summary": "Temperatures read by the I2C worker are logged with their limits and drawn as a chart.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1264,7 +1264,7 @@
    "summary": "Continuous monitoring makes the backend check the configured I2C registers of every channel of a camera model.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1321,7 +1321,7 @@
    "summary": "Logging records the camera model's measurements on the backend.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1372,7 +1372,7 @@
    "summary": "The Streaming status shows the live frame information the backend publishes for every connected channel.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1449,7 +1449,7 @@
    "summary": "Selecting a virtual channel in Run mode shows its live image from the backend's shared memory.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1510,7 +1510,7 @@
    "summary": "The backend saves a frame as an image (.bmp) or as raw data (.bin) into a folder on the backend PC.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1581,7 +1581,7 @@
    "summary": "The embedded line carries metadata of each frame (counters, temperatures, …), decoded with the project's embedded line definition.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1642,7 +1642,7 @@
    "summary": "The Frame Analysis Worker reports frame errors such as CRC errors per channel.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1690,7 +1690,7 @@
    "summary": "CaptureMode camera models can output a pulse on a channel's GPIO outputs.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1761,7 +1761,7 @@
    "summary": "PassthroughMode camera models with faults in the project get Fault Injection nodes to enable faults while running.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1824,7 +1824,7 @@
    "summary": "A FuSa check injects a trigger and measures how fast the camera reacts, by a reaction analysis rule of the project.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
@@ -1880,7 +1880,7 @@
    "summary": "Camera Flashing initializes the SerDes, flashes the boot loader, erases the flash memory and flashes the firmware, in this order.",
    "steps": [
     {
-     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and Open bench opens. Choose the channels to watch (or **Not now**); the Run pages of every node are in **Classic**.",
+     "text": "Press **Start** in the toolbar (a tester configuration must be open). Run mode begins: the editor is locked and the bench opens in **Classic**, with the Run pages of every node. For the camera wall choose **Cockpit** and pick the channels to watch.",
      "go": {
       "highlight": "Start"
      }
