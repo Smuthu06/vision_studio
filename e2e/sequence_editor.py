@@ -176,7 +176,7 @@ with sync_playwright() as p:
     page.wait_for_selector(".toast:has-text('EDITOR_TEST_v1.0.0.sequence.json')")
     saved = json.loads((DIR / "EDITOR_TEST_v1.0.0.sequence.json").read_text(encoding="utf-8"))
     assert saved["tester"] == "Backend_Bench" and saved["variables"] == {"cam": "Capture_Camera", "chan": "Front"}, saved
-    assert [s["feature"] for s in saved["steps"]][5:7] == ["FaultInjection", "FusaCheck"], saved
+    assert [s["feature"] for s in saved["steps"]][6:8] == ["FaultInjection", "FusaCheck"], saved
     assert ed.get_by_test_id("se-save").is_disabled(), "nothing to save"
     ed.get_by_test_id("se-settings").click()
     ed.locator("#se-s-desc").fill("changed")
