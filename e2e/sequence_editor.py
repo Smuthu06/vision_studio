@@ -33,7 +33,7 @@ with sync_playwright() as p:
     steps = lambda: [r.inner_text().split(". ", 1)[-1].split("\n")[0] for r in ed.get_by_test_id("se-steps").locator("li .se-row").all()]
     assert check.inner_text() == "Ready to run", check.inner_text()
     first = steps()
-    assert len(first) == 8, first
+    assert len(first) == 9 and first[0] == "Start logging", first   # logging first: the whole run is in one log folder
 
     # ---- settings
     ed.get_by_test_id("se-settings").click()
@@ -48,7 +48,7 @@ with sync_playwright() as p:
     ed.get_by_test_id("se-add-steps").click()
     page.screenshot(path=f"{OUT}/sequence_editor_add.png")
     ed.get_by_test_id("se-feature-FaultInjection").click()
-    assert steps()[5] == "Fault injection", steps()
+    assert steps()[6] == "Fault injection", steps()
     assert "parameter fault is missing" in ed.get_by_test_id("se-problems").inner_text()
     ed.locator("#se-p-cameraModel").select_option("Pass_Camera")
     ed.locator("#se-p-type").select_option("i2c")
@@ -114,12 +114,20 @@ with sync_playwright() as p:
 
     # ---- logging (camera model only) and continuous monitoring (one or all channels)
     ed.get_by_test_id("se-add-steps").click(); ed.get_by_test_id("se-feature-Logging").click()
-    assert check.inner_text() == "Ready to run", ed.get_by_test_id("se-problems").inner_text()
+    # a second Start logging for the camera model: warned, since each one makes a new run folder
+    assert check.inner_text() == "1 warning", ed.get_by_test_id("se-problems").inner_text()
+    assert "appears more than once" in ed.get_by_test_id("se-problems").inner_text()
     assert js()["params"] == {"cameraModel": "${cam}", "action": "start"} and ed.locator("#se-p-channel").count() == 0, js()
     assert ed.locator("#se-p-atEnd").input_value() == "stop"
     ed.locator("#se-p-action").select_option("pause")
-    assert ed.locator("#se-p-atEnd").count() == 0
+    assert ed.locator("#se-p-atEnd").count() == 0 and check.inner_text() == "Ready to run"
     ed.get_by_role("button", name="Delete step").click()
+    # without the first step: warned that no step starts logging first
+    ed.get_by_test_id("se-step-log").click()
+    ed.get_by_role("button", name="Delete step").click()
+    assert check.inner_text() == "1 warning" and "No step starts logging" in ed.get_by_test_id("se-problems").inner_text(), ed.get_by_test_id("se-problems").inner_text()
+    page.keyboard.press("Control+z")
+    assert check.inner_text() == "Ready to run", ed.get_by_test_id("se-problems").inner_text()
     ed.get_by_test_id("se-step-stream").click()
     ed.get_by_test_id("se-add-steps").click(); ed.get_by_test_id("se-feature-I2CMonitoring").click()
     assert check.inner_text() == "Ready to run" and "channel" not in js()["params"], js()
@@ -137,9 +145,9 @@ with sync_playwright() as p:
     # ---- order: buttons, keys, drag into Cleanup and back; duplicate, off, delete
     ed.get_by_test_id("se-step-settle").click()
     ed.get_by_role("button", name="Move up").click()
-    assert steps()[:2] == ["Let the camera start", "Camera power on"], steps()
+    assert steps()[1:3] == ["Let the camera start", "Camera power on"], steps()
     page.keyboard.press("Alt+ArrowDown")
-    assert steps()[:2] == first[:2], steps()
+    assert steps()[:3] == first[:3], steps()
     ed.get_by_test_id("se-step-snap").drag_to(ed.get_by_test_id("se-cleanup").locator(".se-end"))
     assert ed.get_by_test_id("se-cleanup").locator("li .se-row").count() == 2 and "Snap image" not in steps()
     page.keyboard.press("Control+z")

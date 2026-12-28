@@ -17,6 +17,10 @@ The backend's behaviour is read from --mode-file before every request (default "
     none      no responder (NATS 503 status, "no responders")
 In mode "error" the commands are refused too (connect: code 500; pulse configuration: invalid).
 Each received payload is written to <record>/request_<n>.json.
+
+Start logging (vision.logging.startStop, Action start) makes a new run folder under --log-root and
+writes the measurement log there as DuckDB files split by size (e2e/fake_duckdb_log.py); the reply's
+data carries the folder as "logFolder". Stop logging (or vision.stop) closes the files.
 """
 import argparse, asyncio, json, os, time
 
@@ -36,6 +40,8 @@ ap.add_argument("--port", type=int, default=14222)
 ap.add_argument("--record", required=True)
 ap.add_argument("--mode-file")
 ap.add_argument("--topic", default="vision", help="first word of every subject, like VisionStudio.ini [Topic Name] topic")
+ap.add_argument("--log-root", help="where Start logging makes its run folders (default <record>/log/test; the real backend: c:\\log\\test)")
+ap.add_argument("--log-split-kb", type=int, default=4096, help="a run's next DuckDB file starts at this size (KB)")
 args = ap.parse_args()
 os.makedirs(args.record, exist_ok=True)
 
@@ -84,6 +90,7 @@ def summary(payload: bytes) -> dict:
         "applicationName": t["applicationName"], "version": t["version"],
         "testModes": [m["mode"] for m in t["testModes"]], "cameraModels": len(cams),
         "channels": sum(len(c["channelConfiguration"]) for c in cams),
+        "versions": {"backend": "fake-backend 1.0", "bitfile": "NI1487 v10.0.0"},
     }
 
 
@@ -322,6 +329,8 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
         body = json.dumps({"application_active": not bad, "timestamp": time.strftime("%d-%m-%Y %H:%M:%S"), "healthy": not bad and bool(LOADED)})
     elif subject == "vision.stop":
         LOADED.clear()
+        for cam in list(RUN_LOGS):          # Stop of the bench ends logging too
+            await logging_command("vision.logging.startStop", {"cameraModel": cam, "Action": "stop"})
         body = json.dumps({"status": 500, "data": {"status": "not running"}} if bad else {"status": 200, "data": {"status": "stopped"}})
     elif subject == "vision.close":
         body = json.dumps({"status": 200, "data": {"status": "closed"}})
@@ -399,7 +408,8 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
     elif subject.startswith("vision.logging."):
         status = "Failed" if bad else "Done"
         code = 500 if bad else 200
-        body = f'"status": {code},\n  "data": {{\n    "cameraModel": {json.dumps(p.get("cameraModel"))},\n    "status": "{status}"\n  }}\n}}'
+        extra = "" if bad else await logging_command(subject, p)
+        body = f'"status": {code},\n  "data": {{\n    "cameraModel": {json.dumps(p.get("cameraModel"))},\n    "status": "{status}"{extra}\n  }}\n}}'
     elif subject == "vision.set.pulse.configuration":
         c = p.get("Pulse Configuration Cluster", {})
         ok = not bad and c.get("T_High_0.1us", 0) > 0 and c.get("T_Low_0.1us", 0) > 0 and len(c.get("GPIO_Settings", {}).get("Output_Enable", [])) == 12
@@ -407,6 +417,30 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
     else:  # i2cCheck, start / stop pulse
         body = json.dumps({"status": "error", "message": "channel not connected"} if bad else {"status": "ok"})
     await deliver(reply, body.encode())
+
+
+RUN_LOGS = {}      # camera model → fake_duckdb_log.RunLog while logging is on
+
+
+async def logging_command(subject: str, p: dict) -> str:
+    """Start logging: a new run folder with DuckDB files; its path goes into the reply as "logFolder". Stop ends the files."""
+    from fake_duckdb_log import RunLog
+    cam, action = str(p.get("cameraModel") or ""), str(p.get("Action") or "").lower()
+    loop = asyncio.get_running_loop()
+    if action in ("start", "stop") and cam in RUN_LOGS:
+        old = RUN_LOGS.pop(cam)
+        await loop.run_in_executor(None, old.stop)
+        print(f"logging stopped: {old.folder} ({len(old.files)} file(s))", flush=True)
+    if action == "start":
+        root = args.log_root or os.path.join(args.record, "log", "test")
+        chans = [ch for (c, ch) in known if c == cam] or [ch for (_, ch) in known]
+        run = RunLog(root, cam or "Log", chans, args.log_split_kb * 1024, drops=lambda: mode() == "drops")
+        RUN_LOGS[cam] = run
+        print(f"logging started: {run.folder}", flush=True)
+        return f',\n    "logFolder": {json.dumps(run.folder)}'
+    if action in ("pause", "resume") and cam in RUN_LOGS:
+        RUN_LOGS[cam].pause(action == "pause")
+    return ""
 
 
 LOADED = []        # a tester was loaded (healthCheck "healthy"); cleared by vision.stop

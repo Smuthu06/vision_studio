@@ -27,6 +27,8 @@ open = "5"
 async-nats = "0.38"
 tokio = { version = "1", features = ["time", "sync", "macros"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
+# Review opens the backend's DuckDB measurement logs read-only and writes sequence_results.duckdb (DuckDB built in, no DLL to ship)
+duckdb = { version = "=1.20001.0", default-features = false, features = ["bundled", "json"] }
 futures-util = { version = "0.3", default-features = false }
 
 [profile.release]

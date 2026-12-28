@@ -11,10 +11,10 @@ Usage (from anywhere):
     python e2e/run_all.py --no-build         test the last build (src-tauri/target/release)
     python e2e/run_all.py --bin <exe>        test this binary, e.g. release/VisionStudio/VisionStudio.exe
     python e2e/run_all.py --only tester,large_tree      only these browser suites (skips the checks)
-    suites: flow (flow + settings on the static web build), project_folder, bench_settings, tester, large_tree, backend, topic
+    suites: flow (flow + settings on the static web build), project_folder, bench_settings, tester, large_tree, backend, review, topic
 
 Needs: node + npm packages, cargo, python with `playwright` (+ `playwright install chromium`) and
-`jsonschema`; on Linux without a display also xvfb-run.
+`jsonschema`, and `duckdb` (the fake backend writes its log with it); on Linux without a display also xvfb-run.
 """
 from __future__ import annotations
 
@@ -229,6 +229,20 @@ def backend() -> None:
         ENV.pop("FAKE_NATS_LOG", None)
 
 
+def review() -> None:
+    step("Review: run folders, run.json, the DuckDB log split by size (binary + e2e/fake_nats.py)")
+    port = free_port()
+    logs = WORK / "review-logs"
+    edit = lambda ini: ini.replace("url = nats://127.0.0.1:4222", f"url = nats://127.0.0.1:{port}").replace(";root = C:\\log\\test", f"root = {logs}")
+    b = bench("review", fixtures=True, ini_edit=edit)
+    tdir = b / "configurations" / "tester_configuration"
+    tdir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "e2e" / "fixtures" / "backend" / "Backend_Bench_v1.0.0.json", tdir)
+    rec, mode = WORK / "nats-review", WORK / "nats-review-mode.txt"
+    fake_nats(port, rec, WORK / "fake-nats-review.log", "--mode-file", str(mode), "--log-root", str(logs), "--log-split-kb", "512")
+    py("e2e/review.py", serve(b), b, logs, rec, mode, SHOTS)
+
+
 def assistant() -> None:
     step("Assistant (F2): answers, Show me, the bench's assistant_kb.json")
     port = free_port()
@@ -340,7 +354,7 @@ def robot_suites():
 
 
 SUITES = {"flow": static_web, "project_folder": project_folder, "bench_settings": bench_settings,
-          "tester": tester, "large_tree": large_tree, "backend": backend, "topic": topic, "branding": branding, "assistant": assistant, "i2c_assistant": i2c_assistant, "web_exit": web_exit, "cm": config_manager,
+          "tester": tester, "large_tree": large_tree, "backend": backend, "review": review, "topic": topic, "branding": branding, "assistant": assistant, "i2c_assistant": i2c_assistant, "web_exit": web_exit, "cm": config_manager,
           "robot": robot_suites}
 
 

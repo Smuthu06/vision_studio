@@ -14,7 +14,7 @@ use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 /// Start the server on a background thread. Returns an error message if the
 /// address cannot be bound (e.g. the port is already in use).
 #[allow(clippy::too_many_arguments)]
-pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>, shm_name: String, brand: Arc<crate::branding::Branding>, cm: Arc<crate::cm::ConfigManager>, assistant_kb: std::path::PathBuf, register_db: std::path::PathBuf,
+pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>, shm_name: String, brand: Arc<crate::branding::Branding>, cm: Arc<crate::cm::ConfigManager>, assistant_kb: std::path::PathBuf, register_db: std::path::PathBuf, log_root: std::path::PathBuf,
     presence: Arc<crate::presence::Presence>) -> Result<(), String> {
     let addr = if host.contains(':') && !host.starts_with('[') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
     let server = Server::http(&addr).map_err(|e| format!("Could not start the web server on {addr}: {e}"))?;
@@ -25,6 +25,10 @@ pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<St
                 let path = request.url().split('?').next().unwrap_or("").to_string();
                 if let Some(op) = path.strip_prefix("/api/cm/") {
                     handle_cm(&cm, op, request);
+                } else if let Some(op) = path.strip_prefix("/api/review/") {
+                    // DuckDB queries can take a while on a long run: off this loop
+                    let (op, root) = (op.to_string(), log_root.clone());
+                    let _ = thread::Builder::new().name("vision-studio-review".into()).spawn(move || handle_review(&root, &op, request));
                 } else if path == "/api/branding" {
                     // name, subtitle and icon (data URL): every PC that can open the editor
                     let _ = request.respond(json_response(200, &brand.to_json()));
@@ -275,6 +279,31 @@ fn handle_cm(cm: &crate::cm::ConfigManager, op: &str, mut request: Request) {
         match read.ok().and_then(|_| serde_json::from_slice::<serde_json::Value>(&body).ok()) {
             None => json_response(400, &serde_json::json!({ "ok": false, "error": "Malformed request" })),
             Some(args) => match cm.call(op, &args) {
+                Ok(v) => json_response(200, &serde_json::json!({ "ok": true, "value": v })),
+                Err(e) => json_response(200, &serde_json::json!({ "ok": false, "error": e })),
+            },
+        }
+    };
+    let _ = request.respond(response);
+}
+
+/// POST /api/review/<op> {args} → Review's answer ({"ok":true,"value":…} or {"ok":false,"error":…}), see runs.rs.
+/// Only from the PC running Vision Studio: run folders are that PC's (the backend runs there too).
+fn handle_review(root: &std::path::Path, op: &str, mut request: Request) {
+    let peer_loopback = request.remote_addr().map(|a| is_loopback_ip(a.ip())).unwrap_or(false);
+    let host = request.headers().iter().find(|h| h.field.equiv("Host")).map(|h| h.value.as_str().to_string());
+    let local = is_local(peer_loopback, host.as_deref());
+    let marked = request.headers().iter().any(|h| h.field.equiv("X-Vision-Studio"));
+    let response = if request.method() != &Method::Post {
+        json_response(405, &serde_json::json!({ "ok": false, "error": "Method not allowed" }))
+    } else if !local || !marked {
+        json_response(403, &serde_json::json!({ "ok": false, "error": "Test runs open only on the PC running the program" }))
+    } else {
+        let mut body = Vec::new();
+        let read = request.as_reader().take(64 * 1024 * 1024).read_to_end(&mut body);
+        match read.ok().and_then(|_| serde_json::from_slice::<serde_json::Value>(&body).ok()) {
+            None => json_response(400, &serde_json::json!({ "ok": false, "error": "Malformed request" })),
+            Some(args) => match crate::runs::call(root, op, &args) {
                 Ok(v) => json_response(200, &serde_json::json!({ "ok": true, "value": v })),
                 Err(e) => json_response(200, &serde_json::json!({ "ok": false, "error": e })),
             },

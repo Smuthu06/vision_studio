@@ -6,10 +6,11 @@ import {
   DEFS, type NodeType,
 } from "./core/model";
 import { RANK, type Json, type Severity } from "./core/schema";
+import { parseLoose } from "./core/vision";
 import {
   browseFile, downloadJson, guardClose, isDesktop, isProjectHandle, listFolder, loadUiConfig, platformName, ProjectFileError,
   readProject, saveProject, saveUiConfig, setWindowTitle, storage, type FolderKind, type ProjectEntry, type ProjectListing,
-  UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, natsInfo, natsRequest, natsSubscribe, type NatsInfo, openManual, loadImageFile, saveCsv,
+  UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, reviewCall, natsInfo, natsRequest, natsSubscribe, type NatsInfo, openManual, loadImageFile, saveCsv,
   openPopout, closePopout, popoutListen, popoutPost, loadAssistantKb,
 } from "./platform";
 import { addFrames, channelState, type TileState } from "./core/streamTiles";
@@ -37,6 +38,9 @@ import {
 } from "./core/vision";
 import { restoreWall, selectionRequests, wallKey, wallStorageKey } from "./core/channelWall";
 import { SequencePage, type SequenceBench, type SequenceFile } from "./ui/SequencePage";
+import { ReviewPage } from "./ui/ReviewPage";
+import { backendVersions, finishRunFile, logFolderOf, sequenceResults, startRunFile, type Decision, type RunFile, type RunSequenceInfo } from "./core/runFile";
+import type { RunResult } from "./core/sequenceEngine";
 import { NewSequenceDialog, SequenceEditor, type SequenceEditorHandle } from "./ui/SequenceEditor";
 import type { TesterShape } from "./core/sequence";
 import { docFromText, docToText, isSequenceText, newSequence, sequenceFileName, type SeqDoc } from "./core/sequenceDoc";
@@ -123,6 +127,8 @@ function Studio() {
   const [settingsAt, setSettingsAt] = useState<SettingsSection | null>(null);
   const [uiFile, setUiFile] = useState<UiConfigState | null>(null);   // where the lists live (ui_config.json)
   const [folders, setFolders] = useState<Partial<Record<FolderKind, ProjectListing | null>>>({}); // null = plain browser
+  const foldersRef = useRef(folders);
+  foldersRef.current = folders;
   const projects = folders[kind] ?? null;                                  // where Save writes the open document
   const [openList, setOpenList] = useState<ProjectListing | null>(null); // File › Open dialog
   const [pickProject, setPickProject] = useState<{ dir: string | null; files: ProjectEntry[]; error?: string | null } | null>(null);
@@ -523,6 +529,13 @@ function Studio() {
       return;
     }
     const reply = readReply(r.reply.payload);
+    const replyJson = parseLoose(r.reply.payload);
+    benchStart.current = {
+      tester: { name: String(doc.root.params.name ?? targetName), file: targetName, snapshot: parseLoose(payload) ?? null },
+      project: doc.root.params.project ? { name: String(doc.root.params.project), file: String(doc.root.params.project),
+        snapshot: proj?.root ? nodeToJson(proj.root as CNode) : null } : null,
+      backend: backendVersions(replyJson && typeof replyJson === "object" ? replyJson as Record<string, unknown> : null),
+    };
     log({ level: reply.accepted ? "ok" : "error", title: `Backend: ${reply.message}`, subject: r.reply.subject,
       server: r.reply.server, elapsedMs: r.reply.elapsedMs, body: reply.pretty });
     setRun(reply.accepted ? "running" : "idle");
@@ -535,6 +548,7 @@ function Studio() {
     setRun("stopping");
     setBottomTab("backend");
     const reply = await command("Stop", TOPIC.stop, {});
+    await endAllRuns("Stop (the bench stopped, and the backend's logging with it)");
     setRun("idle");
     log({ level: "info", title: reply?.ok ? "Stopped" : `Stopped in ${appName()} – the backend did not confirm` });
     if (reply?.ok) toast(`Stopped – backend: ${reply.message}`, "success");
@@ -685,6 +699,79 @@ function Studio() {
     return m;
   }, [runMode, testerCams, live, now]);
 
+  // ---- Review: run.json in the backend's run folder ------------------------------------------------
+  // The backend makes a new run folder at each Start logging and names it in its reply; Vision Studio
+  // writes run.json there ("in_progress"), and again at Stop logging (or Stop) with the end, the log files
+  // and, for a sequence, its verdict. The core writes it (temporary file + rename) and adds the operator,
+  // its version and the sequence's git commit.
+  const benchStart = useRef<{ tester: RunFile["tester"]; project: RunFile["project"]; backend: Record<string, unknown> } | null>(null);
+  /** logging that is on, by camera model */
+  const activeRuns = useRef(new Map<string, { folder: string; file: RunFile }>());
+  /** the sequence that runs, and the run folders it logged into */
+  const seqRun = useRef<{ info: RunSequenceInfo; runs: Map<string, RunFile> } | null>(null);
+  const writeRun = async (folder: string, file: RunFile): Promise<RunFile> => {
+    try {
+      const r = await reviewCall<{ path: string; run: RunFile }>("writeRun", { folder, run: file });
+      return r.run ?? file;
+    } catch (e) {
+      log({ level: "error", title: `run.json not written in ${folder}: ${(e as Error).message}` });
+      return file;
+    }
+  };
+  const finishRun = async (cm: string, reason?: string) => {
+    const a = activeRuns.current.get(cm);
+    if (!a) return;
+    activeRuns.current.delete(cm);
+    const logFiles = await reviewCall<string[]>("logFiles", { folder: a.folder }).catch(() => undefined);
+    const done = await writeRun(a.folder, finishRunFile(a.file, Date.now(), { logFiles, endReason: reason }));
+    seqRun.current?.runs.set(a.folder, done);
+    log({ level: "ok", title: `Run finished – run.json in ${a.folder}` });
+  };
+  const endAllRuns = async (reason: string) => { for (const cm of [...activeRuns.current.keys()]) await finishRun(cm, reason); };
+  const onLogging = async (p: Record<string, unknown>, reply: CommandReply) => {
+    const cm = String(p.cameraModel ?? "");
+    const action = String(p.Action ?? "");
+    if (action === "stop") { await finishRun(cm); return; }
+    if (action !== "start") return;
+    await finishRun(cm, "Start logging again (a new run folder)");
+    const folder = logFolderOf(reply);
+    if (!folder) {
+      log({ level: "info", title: `Logging ${cm}: the backend named no run folder (logFolder), so no run.json was written and Review will not list this run` });
+      return;
+    }
+    const bs = benchStart.current;
+    const sr = seqRun.current;
+    const file = startRunFile({
+      at: Date.now(), cameraModel: cm, channels: testerShapeRef.current?.cameras.find((c) => c.name === cm)?.channels.map((c) => c.name) ?? [],
+      mode: sr ? "sequence" : "manual", tester: bs?.tester ?? { name: targetName, snapshot: null }, project: bs?.project ?? null,
+      sequence: sr?.info ?? null, backend: bs?.backend ?? {},
+    });
+    const written = await writeRun(folder, file);
+    activeRuns.current.set(cm, { folder, file: written });
+    sr?.runs.set(folder, written);
+    log({ level: "ok", title: `Logging ${cm} into ${folder} – run.json written (in progress)` });
+  };
+  const loggingRef = useRef(onLogging);
+  loggingRef.current = onLogging;
+  const onSequenceStart = (seq: { sequenceId: string; title: string; version: string }, file: SequenceFile | null) => {
+    seqRun.current = { runs: new Map(), info: { sequenceId: seq.sequenceId, title: seq.title, version: seq.version, file: file?.name,
+      dir: file?.own ? foldersRef.current.sequence?.dir : undefined } };
+  };
+  const onSequenceEnd = async (res: RunResult, decisions: Decision[]) => {
+    const sr = seqRun.current;
+    seqRun.current = null;
+    if (!sr) return;
+    for (const [folder, file] of sr.runs) {
+      try {
+        await reviewCall("writeSequenceResults", { folder, results: sequenceResults(res, decisions, { file: sr.info.file, gitCommit: file.sequence?.gitCommit }) });
+      } catch (e) { log({ level: "error", title: `sequence_results.duckdb not written in ${folder}: ${(e as Error).message}` }); }
+      const active = [...activeRuns.current.values()].find((a) => a.folder === folder);
+      const withVerdict = (f: RunFile): RunFile => ({ ...f, verdict: res.verdict, ...(f.sequence ? { sequence: { ...f.sequence, verdict: res.verdict } } : {}) });
+      if (active) active.file = await writeRun(folder, withVerdict(active.file));   // logging goes on (atEnd keep): Stop logging finishes it
+      else await writeRun(folder, withVerdict(file));
+    }
+  };
+
   const busyKey = (node: CNode, cmd: RunCommand) => `${node.id}:${cmd}`;
   /** Sends one command and logs request and reply. Returns the reply, or null when it didn't get one. */
   /** quiet: a background poll – successes are not logged and failures show no toast (they are logged). */
@@ -702,6 +789,7 @@ function Studio() {
       log({ level: reply.ok ? "ok" : "error", title: `${title}: ${reply.message}`, subject, server: r.reply.server, elapsedMs: r.reply.elapsedMs,
         body: `Request\n${JSON.stringify(payload, null, 2)}\n\nReply\n${reply.pretty.length > 20000 ? `${reply.pretty.slice(0, 20000)}\n… (${reply.pretty.length} characters)` : reply.pretty}` });
     if (!reply.ok && toastErrors) toast(`${title}: ${reply.message}`, "error");
+    if (subject === TOPIC.loggingStartStop && reply.ok) await loggingRef.current(payload as Record<string, unknown>, reply);
     return reply;
   };
 
@@ -1659,6 +1747,8 @@ function Studio() {
   });
   /** a sequence is running: the view switch and Stop wait for it */
   const [seqRunning, setSeqRunning] = useState(false);
+  /** Review: finished runs (run folders), over whatever else is shown; needs no Start */
+  const [reviewOpen, setReviewOpen] = useState(false);
   seqRunningRef.current = seqRunning;
   useEffect(() => { storage.set("vision-studio.benchView", benchView); }, [benchView]);
   const [wall, setWall] = useState<string[]>([]);            // what the backend was last told
@@ -1793,6 +1883,8 @@ function Studio() {
   liveRef.current = live;
   const seqBench = useMemo((): SequenceBench => ({
     tester: testerShape,
+    onRunStart: (seq, file) => onSequenceStart(seq, file),
+    onRunEnd: (res, decisions) => { void onSequenceEnd(res, decisions); },
     request: async (title, subject, payload) => {
       const reply = await command(title, subject, payload, false, false);
       if (reply?.ok) followSequence(subject, payload as Record<string, unknown>, reply);
@@ -1848,7 +1940,7 @@ function Studio() {
   };
 
   return (
-    <div className="app" onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragOver(true); } }}
+    <div className={`app ${reviewOpen ? "reviewing" : ""}`} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragOver(true); } }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDragOver(false); }} onDrop={onDrop}>
       {/* ------------------------------------------------ toolbar */}
       <header className="toolbar">
@@ -1916,6 +2008,12 @@ function Studio() {
                 onClick={() => void stop()} disabled={run !== "running" || seqRunning} danger={run === "running" && !seqRunning}
                 title={seqRunning ? "A sequence is running – Abort it first" : `Stop: tell the vision backend to stop (${wireSubject(TOPIC.stop, nats?.topic)})`} />}
         </div>
+        <div className="tb-group">
+          <button type="button" className={`tb tb-toggle ${reviewOpen ? "on" : ""}`} onClick={() => setReviewOpen(!reviewOpen)} aria-pressed={reviewOpen}
+            title="Review: finished test runs – their logs, frame drops, I2C results and files" data-testid="review-btn">
+            <Icon name="activity" /><span>Review</span>
+          </button>
+        </div>
         <span className="spacer" />
         {run !== "idle" && <span className={`hdr-pill run-pill run-${run}`} data-testid="header-run"><span className="run-dot" />
           {run === "starting" ? "Starting…" : run === "stopping" ? "Stopping…" : "Running"}</span>}
@@ -1966,6 +2064,10 @@ function Studio() {
           <button className="btn btn-sm" onClick={discardDraft}>Discard</button>
         </div>
       )}
+
+      <div className="main main-review" hidden={!reviewOpen}>
+        <ReviewPage hidden={!reviewOpen} toast={toast} />
+      </div>
 
       {/* ------------------------------------------------ main */}
       {!hasDoc ? (

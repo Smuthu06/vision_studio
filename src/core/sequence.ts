@@ -507,6 +507,56 @@ export function parseSequence(text: string, tester?: TesterShape): { seq: Sequen
   };
 }
 
+// ------------------------------------------------------------------------- the first step of a sequence
+const isLogStart = (s: SeqStep) => s.feature === "Logging" && !s.disabled && String(s.params.action ?? "") === "start";
+
+/**
+ * Logging has to start a sequence, so the whole run is in one run folder: warnings when no step
+ * starts logging first, or when a camera model's logging is started again later. Several camera
+ * models start their logging in the first steps, one after another.
+ */
+/** parseSequence plus the checks of how a run is logged (loggingProblems): what the editor and the Sequence view show. */
+export function checkSequence(text: string, tester?: TesterShape): { seq: Sequence | null; problems: Problem[] } {
+  const r = parseSequence(text, tester);
+  if (r.seq) return { seq: r.seq, problems: [...r.problems, ...loggingProblems(r.seq)] };
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { return r; }
+  const list = isObj(raw) && Array.isArray(raw.steps) ? raw.steps : [];
+  const steps = list.map((x, i) => {
+    const o = isObj(x) ? x : {};
+    return { id: o.id === undefined ? `step${i + 1}` : String(o.id), title: "", feature: String(o.feature ?? "") as Feature, disabled: o.disabled === true,
+      params: isObj(o.params) ? o.params : {}, expected: {}, retries: 0 } satisfies SeqStep;
+  });
+  return { seq: null, problems: [...r.problems, ...loggingProblems({ steps })] };
+}
+
+export function loggingProblems(seq: Pick<Sequence, "steps">): Problem[] {
+  const out: Problem[] = [];
+  const steps = seq.steps.map((s, i) => ({ s, i })).filter(({ s }) => !s.disabled);
+  const at = (i: number, s: SeqStep) => `steps[${i}] (${s.id})`;
+  const label = "Start logging";
+  if (!steps.length) return out;
+  let lead = 0;
+  while (lead < steps.length && isLogStart(steps[lead].s)) lead++;
+  if (lead === 0) {
+    const later = steps.find(({ s }) => isLogStart(s));
+    out.push({ path: later ? at(later.i, later.s) : at(steps[0].i, steps[0].s), level: "warning",
+      message: later ? `${label} is not the first step: the steps before it are not in the run's log folder, and Review shows the run without them`
+        : `No step starts logging: the run gets no log folder, so Review cannot show it (add ${label} as the first step)` });
+  }
+  const seen = new Map<string, number>();
+  steps.forEach(({ s, i }, k) => {
+    if (!isLogStart(s)) return;
+    const cm = String(s.params.cameraModel ?? "");
+    if (seen.has(cm)) out.push({ path: at(i, s), level: "warning",
+      message: `${label} for ${cm || "this camera model"} appears more than once: each Start logging makes a new run folder, so the sequence's results are split` });
+    else if (lead > 0 && k >= lead) out.push({ path: at(i, s), level: "warning",
+      message: `${label} for ${cm || "this camera model"} comes after other steps: put it with the first steps, so the whole run is in its log folder` });
+    seen.set(cm, i);
+  });
+  return out;
+}
+
 function checkTarget(step: SeqStep, tester: TesterShape, where: string, err: (p: string, m: string) => void, warn: (p: string, m: string) => void) {
   const cm = String(step.params.cameraModel ?? "");
   const chn = String(step.params.channel ?? "");
@@ -575,6 +625,8 @@ export function exampleSequence(tester?: TesterShape): string {
     onStepFail: "continue",
     variables: { cam: cam?.name ?? "sample", ch: ch?.name ?? "front" },
     steps: [
+      // first, so the whole run is in one log folder (Review)
+      { id: "log", title: "Start logging", feature: "Logging", params: { cameraModel: "${cam}", action: "start" } },
       { id: "power", title: "Camera power on", feature: "HardwareControl", params: { cameraModel: "${cam}", channel: "${ch}", action: "powerOn" } },
       { id: "settle", title: "Let the camera start", feature: "Wait", params: { ms: 2000 } },
       { id: "vi", title: "Voltage and current", feature: "HardwareControl", requirementId: "REQ-PWR-01",

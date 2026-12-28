@@ -56,11 +56,11 @@ describe("sequence document", () => {
   });
   it("changes the feature and keeps the target", () => {
     let d = newSequence(TESTER, "smoke");
-    const at = { section: "steps", index: 4 } as const;
+    const at = { section: "steps", index: 5 } as const;
     d = changeFeature(d, at, "SnapImage", TESTER);
-    expect(d.steps[4]).toMatchObject({ id: "stream", title: "Stream 5 s", feature: "SnapImage", params: { cameraModel: "${cam}", channel: "${ch}" } });
-    expect(d.steps[4].expected).toBeUndefined();
-    expect("durationMs" in d.steps[4].params!).toBe(false);
+    expect(d.steps[5]).toMatchObject({ id: "stream", title: "Stream 5 s", feature: "SnapImage", params: { cameraModel: "${cam}", channel: "${ch}" } });
+    expect(d.steps[5].expected).toBeUndefined();
+    expect("durationMs" in d.steps[5].params!).toBe(false);
   });
   it("renames a variable where it is used", () => {
     let d = newSequence(TESTER, "smoke");

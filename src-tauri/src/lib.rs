@@ -17,6 +17,7 @@ mod nats;
 mod snap_env;
 mod projects;
 mod register_db;
+pub mod runs;
 mod shm;
 mod ui_config;
 mod web;
@@ -158,6 +159,15 @@ async fn cm_call(cm: State<'_, Arc<cm::ConfigManager>>, op: String, args: serde_
     tauri::async_runtime::spawn_blocking(move || cm.call(&op, &args)).await.map_err(|e| e.to_string())?
 }
 
+/// Review: run folders (run.json, the backend's DuckDB log), see runs.rs. `root` is [logging] root.
+pub struct LogRoot(pub std::path::PathBuf);
+
+#[tauri::command]
+async fn review_call(root: State<'_, Arc<LogRoot>>, op: String, args: serde_json::Value) -> Result<serde_json::Value, String> {
+    let root = root.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || runs::call(&root.0, &op, &args)).await.map_err(|e| e.to_string())?
+}
+
 /// The application's name, subtitle and icon (branding.ini). Also gives the calling window the
 /// branding icon (the pop-out window is created by the page, so it asks for it here).
 #[tauri::command]
@@ -183,7 +193,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, assistant_kb_load, register_db_load, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, shm_read, branding_info, cm_call])
+        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, assistant_kb_load, register_db_load, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, shm_read, branding_info, cm_call, review_call])
         .setup(move |app| {
             let mut extra = Vec::new();
             if let Ok(d) = app.path().app_config_dir() { extra.push(d); }
@@ -220,6 +230,8 @@ pub fn run() {
             }
             app.manage(cm);
             app.manage(folders);
+            eprintln!("Vision Studio: test runs (Review) in {}", cfg.log_root_path().display());
+            app.manage(Arc::new(LogRoot(cfg.log_root_path())));
             eprintln!("Vision Studio: NATS server {} (timeout {} ms), topics {}.*", cfg.nats_url, cfg.nats_timeout_ms, cfg.topic_prefix);
             app.manage(Arc::new(nats::Nats::new(&cfg.nats_url, cfg.nats_timeout_ms, &cfg.topic_prefix)));
             app.manage(Subscriptions::default());
@@ -308,7 +320,7 @@ fn start_web_mode(app: &mut App, cfg: &Config, brand: &Branding) -> tauri::Resul
     let nats = app.state::<Arc<nats::Nats>>().inner().clone();
     let manuals = app.state::<Arc<manual::Manuals>>().inner().clone();
     let presence = Arc::new(presence::Presence::default());
-    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone(), app.state::<Arc<cm::ConfigManager>>().inner().clone(), cfg.assistant_kb_path(), cfg.register_db_path(), presence.clone()) {
+    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone(), app.state::<Arc<cm::ConfigManager>>().inner().clone(), cfg.assistant_kb_path(), cfg.register_db_path(), cfg.log_root_path(), presence.clone()) {
         let handle = app.handle().clone();
         app.dialog()
             .message(format!("{msg}\n\nChange [web] port in the INI file (or close the program using it) and start {name} again."))
