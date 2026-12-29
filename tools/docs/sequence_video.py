@@ -60,11 +60,11 @@ CAPTIONS: dict[str, dict[str, str]] = {
         "es-MX": "Add agrega un paso después del seleccionado. Aquí: una revisión del operador con una pregunta.",
     },
     "record": {
-        "en": "Logging and continuous monitoring are steps too. Started here, they run in the background of the steps that follow.",
-        "zh-CN": "日志记录和连续监控也是步骤。在这里启动后，它们会在后续步骤执行时在后台运行。",
-        "de": "Auch Logging und die kontinuierliche Überwachung sind Schritte. Hier gestartet, laufen sie im Hintergrund der folgenden Schritte.",
-        "pt-BR": "O registro e o monitoramento contínuo também são passos. Iniciados aqui, rodam em segundo plano durante os passos seguintes.",
-        "es-MX": "El registro y el monitoreo continuo también son pasos. Iniciados aquí, corren en segundo plano durante los pasos siguientes.",
+        "en": "The template already starts with Logging, so the whole run is recorded. Continuous monitoring is a step too: started here, it runs in the background.",
+        "zh-CN": "模板的第一步就是 Logging，因此整个运行都会被记录。连续监控也是一个步骤：在这里启动后，它会在后台运行。",
+        "de": "Die Vorlage beginnt schon mit Logging, so wird der ganze Lauf aufgezeichnet. Auch die kontinuierliche Überwachung ist ein Schritt: Hier gestartet, läuft sie im Hintergrund.",
+        "pt-BR": "O modelo já começa com Logging, então toda a execução é registrada. O monitoramento contínuo também é um passo: iniciado aqui, roda em segundo plano.",
+        "es-MX": "La plantilla ya empieza con Logging, así que se registra toda la ejecución. El monitoreo continuo también es un paso: iniciado aquí, corre en segundo plano.",
     },
     "check_log": {
         "en": "At the end, a second monitoring step checks everything logged since the start: no failed rows allowed.",
@@ -198,10 +198,9 @@ def story(r: Recorder) -> None:
 
     r.say("record")
     r.click(ed.get_by_test_id("se-step-connect"))
-    for feature in ("Logging", "I2CMonitoring"):
-        r.click(ed.get_by_test_id("se-add-steps"))
-        r.click(ed.get_by_test_id(f"se-feature-{feature}"))
-        r.wait(1200)
+    r.click(ed.get_by_test_id("se-add-steps"))
+    r.click(ed.get_by_test_id("se-feature-I2CMonitoring"))
+    r.wait(1200)
     r.say("check_log")
     r.click(ed.get_by_test_id("se-step-snap"))
     r.click(ed.get_by_test_id("se-add-steps"))
