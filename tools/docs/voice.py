@@ -94,7 +94,8 @@ def model(name: str) -> Path:
         raise RuntimeError(f"{archive.name} is damaged or not the expected file (deleted). Try again, or download {url}")
     print(f"voice: unpacking {name}", flush=True)
     with tempfile.TemporaryDirectory(dir=home) as t, tarfile.open(archive, "r:bz2") as tar:
-        tar.extractall(t, filter="data")
+        # Python before 3.11.4 (3.10.12) has no filter; the checksum above already says it is the expected file
+        tar.extractall(t, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
         shutil.rmtree(home / name, ignore_errors=True)
         (Path(t) / name).replace(home / name)
     archive.unlink()
