@@ -86,6 +86,7 @@ function fakeExec(opts: { answers?: Record<string, unknown>; prompt?: PromptAnsw
     frameInfo: () => (opts.frames ? { at: t, frames: opts.frames() } : undefined),
     vcs: () => ["Image"],
     channels: () => ["Front"],
+    logModel: () => undefined,
     isRecording: () => false,
     fault: (_cm, _t, name) => ({ faultName: name }),
     fusaRule: (_cm, name) => ({ faultName: name }),
@@ -192,7 +193,7 @@ describe("SequenceRunner", () => {
     let runner: SequenceRunner | null = null;
     const exec: SeqExec = {
       async request(_t, subject) { sent.push(subject); return readCommandReply('{"status":200}'); },
-      frameInfo: () => undefined, vcs: () => [], channels: () => [], isRecording: () => false, fault: () => undefined, fusaRule: () => undefined, flashEvents: async () => () => undefined,
+      frameInfo: () => undefined, vcs: () => [], channels: () => [], logModel: () => undefined, isRecording: () => false, fault: () => undefined, fusaRule: () => undefined, flashEvents: async () => () => undefined,
       prompt: async () => "pass",
       sleep: (ms, signal) => { if (ms >= 1000) setTimeout(() => runner?.abort(), 5); return abortableSleep(Math.min(ms, 50), signal); },
       now: () => Date.now(),
@@ -210,7 +211,7 @@ describe("SequenceRunner", () => {
 
   it("times a slow step out", async () => {
     const exec: SeqExec = {
-      request: () => new Promise(() => undefined), frameInfo: () => undefined, vcs: () => [], channels: () => [], isRecording: () => false, fault: () => undefined, fusaRule: () => undefined, flashEvents: async () => () => undefined,
+      request: () => new Promise(() => undefined), frameInfo: () => undefined, vcs: () => [], channels: () => [], logModel: () => undefined, isRecording: () => false, fault: () => undefined, fusaRule: () => undefined, flashEvents: async () => () => undefined,
       prompt: async () => "pass", sleep: async () => undefined, now: () => Date.now(),
     };
     const { seq } = parseSequence(seqText([{ id: "p", feature: "HardwareControl", timeoutMs: 30, params: { cameraModel: "${cam}", channel: "${ch}", action: "powerOn" } }]), TESTER);
@@ -452,6 +453,13 @@ describe("camera flashing", () => {
 });
 
 describe("logging and continuous monitoring", () => {
+  it("reads only this camera model's rows when another one has a channel of the same name", async () => {
+    const { exec, sent } = fakeExec();
+    await runWith([{ id: "c", feature: "I2CMonitoring", params: { ...T, action: "check" } }], { ...exec, logModel: (cm, ch) => (ch === "Front" ? cm : undefined) });
+    const q = sent.filter((s) => s.subject.endsWith("query_measurements")).map((s) => (s.payload as { query: string }).query);
+    expect(q.length).toBeGreaterThan(0);
+    for (const x of q) expect(x).toContain("device = 'Front' AND starts_with(measurement_type, 'Capture_Camera_Front_') AND record = 'I2C_RegisterMonitor'");
+  });
   const log = (action: string, more: object = {}) => ({ id: `l_${action}`, feature: "Logging", params: { cameraModel: "${cam}", action, ...more } });
   const mon = (action: string, more: object = {}) => ({ id: `m_${action}`, feature: "I2CMonitoring", params: { cameraModel: "${cam}", action, ...more } });
   const short = (sent: Array<{ subject: string; payload: unknown }>) => sent.map((s) => { const p = s.payload as Record<string, unknown>;

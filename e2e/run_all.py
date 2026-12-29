@@ -11,7 +11,7 @@ Usage (from anywhere):
     python e2e/run_all.py --no-build         test the last build (src-tauri/target/release)
     python e2e/run_all.py --bin <exe>        test this binary, e.g. release/VisionStudio/VisionStudio.exe
     python e2e/run_all.py --only tester,large_tree      only these browser suites (skips the checks)
-    suites: flow (flow + settings on the static web build), project_folder, bench_settings, tester, large_tree, backend, review, topic
+    suites: flow (flow + settings on the static web build), project_folder, bench_settings, tester, large_tree, backend, review, review_models, topic
 
 Needs: node + npm packages, cargo, python with `playwright` (+ `playwright install chromium`) and
 `jsonschema`, and `duckdb` (the fake backend writes its log with it); on Linux without a display also xvfb-run.
@@ -243,6 +243,19 @@ def review() -> None:
     py("e2e/review.py", serve(b), b, logs, rec, mode, SHOTS)
 
 
+def review_models() -> None:
+    step("Review: two camera models with the same channel name in one log (binary + e2e/fake_nats.py)")
+    port = free_port()
+    logs = WORK / "review-models-logs"
+    b = bench("review_models", fixtures=True, ini_edit=lambda ini: ini.replace("url = nats://127.0.0.1:4222", f"url = nats://127.0.0.1:{port}").replace(";root = C:\\log\\test", f"root = {logs}"))
+    tdir = b / "configurations" / "tester_configuration"
+    tdir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "e2e" / "fixtures" / "backend" / "Backend_Bench_v1.0.0.json", tdir)
+    rec, mode = WORK / "nats-review-models", WORK / "nats-review-models-mode.txt"
+    fake_nats(port, rec, WORK / "fake-nats-review-models.log", "--mode-file", str(mode), "--log-root", str(logs), "--log-split-kb", "4096", "--log-vcs", "Capture_Camera/Front=2")
+    py("e2e/review_models.py", serve(b), b, logs, rec, mode, SHOTS)
+
+
 def assistant() -> None:
     step("Assistant (F2): answers, Show me, the bench's assistant_kb.json")
     port = free_port()
@@ -355,7 +368,7 @@ def robot_suites():
 
 
 SUITES = {"flow": static_web, "project_folder": project_folder, "bench_settings": bench_settings,
-          "tester": tester, "large_tree": large_tree, "backend": backend, "review": review, "topic": topic, "branding": branding, "assistant": assistant, "i2c_assistant": i2c_assistant, "web_exit": web_exit, "cm": config_manager,
+          "tester": tester, "large_tree": large_tree, "backend": backend, "review": review, "review_models": review_models, "topic": topic, "branding": branding, "assistant": assistant, "i2c_assistant": i2c_assistant, "web_exit": web_exit, "cm": config_manager,
           "robot": robot_suites}
 
 

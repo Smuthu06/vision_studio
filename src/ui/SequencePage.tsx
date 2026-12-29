@@ -12,6 +12,7 @@ import {
 } from "../core/sequenceEngine";
 import { wireSubject, type CommandReply, type FrameRow } from "../core/vision";
 import type { Json } from "../core/schema";
+import { logModel } from "../core/measurements";
 import type { Decision } from "../core/runFile";
 import { saveFile } from "../platform";
 import { Icon, type UiIconName } from "./icons";
@@ -110,6 +111,7 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onO
       request: (t, s, p) => benchRef.current.request(t, s, p),
       frameInfo: (cm, ch) => benchRef.current.frameInfo(cm, ch),
       vcs: (cm, ch) => benchRef.current.tester.cameras.find((c) => c.name === cm)?.channels.find((c) => c.name === ch)?.vcs ?? [],
+      logModel: (cm, ch) => logModel(benchRef.current.tester.cameras, cm, ch),
       channels: (cm) => benchRef.current.tester.cameras.find((c) => c.name === cm)?.channels.map((c) => c.name) ?? [],
       isRecording: (what, cm, ch) => benchRef.current.isRecording(what, cm, ch),
       fault: (cm, type, name) => benchRef.current.fault(cm, type, name),

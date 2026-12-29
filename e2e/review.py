@@ -147,7 +147,7 @@ with sync_playwright() as p:
     page.wait_for_function("() => /108/.test(document.querySelector('[data-testid=review-i2c-table] tbody')?.textContent || '')", timeout=10000)  # double-encoded metadata
     det.get_by_test_id("review-i2c-I2C_Temperature").click()
     det.get_by_test_id("review-temp-chart").wait_for(timeout=20000)
-    det.get_by_test_id("review-tab-errors").click()
+    det.get_by_test_id("review-tab-failures").click()
     det.get_by_test_id("review-frame-errors").wait_for(timeout=20000)
     assert "frame counter jumped" in det.get_by_test_id("review-log-errors").inner_text()
     det.get_by_test_id("review-tab-files").click()
@@ -190,7 +190,7 @@ with sync_playwright() as p:
     assert "Sequence Review smoke" in srow.inner_text() and "Passed" in srow.inner_text(), srow.inner_text()
     srow.click()
     det = review.get_by_test_id("review-detail")
-    assert det.get_by_test_id("review-verdict").inner_text() == "Passed"
+    assert det.get_by_test_id("review-verdict").inner_text() == "Sequence passed"
     det.get_by_test_id("review-tab-sequence").click()
     steps = det.get_by_test_id("review-steps")
     steps.wait_for(timeout=20000)

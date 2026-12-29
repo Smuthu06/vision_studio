@@ -26,7 +26,7 @@ import {
   COMMAND_TITLE, NOT_YET, i2cPath, newCameraRun, newChannelRun, noLive, type CameraRun, type ChannelRun, type LiveFrames, type PulseRun,
   type RunCommand, type RunPage,
 } from "./ui/RunPanels";
-import { FRAME_SIGNALS, LOG_TITLE, QUERY_TOPIC, buildQuery, frameQuery, parseQueryReply, queryPayload, type LogKind } from "./core/measurements";
+import { FRAME_SIGNALS, LOG_TITLE, QUERY_TOPIC, buildQuery, frameQuery, logModel, parseQueryReply, queryPayload, type LogKind } from "./core/measurements";
 import { DEFAULT_FOLDER, newVcRun, type VcRun } from "./ui/VcPanels";
 import { newLogTab, type LogTabState } from "./ui/LogPanels";
 import type { PagedType } from "./ui/Editor";
@@ -39,7 +39,7 @@ import {
 import { restoreWall, selectionRequests, wallKey, wallStorageKey } from "./core/channelWall";
 import { SequencePage, type SequenceBench, type SequenceFile } from "./ui/SequencePage";
 import { ReviewPage } from "./ui/ReviewPage";
-import { backendVersions, finishRunFile, logFolderOf, sequenceResults, startRunFile, type Decision, type RunFile, type RunSequenceInfo } from "./core/runFile";
+import { addRunCamera, backendVersions, endRunCamera, finishRunFile, logFolderOf, sequenceResults, startRunFile, type Decision, type RunFile, type RunSequenceInfo } from "./core/runFile";
 import type { RunResult } from "./core/sequenceEngine";
 import { NewSequenceDialog, SequenceEditor, type SequenceEditorHandle } from "./ui/SequenceEditor";
 import type { TesterShape } from "./core/sequence";
@@ -707,27 +707,38 @@ function Studio() {
   // and, for a sequence, its verdict. The core writes it (temporary file + rename) and adds the operator,
   // its version and the sequence's git commit.
   const benchStart = useRef<{ tester: RunFile["tester"]; project: RunFile["project"]; backend: Record<string, unknown> } | null>(null);
-  /** logging that is on, by camera model */
-  const activeRuns = useRef(new Map<string, { folder: string; file: RunFile }>());
+  /** the folder a camera model logs into, while its logging is on */
+  const activeRuns = useRef(new Map<string, string>());
+  /** run.json by folder, as last written: several camera models can log into one folder */
+  const runFiles = useRef(new Map<string, RunFile>());
   /** the sequence that runs, and the run folders it logged into */
-  const seqRun = useRef<{ info: RunSequenceInfo; runs: Map<string, RunFile> } | null>(null);
-  const writeRun = async (folder: string, file: RunFile): Promise<RunFile> => {
+  const seqRun = useRef<{ info: RunSequenceInfo; folders: Set<string> } | null>(null);
+  const writeRun = async (folder: string, file: RunFile) => {
+    runFiles.current.set(folder, file);        // before the request: a second camera model may start meanwhile
     try {
       const r = await reviewCall<{ path: string; run: RunFile }>("writeRun", { folder, run: file });
-      return r.run ?? file;
+      // what the core added (operator, versions, git commit) goes into the next write too
+      const now = runFiles.current.get(folder);
+      if (r.run && now) runFiles.current.set(folder, { ...now, operator: r.run.operator, versions: r.run.versions,
+        ...(now.sequence && r.run.sequence ? { sequence: { ...now.sequence, gitCommit: r.run.sequence.gitCommit } } : {}) });
     } catch (e) {
       log({ level: "error", title: `run.json not written in ${folder}: ${(e as Error).message}` });
-      return file;
     }
   };
   const finishRun = async (cm: string, reason?: string) => {
-    const a = activeRuns.current.get(cm);
-    if (!a) return;
+    const folder = activeRuns.current.get(cm);
+    if (!folder) return;
     activeRuns.current.delete(cm);
-    const logFiles = await reviewCall<string[]>("logFiles", { folder: a.folder }).catch(() => undefined);
-    const done = await writeRun(a.folder, finishRunFile(a.file, Date.now(), { logFiles, endReason: reason }));
-    seqRun.current?.runs.set(a.folder, done);
-    log({ level: "ok", title: `Run finished – run.json in ${a.folder}` });
+    const { file, last } = endRunCamera(runFiles.current.get(folder)!, cm, Date.now());
+    if (!last) {
+      await writeRun(folder, file);
+      log({ level: "ok", title: `Logging ${cm} ended – ${folder} goes on with the other camera model(s)` });
+      return;
+    }
+    runFiles.current.set(folder, file);
+    const logFiles = await reviewCall<string[]>("logFiles", { folder }).catch(() => undefined);
+    await writeRun(folder, finishRunFile(runFiles.current.get(folder)!, Date.now(), { logFiles, endReason: reason }));
+    log({ level: "ok", title: `Run finished – run.json in ${folder}` });
   };
   const endAllRuns = async (reason: string) => { for (const cm of [...activeRuns.current.keys()]) await finishRun(cm, reason); };
   const onLogging = async (p: Record<string, unknown>, reply: CommandReply) => {
@@ -743,34 +754,41 @@ function Studio() {
     }
     const bs = benchStart.current;
     const sr = seqRun.current;
+    const channels = testerShapeRef.current?.cameras.find((c) => c.name === cm)?.channels.map((c) => c.name) ?? [];
+    const sameRun = runFiles.current.get(folder);
+    activeRuns.current.set(cm, folder);
+    sr?.folders.add(folder);
+    if (sameRun) {
+      await writeRun(folder, addRunCamera(sameRun, cm, channels, Date.now()));
+      log({ level: "ok", title: `Logging ${cm} into ${folder} – added to its run.json` });
+      return;
+    }
     const file = startRunFile({
-      at: Date.now(), cameraModel: cm, channels: testerShapeRef.current?.cameras.find((c) => c.name === cm)?.channels.map((c) => c.name) ?? [],
+      at: Date.now(), cameraModel: cm, channels,
       mode: sr ? "sequence" : "manual", tester: bs?.tester ?? { name: targetName, snapshot: null }, project: bs?.project ?? null,
       sequence: sr?.info ?? null, backend: bs?.backend ?? {},
     });
-    const written = await writeRun(folder, file);
-    activeRuns.current.set(cm, { folder, file: written });
-    sr?.runs.set(folder, written);
+    await writeRun(folder, file);
     log({ level: "ok", title: `Logging ${cm} into ${folder} – run.json written (in progress)` });
   };
   const loggingRef = useRef(onLogging);
   loggingRef.current = onLogging;
   const onSequenceStart = (seq: { sequenceId: string; title: string; version: string }, file: SequenceFile | null) => {
-    seqRun.current = { runs: new Map(), info: { sequenceId: seq.sequenceId, title: seq.title, version: seq.version, file: file?.name,
+    seqRun.current = { folders: new Set(), info: { sequenceId: seq.sequenceId, title: seq.title, version: seq.version, file: file?.name,
       dir: file?.own ? foldersRef.current.sequence?.dir : undefined } };
   };
   const onSequenceEnd = async (res: RunResult, decisions: Decision[]) => {
     const sr = seqRun.current;
     seqRun.current = null;
     if (!sr) return;
-    for (const [folder, file] of sr.runs) {
+    for (const folder of sr.folders) {
+      const commit = runFiles.current.get(folder)?.sequence?.gitCommit;
       try {
-        await reviewCall("writeSequenceResults", { folder, results: sequenceResults(res, decisions, { file: sr.info.file, gitCommit: file.sequence?.gitCommit }) });
+        await reviewCall("writeSequenceResults", { folder, results: sequenceResults(res, decisions, { file: sr.info.file, gitCommit: commit }) });
       } catch (e) { log({ level: "error", title: `sequence_results.duckdb not written in ${folder}: ${(e as Error).message}` }); }
-      const active = [...activeRuns.current.values()].find((a) => a.folder === folder);
-      const withVerdict = (f: RunFile): RunFile => ({ ...f, verdict: res.verdict, ...(f.sequence ? { sequence: { ...f.sequence, verdict: res.verdict } } : {}) });
-      if (active) active.file = await writeRun(folder, withVerdict(active.file));   // logging goes on (atEnd keep): Stop logging finishes it
-      else await writeRun(folder, withVerdict(file));
+      // logging may go on (atEnd keep): the verdict is written now, Stop logging ends the run
+      const f = runFiles.current.get(folder);
+      if (f) await writeRun(folder, { ...f, verdict: res.verdict, ...(f.sequence ? { sequence: { ...f.sequence, verdict: res.verdict } } : {}) });
     }
   };
 
@@ -805,6 +823,9 @@ function Studio() {
   const logQuery = (title: string, query: string, reply: { payload: string; server: string; elapsedMs: number }, n: number) =>
     log({ level: n ? "ok" : "info", title: `${title}: ${n} row(s)`, subject: QUERY_TOPIC, server: reply.server, elapsedMs: reply.elapsedMs,
       body: `Request\n${JSON.stringify(queryPayload(query))}\n\nReply${reply.payload.length > 2000 ? " (first 2000 characters)" : ""}\n${reply.payload.slice(0, 2000) || "(empty)"}` });
+  /** The camera model to name in a channel's log queries (undefined: the channel name is enough). */
+  const logModelOf = (n: CNode) => logModel(testerShapeRef.current?.cameras ?? [],
+    String(idx.ancestor(n, "testerCamera")?.params.name ?? ""), String(idx.ancestor(n, "testerChannel")?.params.channelName ?? ""));
   /** Fetch one tab: the rows of this channel (device = Channel Name) and record, newest first. */
   const fetchLog = async (worker: CNode, kind: LogKind, manual = false) => {
     const ch = idx.ancestor(worker, "testerChannel");
@@ -812,7 +833,7 @@ function Studio() {
     const tab = logsRef.current[logKey(worker.id, kind)] ?? newLogTab();
     if (tab.busy) return;
     if (!device) { onLog(worker.id, kind, { error: "The channel has no Channel Name to query the log by" }); return; }
-    const query = buildQuery(device, kind, tab.limit);
+    const query = buildQuery(device, kind, tab.limit, logModelOf(worker));
     onLog(worker.id, kind, { busy: true });
     const r = await natsRequest(QUERY_TOPIC, JSON.stringify(queryPayload(query)));
     if (!r.ok) {
@@ -983,7 +1004,7 @@ function Studio() {
     const t0 = performance.now();
     // one query per signal (units = FrameRate / FPGACounter / Width / Height), sent together
     const results = await Promise.all(FRAME_SIGNALS.map(async (s) => {
-      const query = frameQuery(device, s.key);
+      const query = frameQuery(device, s.key, logModelOf(vc));
       const title = `Frame Analysis – ${device} ${s.label}`;
       const body = `Request\n${JSON.stringify(queryPayload(query))}`;
       const r = await natsRequest(QUERY_TOPIC, JSON.stringify(queryPayload(query)));
@@ -2073,7 +2094,7 @@ function Studio() {
       )}
 
       <div className="main main-review" hidden={!reviewOpen}>
-        <ReviewPage hidden={!reviewOpen} toast={toast} />
+        <ReviewPage hidden={!reviewOpen} />
       </div>
 
       {/* ------------------------------------------------ main */}

@@ -30,6 +30,8 @@ export interface RunSequenceInfo {
   verdict?: RunVerdict;
 }
 
+export interface RunCamera { cameraModel: string; channels: string[]; startedAt: string; endedAt: string | null }
+
 export interface RunFile {
   schemaVersion: number;
   kind: "vision-studio.run";
@@ -39,8 +41,11 @@ export interface RunFile {
   /** local time, "2026-12-28 10:41:01.123" (like the backend's timestamps) */
   startedAt: string;
   endedAt: string | null;
+  /** the camera model whose Start logging made the run, and its channels */
   cameraModel: string;
   channels: string[];
+  /** every camera model that logs into this folder: the backend may write several into one log */
+  cameras?: RunCamera[];
   /** label typed in Review (optional) */
   label?: string;
   operator?: string;
@@ -126,9 +131,25 @@ export function startRunFile(s: RunStart): RunFile {
   return {
     schemaVersion: RUN_SCHEMA_VERSION, kind: "vision-studio.run", status: "in_progress", mode: s.mode, verdict: null,
     startedAt: localStamp(s.at), endedAt: null, cameraModel: s.cameraModel, channels: s.channels,
+    cameras: [{ cameraModel: s.cameraModel, channels: s.channels, startedAt: localStamp(s.at), endedAt: null }],
     ...(s.operator ? { operator: s.operator } : {}),
     tester: s.tester, project: s.project, sequence: s.sequence, versions: { backend: s.backend },
   };
+}
+
+/** Another camera model (or the same one again) starts logging into a run's folder: the run goes on with it. */
+export function addRunCamera(r: RunFile, cameraModel: string, channels: string[], at: number): RunFile {
+  const cameras = (r.cameras ?? [{ cameraModel: r.cameraModel, channels: r.channels, startedAt: r.startedAt, endedAt: r.endedAt }]);
+  const known = cameras.find((c) => c.cameraModel === cameraModel);
+  const { endReason: _, logFiles: __, ...rest } = r;
+  return { ...rest, status: "in_progress", endedAt: null,
+    cameras: known ? cameras.map((c) => (c === known ? { ...c, channels, endedAt: null } : c)) : [...cameras, { cameraModel, channels, startedAt: localStamp(at), endedAt: null }] };
+}
+
+/** One camera model stops logging; `last` = none logs into the folder any more, so the run ends too (finishRunFile). */
+export function endRunCamera(r: RunFile, cameraModel: string, at: number): { file: RunFile; last: boolean } {
+  const cameras = (r.cameras ?? []).map((c) => (c.cameraModel === cameraModel && !c.endedAt ? { ...c, endedAt: localStamp(at) } : c));
+  return { file: { ...r, cameras }, last: cameras.every((c) => c.endedAt) };
 }
 
 /** Stop: the final status, the end time, the log files then in the folder and, for a sequence, its verdict. */
@@ -149,7 +170,7 @@ export interface Decision { stepId: string; question: string; answer: string; at
 export function sequenceResults(res: RunResult, decisions: Decision[], extra: { file?: string; gitCommit?: string | null } = {}) {
   const t = (ms: number | null) => (ms === null ? null : localStamp(ms));
   const step = (s: StepResult) => ({
-    id: s.id, title: s.title, feature: s.feature, requirementId: s.requirementId, cleanup: s.cleanup, status: s.status, message: s.message,
+    id: s.id, title: s.title, feature: s.feature, requirementId: s.requirementId, cameraModel: s.cameraModel, channel: s.channel, cleanup: s.cleanup, status: s.status, message: s.message,
     attempts: s.attempts, startedAt: t(s.startedAt), endedAt: t(s.endedAt), files: s.files,
     measurements: s.measurements.map((m) => ({ name: m.name, value: m.value, unit: m.unit, limit: m.limit, ok: m.ok })),
   });

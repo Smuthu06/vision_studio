@@ -1,3 +1,4 @@
+import { buildQuery as q1, failed as isFailed, frameQuery as fq, logModel } from "../core/measurements";
 import { describe, expect, it } from "vitest";
 import {
   QUERY_TOPIC, buildQuery, errorCountView, failed, hex, parseMetadata, parseQueryReply, queryPayload, registerView,
@@ -72,5 +73,24 @@ describe("measurement log (I2C worker tabs)", () => {
       metadata: { config: { "Min Limit": 0, "Max Limit": 90, Description: "Imager" } } }]));
     expect(temperatureView(t2, limits)).toMatchObject({ min: 0, max: 90, error: "Imager" });
     expect(timeMs("2026-10-29 10:09:14.5")).toBe(Date.UTC(2026, 9, 29, 10, 9, 14, 500));
+  });
+});
+
+describe("several camera models in one log", () => {
+  const cams = [{ name: "SVC1", channels: [{ name: "Front" }, { name: "Rear" }] }, { name: "Capture_Camera", channels: [{ name: "Front" }] }];
+  it("names the camera model in a query only when the channel name occurs twice", () => {
+    expect(logModel(cams, "SVC1", "Front")).toBe("SVC1");
+    expect(logModel(cams, "SVC1", "Rear")).toBeUndefined();
+    expect(q1("Front", "temperature", 5, "SVC1")).toBe("SELECT * FROM measurement_data WHERE device = 'Front' AND starts_with(measurement_type, 'SVC1_Front_') AND record = 'I2C_Temperature' ORDER BY timestamp DESC LIMIT 5;");
+    expect(fq("Front", "FPS", "O'B")).toContain("starts_with(measurement_type, 'O''B_Front_') AND record = 'Frame_Measurement' AND units = 'FrameRate'");
+  });
+  it("takes camera model and channel off the measurement name", () => {
+    expect(signalName("SVC1_Front_EL Frame Counter", "Front")).toBe("EL Frame Counter");
+    expect(signalName("Capture_Camera_Front_PMIC_TEMP", "Front")).toBe("PMIC_TEMP");
+    expect(signalName("Other", "Front")).toBe("Other");
+  });
+  it("every status but Passed, Skipped and OK is a failure", () => {
+    for (const s of ["Failed", "Timeout", "Passed;Failed", "error"]) expect(isFailed(s)).toBe(true);
+    for (const s of ["Passed", "pass", "SKIPPED", "ok", "", "Passed;Passed"]) expect(isFailed(s)).toBe(false);
   });
 });

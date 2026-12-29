@@ -334,7 +334,7 @@ with sync_playwright() as p:
     page.wait_for_function("() => /\\d+ rows/.test(document.querySelector('[data-testid=log-meta]').innerText)")
     q = commands()[-1]
     assert q == {"subject": "vision.measurements.query_measurements", "payload": {"query":
-        "SELECT * FROM measurement_data WHERE device = 'Front' AND record = 'I2C_RegisterMonitor' ORDER BY timestamp DESC LIMIT 500;",
+        "SELECT * FROM measurement_data WHERE device = 'Front' AND starts_with(measurement_type, 'Capture_Camera_Front_') AND record = 'I2C_RegisterMonitor' ORDER BY timestamp DESC LIMIT 500;",
         "return_data": True}}, q
     assert "failed" in log.get_by_test_id("log-meta").inner_text(), "the fake logs a failing monitor"
     # a manual Fetch is listed in the Backend tab with the SQL it sent
@@ -586,10 +586,10 @@ with sync_playwright() as p:
     # Frame Analysis: FPS, Frame Counter, Width, Height from the measurement log
     page.locator(".run-page", has_text="Frame Analysis").click()
     page.wait_for_function("() => /points of Front VC0/.test(document.querySelector('[data-testid=frames-meta]').innerText)", timeout=25000)
-    # one query per signal: device = Channel Name, units = FrameRate / FPGACounter / Width / Height, LIMIT 500
+    # one query per signal: device = Channel Name (and the camera model: Pass_Camera has a Front too), units = FrameRate / FPGACounter / Width / Height, LIMIT 500
     qs = sorted(c["payload"]["query"] for c in commands() if c["subject"] == "vision.measurements.query_measurements" and "Frame_Measurement" in c["payload"]["query"])
     for units in ("FrameRate", "FPGACounter", "Width", "Height"):
-        want = f"SELECT * FROM measurement_data WHERE device = 'Front' AND record = 'Frame_Measurement' AND units = '{units}' ORDER BY timestamp DESC LIMIT 500;"
+        want = f"SELECT * FROM measurement_data WHERE device = 'Front' AND starts_with(measurement_type, 'Capture_Camera_Front_') AND record = 'Frame_Measurement' AND units = '{units}' ORDER BY timestamp DESC LIMIT 500;"
         assert want in qs, (want, qs[-4:])
     assert page.locator(".mini-chart").count() == 4
     page.locator(".mini-chart").first.locator("svg").hover(position={"x": 400, "y": 80})

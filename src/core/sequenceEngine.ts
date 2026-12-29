@@ -34,6 +34,9 @@ export interface StepResult {
   title: string;
   feature: string;
   requirementId?: string;
+  /** what the step works on, for the Channel column of Review */
+  cameraModel?: string;
+  channel?: string;
   cleanup: boolean;
   status: StepStatus;
   message: string;
@@ -71,6 +74,8 @@ export interface SeqExec {
   vcs(cameraModel: string, channel: string): string[];
   /** the channels of a camera model, by name, as in the tester */
   channels(cameraModel: string): string[];
+  /** the camera model to name in a channel's log queries, when another one has a channel of the same name */
+  logModel(cameraModel: string, channel: string): string | undefined;
   /** is logging / continuous monitoring on already, before the sequence touches it? */
   isRecording(what: Recording, cameraModel: string, channel?: string): boolean;
   /** a fault of the project's camera model, by name (undefined: not there) */
@@ -147,6 +152,7 @@ export class SequenceRunner {
   private newResult(s: SeqStep, cleanup: boolean): StepResult {
     return {
       id: s.id, title: s.title, feature: s.feature, requirementId: s.requirementId, cleanup,
+      ...(typeof s.params.cameraModel === "string" ? { cameraModel: s.params.cameraModel } : {}), ...(typeof s.params.channel === "string" ? { channel: s.params.channel } : {}),
       status: "pending", message: s.disabled ? "Disabled in the sequence" : "", measurements: [], attempts: 0,
       startedAt: null, endedAt: null, files: [],
     };
@@ -357,8 +363,8 @@ export class SequenceRunner {
       && s.params.cameraModel === cameraModel && s.params.channel === channel).map((s) => String(s.params.log ?? "registers") as LogKind))];
   }
 
-  private async queryLog(signal: AbortSignal, title: string, channel: string, kind: LogKind, limit: number): Promise<LogRow[]> {
-    const reply = await this.send(signal, `${title} (log)`, QUERY_TOPIC, queryPayload(buildQuery(channel, kind, limit)));
+  private async queryLog(signal: AbortSignal, title: string, cameraModel: string, channel: string, kind: LogKind, limit: number): Promise<LogRow[]> {
+    const reply = await this.send(signal, `${title} (log)`, QUERY_TOPIC, queryPayload(buildQuery(channel, kind, limit, this.exec.logModel(cameraModel, channel))));
     return parseQueryReply(replyText(reply));
   }
 
@@ -474,7 +480,7 @@ export class SequenceRunner {
           for (const c of list) {
             if (on) {
               // where a later check "since the start" begins
-              for (const kind of this.kindsCheckedSinceStart(cm, c)) this.monitoredFrom.set(`${cm}|${c}|${kind}`, showTime((await this.queryLog(signal, title, c, kind, 1))[0]?.timestamp ?? ""));
+              for (const kind of this.kindsCheckedSinceStart(cm, c)) this.monitoredFrom.set(`${cm}|${c}|${kind}`, showTime((await this.queryLog(signal, title, cm, c, kind, 1))[0]?.timestamp ?? ""));
               this.recordingOn("I2CMonitoring", cm, c, p.atEnd !== "keep");
             }
             const reply = await this.ask1(signal, list.length > 1 ? `${title} › ${c}` : title, TOPIC.i2cCheck, i2cCheckPayload(cm, c, on));
@@ -485,7 +491,7 @@ export class SequenceRunner {
           return { status: "passed", message: `Monitoring ${on ? "started" : "stopped"}${list.length > 1 ? ` on ${list.length} channels` : ""}` };
         }
         const kind = String(p.log ?? "registers") as LogKind;
-        const query = (limit: number) => this.queryLog(signal, title, ch, kind, limit);
+        const query = (limit: number) => this.queryLog(signal, title, cm, ch, kind, limit);
         // only rows newer than the newest one then count: both times come from the bench PC's clock
         const since = p.window === "start";
         let before: string, period: string;

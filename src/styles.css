@@ -1741,6 +1741,7 @@ button.hdr-pill { cursor: pointer; }
 .review-table { border-collapse: collapse; font-size: 12.5px; width: 100%; }
 .review-table th, .review-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .review-table th { color: var(--text-2); font-weight: 600; position: sticky; top: 0; background: var(--bg); }
+.review-table td.wrap { white-space: normal; overflow-wrap: anywhere; }
 .review-table td.bad, .review-table tr.bad td { color: var(--err); }
 .review-scroll { overflow: auto; max-height: 60vh; }
 .review-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
@@ -1748,7 +1749,7 @@ button.hdr-pill { cursor: pointer; }
 .review-chart text { font-size: 11px; fill: var(--text-2); }
 .review-chart .grid { stroke: var(--border); stroke-width: 1; }
 .review-chart .brush { fill: var(--accent); opacity: 0.15; }
-.review-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); }
+.review-legend { display: flex; margin-bottom: 10px; gap: 4px 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); }
 .review-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .review-groups { margin: 0; padding-left: 18px; font-size: 13px; }
 .seq-log-warn span:not(.spacer) { color: var(--text); }
@@ -1768,3 +1769,29 @@ button.hdr-pill { cursor: pointer; }
 .about-facts dd[data-state=none], .about-facts dd[data-state=unknown], .about-facts dd[data-state=checking] { color: var(--text-2); }
 .about-platforms { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
 .about-platforms li { border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; font-size: 12.5px; }
+
+/* Review: camera model + channel, stacked charts, failures */
+.review-pick { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 12px; }
+.review-pick-model { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.review-count { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 6px; border-radius: 99px; font-size: 11px; line-height: 17px; font-weight: 600; text-align: center; color: var(--err); background: var(--err-soft); }
+.review-strips { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elev); padding: 10px 12px; margin: 8px 0; }
+.review-strip { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; align-items: start; }
+.review-strip + .review-strip { border-top: 1px solid var(--border); padding-top: 6px; }
+.review-strip-name { display: flex; flex-direction: column; gap: 1px; padding-top: 6px; overflow-wrap: anywhere; font-size: 12.5px; }
+.review-chart .fail { fill: var(--err); stroke: var(--bg-elev); stroke-width: 1; }
+.review-chart .mark { stroke: var(--text-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.review .bad { color: var(--err); }
+.review-card { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elev); padding: 8px 14px 12px; margin: 10px 0; }
+.review-meta { margin: 6px 0 0; padding: 10px; max-height: 260px; overflow: auto; font: 12px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--bg); border-radius: 8px; }
+.review-failures { display: grid; grid-template-columns: minmax(380px, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+.review-failure-list[aria-busy=true] { opacity: 0.55; }
+.review-failure-list .review-table tr.pickable { cursor: pointer; }
+.review-failure-list .review-table tr.pickable:hover td { background: var(--bg-hover); }
+.review-table tr.sel td, .review-failure-list .review-table tr.sel:hover td { background: var(--sel); }
+.review-link { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.review-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.review-context h3 { margin: 0; font-size: 15px; }
+.review-context h4 { margin: 14px 0 4px; font-size: 13px; }
+.review-scroll-sm { max-height: 280px; }
+.review-num input { width: 68px; }
+@media (max-width: 1300px) { .review-failures { grid-template-columns: minmax(0, 1fr); } }

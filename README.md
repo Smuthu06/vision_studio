@@ -620,13 +620,27 @@ channels in each file), and Vision Studio adds:
 
 A run still being written shows as *In progress* (DuckDB lets only the writer open the file) and opens once logging
 ends; one whose run.json never got its Stop shows as *Incomplete* and opens with what was written. Each run has
-Overview (channels, fps, frame drops from FPGA / EL counter gaps, I2C and temperature totals), Frames (charts,
-drag to zoom), I2C, Errors, Sequence and Files (each file's size and state; a damaged or missing file is flagged,
+Overview (channels, fps, frame drops from FPGA / EL counter gaps, I2C and temperature totals), Frames, I2C, Failures,
+Sequence and Files (each file's size and state; a damaged or missing file is flagged,
 the rest still opens). The Rust core (`src-tauri/src/runs.rs`) attaches every file read-only to one in-memory
 DuckDB, orders them by the time in their names, parses `metadata` once in a view (also when it is double-encoded),
 and answers aggregates only; it also writes run.json, so a headless command line can write the same file. A sequence
 should start with Start logging: the editor and Run warn when it doesn't, or when logging starts twice.
-The page is `src/ui/ReviewPage.tsx`; the fake backend's log writer is `e2e/fake_duckdb_log.py`.
+
+* **Camera models and channels.** One run can hold several camera models, and two of them can have a channel with the
+  same name. `measurement_type` is `<CameraModel>_<Channel>_<Measurement>` (`SVC1_Front_Height`) while `device` is the
+  channel only, so every row belongs to a camera model *and* a channel. The buttons above the tabs (All, a camera
+  model, one of its channels) apply to every tab; several virtual channels of a channel are kept apart. Camera models
+  logging into the same folder share its `run.json` (`cameras`).
+* **Failed** means every status except Passed, Pass, Skipped, OK and empty; `Timeout` or `Passed;Failed` is a failure.
+  The live tabs and the sequence's Continuous monitoring checks use the same rule.
+* **Frames** draws one signal for all channels, stacked or in one chart, with every failed sample marked, also when a
+  long run is drawn as min / max. Drag to zoom; click a point for its time, value, status, metadata and file.
+* **Failures** lists the failed samples; the one picked shows the frames around it, the I2C values before, at and
+  after it, and the sequence step running then. Below: dropped frames and the messages of the backend's logger.
+* The result at the top (*Sequence passed*) is that of the sequence's own checks, not of the samples in the log.
+
+The page is `src/ui/ReviewPage.tsx` with its tabs in `src/ui/ReviewTabs.tsx`; the fake backend's log writer is `e2e/fake_duckdb_log.py`.
 
 ### Sequence editor
 

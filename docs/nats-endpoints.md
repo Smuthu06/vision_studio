@@ -462,10 +462,12 @@ Used by the virtual channel's Frame Analysis charts (one request per signal) and
 ```
 Reply: a JSON array of `measurement_data` rows (an array inside `data` / `rows` / `result` is accepted too). An object without rows is an error.
 ```json
-[ { "timestamp": "2026-12-02 10:15:01.123456", "measurement_type": "CH0_Width", "measurement_value": 1920,
+[ { "timestamp": "2026-12-02 10:15:01.123456", "measurement_type": "SVC1_CH0_Width", "measurement_value": 1920,
     "status": "Passed", "units": "Width", "device": "CH0", "record": "Frame_Measurement", "metadata": "{\"VC\":0}" } ]
 ```
-- `device` is the channel's Channel Name, with `'` doubled.
+- `device` is the channel's Channel Name, with `'` doubled. `measurement_type` is `<CameraModel>_<Channel>_<Measurement>`, for frame and I2C rows alike.
+- When two camera models of the tester have a channel with the same name, the query also names the camera model: `WHERE device = 'Front' AND starts_with(measurement_type, 'SVC1_Front_') AND record = ...`. `<CameraModel>` must therefore be the Camera Model Name of the tester.
+- Every `status` except `Passed`, `Pass`, `Skipped`, `OK` and empty counts as failed.
 - `LIMIT` is 500 for the Frame Analysis charts; on the I2C worker tabs it follows Fetch Options (Latest 500, the default, / 5000 / 10000 / none for All).
 
 | `record` | Used by | `units` / notes |

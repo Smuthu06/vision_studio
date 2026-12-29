@@ -7,17 +7,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { reviewCall } from "../platform";
 import type { RunFile } from "../core/runFile";
+import { Failures, FramesTab, I2cTab } from "./ReviewTabs";
+import { inPick, streamLabel, useQuery, Loading, cell, clock, I2C_RECORDS, type Json, type Pick, type Stream, type Target} from "./reviewShared";
 import { Icon } from "./icons";
 
-type Json = Record<string, unknown>;
 export interface RunRow {
   folder: string; name: string; state: "recording" | "incomplete" | "finished";
   logFiles: number; bytes: number; hasSequenceResults: boolean; run: Partial<RunFile>;
 }
 interface RunList { root: string; exists: boolean; runs: RunRow[] }
-interface Summary { channels: string[]; frames: number; drops: number; failedI2c: number; logErrors: number; badFiles: number }
-interface Series { channel: string; name: string; points: Array<[number, number | null, number | null, number | null]> }
-interface Table { columns: string[]; rows: unknown[][]; total?: number }
+interface Summary { channels: Array<{ model: string; channel: string }>; frames: number; drops: number; failures: number; failedTransactions: number; logErrors: number; badFiles: number }
 
 const STATE_TEXT: Record<RunRow["state"], string> = { recording: "In progress", incomplete: "Incomplete", finished: "Finished" };
 const STATE_HINT: Record<RunRow["state"], string> = {
@@ -25,14 +24,9 @@ const STATE_HINT: Record<RunRow["state"], string> = {
   incomplete: "Logging never ended in Vision Studio (it was closed, or crashed): the run opens with what was written",
   finished: "",
 };
-const TABS = ["overview", "frames", "i2c", "errors", "sequence", "files"] as const;
+const TABS = ["overview", "frames", "i2c", "failures", "sequence", "files"] as const;
 type Tab = typeof TABS[number];
-const TAB_TEXT: Record<Tab, string> = { overview: "Overview", frames: "Frames", i2c: "I2C", errors: "Errors", sequence: "Sequence", files: "Files" };
-const I2C_RECORDS = [["I2C_RegisterMonitor", "Register monitoring"], ["I2C_Error_Count", "Error counters"], ["I2C_Temperature", "Temperature"],
-  ["I2C_Transaction", "Transactions"]] as const;
-const FRAME_SIGNALS = ["FPS", "Frame Counter", "EL Frame Counter", "Width", "Height"];
-const COLORS = ["#4f8ff7", "#f2994a", "#27ae60", "#bb6bd9", "#eb5757", "#2d9cdb", "#f2c94c", "#9b51e0"];
-
+const TAB_TEXT: Record<Tab, string> = { overview: "Overview", frames: "Frames", i2c: "I2C", failures: "Failures", sequence: "Sequence", files: "Files" };
 const parseLocal = (t?: string | null) => (t ? new Date(t.replace(" ", "T")).getTime() : NaN);
 const duration = (a?: string | null, b?: string | null) => {
   const ms = parseLocal(b) - parseLocal(a);
@@ -41,12 +35,12 @@ const duration = (a?: string | null, b?: string | null) => {
   return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
 };
 const bytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(0)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`);
-/** DuckDB's epoch_ms of a local timestamp without zone: shown as written (UTC fields) */
-const clock = (ms: number) => new Date(ms).toISOString().slice(11, 19);
-const cell = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(2)) : String(v));
+/** The camera models that logged into a run, each with its channels. */
+const camerasOf = (r: Partial<RunFile>) => (r.cameras?.length ? r.cameras : [{ cameraModel: r.cameraModel ?? "?", channels: r.channels ?? [] }]);
+const camerasText = (r: Partial<RunFile>) => camerasOf(r).map((c) => `${c.cameraModel} · ${c.channels.join(", ")}`).join("  +  ");
 const verdictText = (v?: string | null) => (v ? v[0].toUpperCase() + v.slice(1) : "");
 
-export function ReviewPage({ hidden, toast }: { hidden: boolean; toast: (t: string, kind?: "info" | "error") => void }) {
+export function ReviewPage({ hidden }: { hidden: boolean }) {
   const [list, setList] = useState<RunList | null>(null);
   const [error, setError] = useState("");
   const [root, setRoot] = useState("");
@@ -94,10 +88,10 @@ export function ReviewPage({ hidden, toast }: { hidden: boolean; toast: (t: stri
     const s = summaries[r.folder];
     if (filter === "sequence" && r.run.mode !== "sequence") return false;
     if (filter === "manual" && r.run.mode === "sequence") return false;
-    if (filter === "problems" && !(r.run.verdict === "failed" || r.run.verdict === "error" || (s && s !== "error" && (s.drops || s.failedI2c || s.badFiles)))) return false;
+    if (filter === "problems" && !(r.run.verdict === "failed" || r.run.verdict === "error" || (s && s !== "error" && (s.drops || s.failures || s.failedTransactions || s.badFiles)))) return false;
     const q = query.trim().toLowerCase();
     if (!q) return true;
-    return [r.name, r.run.tester?.name, r.run.cameraModel, r.run.label, r.run.sequence?.title, r.run.operator, r.run.startedAt, ...(r.run.channels ?? [])]
+    return [r.name, r.run.tester?.name, camerasText(r.run), r.run.label, r.run.sequence?.title, r.run.operator, r.run.startedAt]
       .some((x) => typeof x === "string" && x.toLowerCase().includes(q));
   }), [list, summaries, filter, query]);
   const current = list?.runs.find((r) => r.folder === picked) ?? null;
@@ -136,12 +130,12 @@ export function ReviewPage({ hidden, toast }: { hidden: boolean; toast: (t: stri
                     <span className={`review-state st-${r.state}`} title={STATE_HINT[r.state]}>{STATE_TEXT[r.state]}</span>
                   </span>
                   <span className="small">{r.run.tester?.name ?? "?"} · {r.run.mode === "sequence" ? `Sequence ${r.run.sequence?.title ?? ""}` : "Manual"}
-                    {r.run.verdict ? <> · <span className={`v-${r.run.verdict}`}>{verdictText(r.run.verdict)}</span></> : null}</span>
-                  <span className="muted small">{r.run.cameraModel} · {(r.run.channels ?? []).join(", ")}{r.run.endedAt ? ` · ${duration(r.run.startedAt, r.run.endedAt)}` : ""}</span>
+                    {r.run.verdict ? <> · <span className={`v-${r.run.verdict}`}>{r.run.mode === "sequence" ? verdictText(r.run.verdict) : `Sequence ${r.run.verdict}`}</span></> : null}</span>
+                  <span className="muted small">{camerasText(r.run)}{r.run.endedAt ? ` · ${duration(r.run.startedAt, r.run.endedAt)}` : ""}</span>
                   {r.run.label && <span className="small review-label">{r.run.label}</span>}
                   <span className="muted small" data-testid="review-run-summary">
                     {r.state === "recording" ? "Logging…" : s === undefined ? "…" : s === "error" ? "Log could not be read"
-                      : `${s.frames} frames · ${s.drops} dropped · ${s.failedI2c} failed I2C${s.badFiles ? ` · ${s.badFiles} file problem${s.badFiles > 1 ? "s" : ""}` : ""}`}
+                      : `${s.frames} frames · ${s.drops} dropped · ${s.failures} failed${s.badFiles ? ` · ${s.badFiles} file problem${s.badFiles > 1 ? "s" : ""}` : ""}`}
                   </span>
                 </button>
               </li>
@@ -150,7 +144,8 @@ export function ReviewPage({ hidden, toast }: { hidden: boolean; toast: (t: stri
         </ul>
       </aside>
       <section className="review-detail">
-        {current ? <RunDetail key={`${current.folder}:${current.state}`} row={current} toast={toast} />
+        {current ? <RunDetail key={`${current.folder}:${current.state}`} row={current}
+          summary={summaries[current.folder] === "error" ? undefined : summaries[current.folder] as Summary | undefined} />
           : <div className="review-empty"><Icon name="activity" size={36} /><b>Choose a run</b>
             <p className="muted">Each Start logging is one run: its folder holds the backend's DuckDB log and Vision Studio's run.json.</p></div>}
       </section>
@@ -158,68 +153,86 @@ export function ReviewPage({ hidden, toast }: { hidden: boolean; toast: (t: stri
   );
 }
 
-function RunDetail({ row, toast }: { row: RunRow; toast: (t: string, kind?: "info" | "error") => void }) {
+function RunDetail({ row, summary }: { row: RunRow; summary?: Summary }) {
   const [tab, setTab] = useState<Tab>(row.state === "recording" ? "files" : "overview");
   const tabs = TABS.filter((t) => t !== "sequence" || row.hasSequenceResults || row.run.mode === "sequence");
   const r = row.run;
+  const [pick, setPick] = useState<Pick>({ model: "", channel: "" });
+  /** from Frames to a failure, and back to the chart */
+  const [target, setTarget] = useState<Target | null>(null);
+  const show = (t: Target) => { setTarget(t); setPick((p) => (inPick(t, p) ? p : { model: t.model, channel: t.channel })); setTab(t.to); };
+  // from the log; until that is read, from run.json
+  const channels: Stream[] = summary?.channels ?? camerasOf(r).flatMap((c) => c.channels.map((channel) => ({ model: c.cameraModel, channel })));
+  const several = new Set(channels.map((c) => c.model)).size > 1;
   return (
     <div className="review-run-detail" data-testid="review-detail">
       <div className="review-detail-head">
         <div>
           <span className="muted small mono">{row.folder}</span>
-          <h2>{r.tester?.name ?? row.name} · {r.cameraModel}</h2>
+          <h2>{r.tester?.name ?? row.name} · {camerasOf(r).map((c) => c.cameraModel).join(" + ")}</h2>
           <span className="small">{r.startedAt?.slice(0, 19)}{r.endedAt ? ` – ${r.endedAt.slice(11, 19)} (${duration(r.startedAt, r.endedAt)})` : ""}
             {" · "}{r.mode === "sequence" ? `Sequence ${r.sequence?.title ?? ""} v${r.sequence?.version ?? ""}` : "Manual session"}</span>
         </div>
         <span className="spacer" />
-        {r.verdict && <span className={`review-verdict v-${r.verdict}`} data-testid="review-verdict">{verdictText(r.verdict)}</span>}
+        {r.verdict && <span className={`review-verdict v-${r.verdict}`} data-testid="review-verdict" title="Result of the sequence's own steps and checks. Failed samples of the log are counted in Failures.">Sequence {r.verdict}</span>}
         <span className={`review-state st-${row.state}`} title={STATE_HINT[row.state]} data-testid="review-state">{STATE_TEXT[row.state]}</span>
       </div>
       {row.state !== "finished" && <div className={`review-banner st-${row.state}`} data-testid="review-banner">{STATE_HINT[row.state]}</div>}
+      {row.state !== "recording" && channels.length > 1 && <ChannelPick channels={channels} pick={pick} onPick={setPick} />}
       <div className="review-tabs" role="tablist">
         {tabs.map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}
-            disabled={row.state === "recording" && t !== "files"} data-testid={`review-tab-${t}`}>{TAB_TEXT[t]}</button>
+          <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => { setTarget(null); setTab(t); }}
+            disabled={row.state === "recording" && t !== "files"} data-testid={`review-tab-${t}`}>{TAB_TEXT[t]}{t === "failures" && summary && summary.failures > 0 && <span className="review-count">{summary.failures > 999 ? "999+" : summary.failures}</span>}</button>
         ))}
       </div>
       <div className="review-body">
-        {tab === "overview" && <Overview row={row} toast={toast} />}
-        {tab === "frames" && <Frames folder={row.folder} />}
-        {tab === "i2c" && <I2c folder={row.folder} channels={r.channels ?? []} />}
-        {tab === "errors" && <Errors folder={row.folder} />}
-        {tab === "sequence" && <SequenceTab folder={row.folder} />}
+        {tab === "overview" && <Overview row={row} pick={pick} several={several} />}
+        {tab === "frames" && <FramesTab folder={row.folder} pick={pick} several={several} target={target} onShow={show} />}
+        {tab === "i2c" && <I2cTab folder={row.folder} pick={pick} several={several} />}
+        {tab === "failures" && <Failures folder={row.folder} pick={pick} several={several} target={target} onShow={show} />}
+        {tab === "sequence" && <SequenceTab folder={row.folder} pick={pick} several={several} />}
         {tab === "files" && <Files folder={row.folder} recording={row.state === "recording"} />}
       </div>
     </div>
   );
 }
 
-/** One Review query, loaded when the tab opens (again when `deps` change). */
-function useQuery<T>(op: string, args: Json, deps: unknown[]): { data: T | null; error: string; loading: boolean } {
-  const [st, setSt] = useState<{ data: T | null; error: string; loading: boolean }>({ data: null, error: "", loading: true });
-  useEffect(() => {
-    let live = true;
-    setSt((s) => ({ ...s, loading: true }));
-    reviewCall<T>(op, args).then((data) => live && setSt({ data, error: "", loading: false }), (e) => live && setSt({ data: null, error: (e as Error).message, loading: false }));
-    return () => { live = false; };
-  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
-  return st;
+/** Camera model and channel for every tab: All, one camera model, or one of its channels. */
+function ChannelPick({ channels, pick, onPick }: { channels: Stream[]; pick: Pick; onPick: (p: Pick) => void }) {
+  const models = [...new Set(channels.map((c) => c.model))];
+  const button = (label: string, p: Pick, title: string) => {
+    const on = pick.model === p.model && pick.channel === p.channel;
+    return <button key={`${p.model}/${p.channel}`} type="button" aria-pressed={on} className={on ? "on" : ""} title={title} onClick={() => onPick(p)}
+      data-testid={`review-pick-${p.model || "all"}${p.channel ? `-${p.channel}` : ""}`}>{label}</button>;
+  };
+  return (
+    <div className="review-pick" data-testid="review-pick" role="group" aria-label="Camera model and channel">
+      <span className="seg">{button("All", { model: "", channel: "" }, "Every camera model and channel")}</span>
+      {models.map((m) => (
+        <span key={m} className="review-pick-model">
+          {models.length > 1 && <span className="seg">{button(m || "(no camera model)", { model: m, channel: "" }, `All channels of ${m}`)}</span>}
+          <span className="seg">{channels.filter((c) => c.model === m).map((c) => button(c.channel || "(no name)", { model: m, channel: c.channel }, `${m} › ${c.channel}`))}</span>
+        </span>
+      ))}
+    </div>
+  );
 }
 
-function Loading({ error, loading }: { error: string; loading: boolean }) {
-  if (error) return <div className="review-error" role="alert">{error}</div>;
-  return loading ? <p className="muted small"><Icon name="spinner" size={13} className="spin" /> Reading the log…</p> : null;
-}
-
-function Overview({ row }: { row: RunRow; toast: (t: string, kind?: "info" | "error") => void }) {
+function Overview({ row, pick, several }: { row: RunRow; pick: Pick; several: boolean }) {
   const q = useQuery<Json>("overview", { folder: row.folder }, [row.folder]);
   const o = q.data;
   const r = row.run;
   const be = (r.versions?.backend ?? {}) as Json;
-  const channels = (o?.channels ?? []) as Json[];
-  const i2c = (o?.i2c ?? []) as Json[];
-  const temps = (o?.temperatures ?? []) as Json[];
-  const counters = (o?.errorCounters ?? []) as Json[];
+  const channels = ((o?.channels ?? []) as Json[]).filter((c) => inPick(c, pick));
+  // one line per record type, over the chosen channels
+  const i2c = I2C_RECORDS.map(([record, label]) => {
+    const own = ((o?.i2c ?? []) as Json[]).filter((x) => x.record === record && inPick(x, pick));
+    const sum = (k: string) => own.reduce((n, x) => n + Number(x[k] ?? 0), 0);
+    return { record, label, rows: sum("rows"), failed: sum("failed"), channels: own.length };
+  }).filter((x) => x.rows);
+  const name = (c: Json) => streamLabel(c, several);
+  const temps = ((o?.temperatures ?? []) as Json[]).filter((c) => inPick(c, pick));
+  const counters = ((o?.errorCounters ?? []) as Json[]).filter((c) => inPick(c, pick));
   return (
     <div className="review-overview">
       <dl className="review-facts" data-testid="review-facts">
@@ -229,7 +242,7 @@ function Overview({ row }: { row: RunRow; toast: (t: string, kind?: "info" | "er
         {r.sequence && <><dt>Sequence</dt><dd>{r.sequence.title} · {r.sequence.sequenceId} v{r.sequence.version}{r.sequence.file ? ` · ${r.sequence.file}` : ""}
           {r.sequence.gitCommit ? <span className="mono small"> · git {r.sequence.gitCommit.slice(0, 10)}{r.sequence.gitCommit.endsWith("+changes") ? " + changes" : ""}</span> : null}</dd></>}
         <dt>Operator</dt><dd>{r.operator ?? "–"}</dd>
-        <dt>Channels</dt><dd>{r.cameraModel} · {(r.channels ?? []).join(", ")}</dd>
+        <dt>Channels</dt><dd>{camerasOf(r).map((c) => <div key={c.cameraModel}>{c.cameraModel} · {c.channels.join(", ")}</div>)}</dd>
         <dt>Versions</dt><dd>Vision Studio {r.versions?.visionStudio ?? "?"}{Object.entries(be).map(([k, v]) => ` · ${k} ${String(v)}`).join("")}</dd>
         {r.endReason && <><dt>Ended</dt><dd>{r.endReason}</dd></>}
       </dl>
@@ -237,35 +250,36 @@ function Overview({ row }: { row: RunRow; toast: (t: string, kind?: "info" | "er
       {o && <>
         <h3>Channels</h3>
         <table className="review-table" data-testid="review-channels">
-          <thead><tr><th>Channel</th><th>Frames</th><th>FPS avg</th><th>min … max</th><th>Size</th><th>Dropped (FPGA)</th><th>Dropped (EL)</th><th>From – to</th></tr></thead>
+          <thead><tr><th>Channel</th><th>Frames</th><th>FPS avg</th><th>min … max</th><th>Size</th><th>Failed</th><th>Dropped (FPGA)</th><th>Dropped (EL)</th><th>From – to</th></tr></thead>
           <tbody>{channels.map((c) => (
-            <tr key={String(c.channel)} data-testid={`review-ch-${String(c.channel)}`}>
-              <td>{String(c.channel) || "(no name)"}</td><td>{cell(c.frames)}</td><td>{cell(c.fps_avg)}</td><td>{cell(c.fps_min)} … {cell(c.fps_max)}</td>
+            <tr key={name(c)} data-testid={`review-ch-${name(c)}`}>
+              <td>{name(c)}</td><td>{cell(c.frames)}</td><td>{cell(c.fps_avg)}</td><td>{cell(c.fps_min)} … {cell(c.fps_max)}</td>
               <td>{cell(c.width)} × {cell(c.height)}</td>
+              <td className={Number(c.failed) ? "bad" : ""} data-field="failed">{cell(c.failed)}</td>
               <td className={Number(c.fpga_drops) ? "bad" : ""} data-field="fpga-drops">{cell(c.fpga_drops)}</td>
               <td className={Number(c.el_drops) ? "bad" : ""} data-field="el-drops">{cell(c.el_drops)}</td>
               <td className="mono small">{typeof c.first === "number" ? `${clock(c.first)} – ${clock(Number(c.last))}` : ""}</td>
             </tr>))}
-            {!channels.length && <tr><td colSpan={8} className="muted">No frame records in the log</td></tr>}
+            {!channels.length && <tr><td colSpan={9} className="muted">No frame records in the log</td></tr>}
           </tbody>
         </table>
         <h3>I2C</h3>
         <table className="review-table" data-testid="review-i2c-summary">
           <thead><tr><th>Records</th><th>Rows</th><th>Failed</th><th>Channels</th></tr></thead>
-          <tbody>{i2c.map((x) => <tr key={String(x.record)}><td>{I2C_RECORDS.find(([k]) => k === x.record)?.[1] ?? String(x.record)}</td>
-            <td>{cell(x.rows)}</td><td className={Number(x.failed) ? "bad" : ""}>{cell(x.failed)}</td><td>{cell(x.channels)}</td></tr>)}
+          <tbody>{i2c.map((x) => <tr key={x.record}><td>{x.label}</td>
+            <td>{cell(x.rows)}</td><td className={x.failed ? "bad" : ""}>{cell(x.failed)}</td><td>{cell(x.channels)}</td></tr>)}
             {!i2c.length && <tr><td colSpan={4} className="muted">No I2C records in the log</td></tr>}</tbody>
         </table>
         {counters.length > 0 && <table className="review-table">
           <thead><tr><th>Error counter</th><th>Channel</th><th>First</th><th>Last</th><th>Rise</th></tr></thead>
-          <tbody>{counters.map((c, i) => <tr key={i}><td>{String(c.name)}</td><td>{String(c.channel)}</td><td>{cell(c.first)}</td><td>{cell(c.last)}</td>
+          <tbody>{counters.map((c, i) => <tr key={i}><td>{String(c.name)}</td><td>{name(c)}</td><td>{cell(c.first)}</td><td>{cell(c.last)}</td>
             <td className={Number(c.increase) > 0 ? "bad" : ""}>{cell(c.increase)}</td></tr>)}</tbody>
         </table>}
         {temps.length > 0 && <table className="review-table">
           <thead><tr><th>Temperature</th><th>Channel</th><th>min</th><th>avg</th><th>max</th><th>Limits</th></tr></thead>
           <tbody>{temps.map((t, i) => {
             const out = (t.max_limit !== null && Number(t.max) > Number(t.max_limit)) || (t.min_limit !== null && Number(t.min) < Number(t.min_limit));
-            return <tr key={i}><td>{String(t.name)}</td><td>{String(t.channel)}</td><td>{cell(t.min)}</td><td>{cell(t.avg)}</td><td className={out ? "bad" : ""}>{cell(t.max)} {String(t.units ?? "")}</td>
+            return <tr key={i}><td>{String(t.name)}</td><td>{name(t)}</td><td>{cell(t.min)}</td><td>{cell(t.avg)}</td><td className={out ? "bad" : ""}>{cell(t.max)} {String(t.units ?? "")}</td>
               <td>{t.min_limit !== null || t.max_limit !== null ? `${cell(t.min_limit)} … ${cell(t.max_limit)}` : "–"}</td></tr>;
           })}</tbody>
         </table>}
@@ -275,162 +289,28 @@ function Overview({ row }: { row: RunRow; toast: (t: string, kind?: "info" | "er
   );
 }
 
-/** Lines over time, one per channel; drag across it to zoom. */
-function Chart({ series, onZoom, height = 220, testid }: { series: Series[]; onZoom?: (a: number, b: number) => void; height?: number; testid?: string }) {
-  const W = 900, H = height, L = 56, R = 12, T = 10, B = 26;
-  const pts = series.flatMap((s) => s.points);
-  const [drag, setDrag] = useState<{ a: number; b: number } | null>(null);
-  if (!pts.length) return <p className="muted small">Nothing to draw</p>;
-  const x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0]));
-  const ys = pts.flatMap((p) => [p[2], p[3]]).filter((v): v is number => typeof v === "number");
-  let y0 = Math.min(...ys), y1 = Math.max(...ys);
-  if (y0 === y1) { y0 -= 1; y1 += 1; }
-  const pad = (y1 - y0) * 0.08; y0 -= pad; y1 += pad;
-  const sx = (x: number) => L + ((x - x0) / Math.max(1, x1 - x0)) * (W - L - R);
-  const sy = (y: number) => T + (1 - (y - y0) / (y1 - y0)) * (H - T - B);
-  const ux = (px: number) => x0 + ((px - L) / (W - L - R)) * (x1 - x0);
-  const toSvg = (e: React.PointerEvent<SVGSVGElement>) => { const b = e.currentTarget.getBoundingClientRect(); return ((e.clientX - b.left) / b.width) * W; };
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => y0 + f * (y1 - y0));
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="review-chart" data-testid={testid} role="img" aria-label="Chart"
-      onPointerDown={onZoom ? (e) => { const x = toSvg(e); setDrag({ a: x, b: x }); e.currentTarget.setPointerCapture(e.pointerId); } : undefined}
-      onPointerMove={drag ? (e) => setDrag({ ...drag, b: toSvg(e) }) : undefined}
-      onPointerUp={drag ? () => { const [a, b] = [Math.min(drag.a, drag.b), Math.max(drag.a, drag.b)]; setDrag(null); if (b - a > 8 && onZoom) onZoom(Math.round(ux(a)), Math.round(ux(b))); } : undefined}>
-      {ticks.map((t, i) => <g key={i}><line x1={L} x2={W - R} y1={sy(t)} y2={sy(t)} className="grid" /><text x={L - 6} y={sy(t) + 4} textAnchor="end">{Math.abs(t) >= 1000 ? t.toFixed(0) : t.toFixed(2)}</text></g>)}
-      <text x={L} y={H - 6}>{clock(x0)}</text><text x={W - R} y={H - 6} textAnchor="end">{clock(x1)}</text>
-      {series.map((s, i) => {
-        const c = COLORS[i % COLORS.length];
-        const line = s.points.filter((p) => p[1] !== null).map((p) => `${sx(p[0]).toFixed(1)},${sy(p[1] as number).toFixed(1)}`).join(" ");
-        const band = s.points.filter((p) => p[2] !== null && p[3] !== null);
-        const area = band.length > 1 ? `${band.map((p) => `${sx(p[0]).toFixed(1)},${sy(p[3] as number).toFixed(1)}`).join(" ")} ${band.slice().reverse().map((p) => `${sx(p[0]).toFixed(1)},${sy(p[2] as number).toFixed(1)}`).join(" ")}` : "";
-        return <g key={`${s.channel}/${s.name}`} data-channel={s.channel}>{area && <polygon points={area} fill={c} opacity={0.15} />}<polyline points={line} fill="none" stroke={c} strokeWidth={1.5} /></g>;
-      })}
-      {drag && <rect x={Math.min(drag.a, drag.b)} y={T} width={Math.abs(drag.b - drag.a)} height={H - T - B} className="brush" />}
-    </svg>
-  );
-}
-
-function Legend({ series }: { series: Series[] }) {
-  return <div className="review-legend">{series.map((s, i) => <span key={`${s.channel}/${s.name}`}><i style={{ background: COLORS[i % COLORS.length] }} />{s.channel || "(no name)"}{s.name && series.some((x) => x.name !== s.name) ? ` ${s.name}` : ""}</span>)}</div>;
-}
-
-function Frames({ folder }: { folder: string }) {
-  const [signal, setSignal] = useState("FPS");
-  const [zoom, setZoom] = useState<[number, number] | null>(null);
-  const q = useQuery<{ series: Series[] }>("frames", { folder, points: 600, ...(zoom ? { from: zoom[0], to: zoom[1] } : {}) }, [folder, zoom?.[0], zoom?.[1]]);
-  const d = useQuery<{ totals: Json[]; events: Json[] }>("drops", { folder, limit: 500 }, [folder]);
-  const series = (q.data?.series ?? []).filter((s) => s.name === signal);
-  return (
-    <div>
-      <div className="review-row">
-        <div className="seg" role="radiogroup" aria-label="Signal">
-          {FRAME_SIGNALS.map((s) => <button key={s} type="button" role="radio" aria-checked={signal === s} className={signal === s ? "on" : ""} onClick={() => setSignal(s)}>{s}</button>)}
-        </div>
-        <span className="spacer" />
-        {zoom ? <button type="button" className="btn btn-sm" onClick={() => setZoom(null)} data-testid="review-unzoom">Whole run</button> : <span className="muted small">Drag across the chart to zoom</span>}
-      </div>
-      <Loading error={q.error} loading={q.loading} />
-      {q.data && <><Chart series={series} onZoom={(a, b) => setZoom([a, b])} testid="review-frame-chart" /><Legend series={series} /></>}
-      <h3>Frame drops</h3>
-      <p className="muted small">A jump of a channel's FPGA or EL frame counter by more than 1 is a dropped frame.</p>
-      <Loading error={d.error} loading={d.loading} />
-      {d.data && <>
-        <table className="review-table" data-testid="review-drop-totals">
-          <thead><tr><th>Channel</th><th>Counter</th><th>Jumps</th><th>Frames dropped</th></tr></thead>
-          <tbody>{d.data.totals.map((t, i) => <tr key={i}><td>{String(t.channel)}</td><td>{String(t.signal)}</td><td>{cell(t.gaps)}</td><td className={Number(t.dropped) ? "bad" : ""}>{cell(t.dropped)}</td></tr>)}</tbody>
-        </table>
-        {d.data.events.length > 0 && <table className="review-table" data-testid="review-drops">
-          <thead><tr><th>Time</th><th>Channel</th><th>Counter</th><th>From</th><th>To</th><th>Dropped</th></tr></thead>
-          <tbody>{d.data.events.slice(0, 200).map((e, i) => <tr key={i}><td className="mono small">{String(e.time)}</td><td>{String(e.channel)}</td><td>{String(e.signal)}</td>
-            <td>{cell(e.before)}</td><td>{cell(e.after)}</td><td>{cell(e.dropped)}</td></tr>)}</tbody>
-        </table>}
-      </>}
-    </div>
-  );
-}
-
-function I2c({ folder, channels }: { folder: string; channels: string[] }) {
-  const [record, setRecord] = useState<string>("I2C_RegisterMonitor");
-  const [channel, setChannel] = useState("");
-  const [page, setPage] = useState(0);
-  const PAGE = 200;
-  useEffect(() => setPage(0), [record, channel]);
-  const q = useQuery<Table>("i2c", { folder, record, channel, limit: PAGE, offset: page * PAGE }, [folder, record, channel, page]);
-  const t = useQuery<{ series: Series[] }>("temperatures", { folder, points: 300 }, [folder, record === "I2C_Temperature"]);
-  const total = Number(q.data?.total ?? 0);
-  return (
-    <div>
-      <div className="review-row">
-        <div className="seg" role="radiogroup" aria-label="Records">
-          {I2C_RECORDS.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={record === k} className={record === k ? "on" : ""} onClick={() => setRecord(k)}
-            data-testid={`review-i2c-${k}`}>{label}</button>)}
-        </div>
-        <select value={channel} onChange={(e) => setChannel(e.target.value)} aria-label="Channel">
-          <option value="">All channels</option>{channels.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
-      </div>
-      {record === "I2C_Temperature" && t.data && (t.data.series.length ? <><Chart series={t.data.series.filter((s) => !channel || s.channel === channel)} height={180} testid="review-temp-chart" />
-        <Legend series={t.data.series.filter((s) => !channel || s.channel === channel)} /></> : null)}
-      <Loading error={q.error} loading={q.loading} />
-      {q.data && <>
-        <DataTable table={q.data} testid="review-i2c-table" bad={(row, cols) => row[cols.indexOf("status")] === "Failed"} />
-        <div className="review-row small">
-          <span className="muted">{total ? `${page * PAGE + 1}–${Math.min(total, (page + 1) * PAGE)} of ${total}, newest first` : "No rows"}</span>
-          <span className="spacer" />
-          <button type="button" className="btn btn-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Newer</button>
-          <button type="button" className="btn btn-sm" disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)}>Older</button>
-        </div>
-      </>}
-    </div>
-  );
-}
-
-function DataTable({ table, testid, bad }: { table: Table; testid?: string; bad?: (row: unknown[], cols: string[]) => boolean }) {
-  return (
-    <div className="review-scroll">
-      <table className="review-table" data-testid={testid}>
-        <thead><tr>{table.columns.map((c) => <th key={c}>{c.replace(/_/g, " ")}</th>)}</tr></thead>
-        <tbody>{table.rows.map((r, i) => <tr key={i} className={bad?.(r, table.columns) ? "bad" : ""}>{r.map((v, j) => <td key={j}>{cell(v)}</td>)}</tr>)}</tbody>
-      </table>
-    </div>
-  );
-}
-
-function Errors({ folder }: { folder: string }) {
-  const q = useQuery<Table>("errors", { folder, limit: 2000 }, [folder]);
-  const d = useQuery<{ totals: Json[] }>("drops", { folder, limit: 1 }, [folder]);
-  const dropped = (d.data?.totals ?? []).filter((t) => Number(t.dropped) > 0);
-  return (
-    <div>
-      <h3>Frame errors</h3>
-      {dropped.length ? <ul className="review-groups" data-testid="review-frame-errors">{dropped.map((t, i) =>
-        <li key={i}><b>{String(t.channel)}</b> · {String(t.signal)}: {cell(t.dropped)} frame(s) dropped in {cell(t.gaps)} jump(s)</li>)}</ul>
-        : <p className="muted small">No dropped frames</p>}
-      <h3>Logger errors</h3>
-      <Loading error={q.error} loading={q.loading} />
-      {q.data && (q.data.rows.length ? <DataTable table={q.data} testid="review-log-errors" /> : <p className="muted small">The log has no error messages</p>)}
-    </div>
-  );
-}
-
-function SequenceTab({ folder }: { folder: string }) {
+function SequenceTab({ folder, pick, several }: { folder: string; pick: Pick; several: boolean }) {
   const q = useQuery<{ run: Json; steps: Json[]; checks: Json[]; decisions: Json[] } | null>("sequence", { folder }, [folder]);
   if (q.error || q.loading) return <Loading error={q.error} loading={q.loading} />;
   if (!q.data) return <p className="muted">No sequence results in this folder (sequence_results.duckdb): the sequence did not end in Vision Studio.</p>;
-  const { steps, checks, decisions } = q.data;
+  const { checks, decisions } = q.data;
+  const cam = (s: Json) => ({ model: String(s.camera_model ?? ""), channel: String(s.channel ?? "") });
+  // a step without a camera model (Wait, a question) belongs to every one; one without a channel to the whole camera model
+  const steps = q.data.steps.filter((s) => { const c = cam(s); return !c.model || ((!pick.model || c.model === pick.model) && (!pick.channel || !c.channel || c.channel === pick.channel)); });
   return (
     <div>
       <table className="review-table" data-testid="review-steps">
-        <thead><tr><th>#</th><th>Step</th><th>Feature</th><th>Status</th><th>Message</th><th>Checks</th></tr></thead>
+        <thead><tr><th>#</th><th>Step</th><th>Channel</th><th>Feature</th><th>Status</th><th>Message</th><th>Checks</th></tr></thead>
         <tbody>{steps.map((s) => {
           const own = checks.filter((c) => c.step_id === s.step_id);
           return <tr key={String(s.step_no)} className={s.status === "failed" || s.status === "error" ? "bad" : ""} data-step={String(s.step_id)}>
             <td>{s.cleanup ? "" : String(s.step_no)}</td><td>{String(s.title)}{s.requirement_id ? <span className="muted small"> · {String(s.requirement_id)}</span> : null}</td>
-            <td>{String(s.feature)}</td><td className={`st-${String(s.status)}`}>{String(s.status)}</td><td className="small">{String(s.message ?? "")}</td>
+            <td data-field="channel">{cam(s).model ? (cam(s).channel ? streamLabel(cam(s), several) : several ? `${cam(s).model} › all` : "All") : ""}</td><td>{String(s.feature)}</td><td className={`st-${String(s.status)}`}>{String(s.status)}</td><td className="small">{String(s.message ?? "")}</td>
             <td className="small">{own.map((c) => `${String(c.name)} ${cell(c.value)}${c.unit ? ` ${String(c.unit)}` : ""}${c.limit_text ? ` (${String(c.limit_text)})` : ""}${c.ok === false ? " NOK" : ""}`).join(" · ")}</td>
           </tr>;
         })}</tbody>
       </table>
+      {steps.length < q.data.steps.length && <p className="muted small">{q.data.steps.length - steps.length} step(s) of other channels are hidden.</p>}
       {decisions.length > 0 && <>
         <h3>Operator decisions</h3>
         <table className="review-table" data-testid="review-decisions">
@@ -453,7 +333,7 @@ function Files({ folder, recording }: { folder: string; recording: boolean }) {
         <tbody>{q.data.map((f) => (
           <tr key={String(f.name)} className={f.state === "damaged" || f.state === "missing" ? "bad" : ""} data-state={String(f.state)} data-file={String(f.name)}>
             <td className="mono small">{String(f.name)}</td><td>{bytes(Number(f.bytes ?? 0))}</td>
-            <td title={String(f.message ?? "")}>{({ ok: "OK", locked: "Being written", damaged: "Damaged", missing: "Missing" } as Record<string, string>)[String(f.state)] ?? String(f.state)}
+            <td className="wrap" title={String(f.message ?? "")}>{({ ok: "OK", locked: "Being written", damaged: "Damaged", missing: "Missing" } as Record<string, string>)[String(f.state)] ?? String(f.state)}
               {f.message ? <span className="muted small"> – {String(f.message).slice(0, 120)}</span> : null}</td>
             <td>{cell(f.rows)}</td><td className="mono small">{f.first ? `${String(f.first)} – ${String(f.last).slice(11)}` : ""}</td>
           </tr>))}</tbody>

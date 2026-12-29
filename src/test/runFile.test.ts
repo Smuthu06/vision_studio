@@ -1,3 +1,4 @@
+import { addRunCamera, endRunCamera } from "../core/runFile";
 import { backendVersionOf } from "../core/runFile";
 import { describe, expect, it } from "vitest";
 import { backendVersions, finishRunFile, localStamp, logFolderOf, sequenceResults, startRunFile } from "../core/runFile";
@@ -77,5 +78,22 @@ describe("Help › Info: the backend's version in the health check", () => {
     expect(backendVersionOf('{"version":"1","versions":{"backend":"2.5.1 (abc)"}}')).toBe("2.5.1 (abc)");
     expect(backendVersionOf('{"status":200,"data":{"backendVersion":3.1}}')).toBe("3.1");
     for (const none of ['{"application_active":true,"healthy":true}', '{"version":" "}', "ok", "null", "[]"]) expect(backendVersionOf(none)).toBeNull();
+  });
+});
+
+describe("run.json: several camera models in one folder", () => {
+  it("lists them all; the run ends with the last one", () => {
+    const at = new Date(2026, 11, 29, 10, 0, 0).getTime();
+    const a = startRunFile({ at, cameraModel: "SVC1", channels: ["Front"], mode: "manual", tester: { name: "B", snapshot: null }, project: null, sequence: null, backend: {} });
+    const b = addRunCamera(a, "SVC2", ["Front", "Rear"], at + 1000);
+    expect(b.cameras!.map((c) => [c.cameraModel, c.channels, c.endedAt])).toEqual([["SVC1", ["Front"], null], ["SVC2", ["Front", "Rear"], null]]);
+    const one = endRunCamera(b, "SVC1", at + 2000);
+    expect(one.last).toBe(false);
+    expect(one.file.status).toBe("in_progress");
+    const two = endRunCamera(one.file, "SVC2", at + 3000);
+    expect(two.last).toBe(true);
+    // the first one starts again into the same, already finished folder
+    const again = addRunCamera(finishRunFile(two.file, at + 3000, { logFiles: ["x.duckdb"], endReason: "Stop" }), "SVC1", ["Front"], at + 4000);
+    expect([again.status, again.endedAt, again.cameras!.length, again.logFiles]).toEqual(["in_progress", null, 2, undefined]);
   });
 });

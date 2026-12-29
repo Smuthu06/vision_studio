@@ -42,6 +42,7 @@ ap.add_argument("--mode-file")
 ap.add_argument("--topic", default="vision", help="first word of every subject, like VisionStudio.ini [Topic Name] topic")
 ap.add_argument("--log-root", help="where Start logging makes its run folders (default <record>/log/test; the real backend: c:\\log\\test)")
 ap.add_argument("--log-split-kb", type=int, default=4096, help="a run's next DuckDB file starts at this size (KB)")
+ap.add_argument("--log-vcs", default="", help="<camera model>/<channel>=<n>: this channel logs n virtual channels")
 args = ap.parse_args()
 os.makedirs(args.record, exist_ok=True)
 
@@ -352,8 +353,9 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
         if bad or not (dev and rec) or p.get("return_data") is not True:
             body = json.dumps({"status": "error", "message": "Binder Error: query not understood" if not bad else "Catalog Error: Table measurement_data does not exist"})
         else:
+            pre = re.search(r"starts_with\(measurement_type,\s*'((?:[^']|'')*)'\)", q)
             body = json.dumps(log_rows(dev.group(1).replace("''", "'"), rec.group(1).replace("''", "'"), int(lim.group(1)) if lim else None,
-                                       units.group(1).replace("''", "'") if units else None))
+                                       units.group(1).replace("''", "'") if units else None, pre.group(1).replace("''", "'") if pre else ""))
     elif subject == "vision.channel.selection":
         cam, chans = p.get("cameraModel", ""), [str(c) for c in p.get("channels", [])]
         SELECTIONS.append({"cameraModel": cam, "channels": chans})
@@ -429,14 +431,20 @@ async def logging_command(subject: str, p: dict) -> str:
     loop = asyncio.get_running_loop()
     if action in ("start", "stop") and cam in RUN_LOGS:
         old = RUN_LOGS.pop(cam)
-        await loop.run_in_executor(None, old.stop)
-        print(f"logging stopped: {old.folder} ({len(old.files)} file(s))", flush=True)
+        if await loop.run_in_executor(None, old.remove, cam):
+            await loop.run_in_executor(None, old.stop)
+            print(f"logging stopped: {old.folder} ({len(old.files)} file(s))", flush=True)
     if action == "start":
         root = args.log_root or os.path.join(args.record, "log", "test")
-        chans = [ch for (c, ch) in known if c == cam] or [ch for (_, ch) in known]
-        run = RunLog(root, cam or "Log", chans, args.log_split_kb * 1024, drops=lambda: mode() == "drops")
+        name, _, n = args.log_vcs.partition("=")
+        chans = [(cam, ch, list(range(int(n))) if f"{cam}/{ch}" == name else vcs or [0]) for (c, ch), vcs in known.items() if c == cam] or [(cam or "Log", "CH0", [0])]
+        run = next(iter(RUN_LOGS.values()), None)     # another camera model logs: this one goes into the same files
+        if run:
+            await loop.run_in_executor(None, run.add, chans)
+        else:
+            run = RunLog(root, cam or "Log", chans, args.log_split_kb * 1024, mode=mode)
         RUN_LOGS[cam] = run
-        print(f"logging started: {run.folder}", flush=True)
+        print(f"logging started: {cam} in {run.folder}", flush=True)
         return f',\n    "logFolder": {json.dumps(run.folder)}'
     if action in ("pause", "resume") and cam in RUN_LOGS:
         RUN_LOGS[cam].pause(action == "pause")
@@ -501,13 +509,26 @@ def grab(p: dict) -> str:
     return path
 
 
-def log_rows(device: str, record: str, limit, units: str | None = None):
-    """Newest first: one cycle per second since the fake started (at least 120 cycles)."""
+def log_rows(device: str, record: str, limit, units: str | None = None, prefix: str = ""):
+    """
+    Newest first: one cycle per second since the fake started (at least 120 cycles). Like the real log, a query by
+    channel alone brings the rows of every camera model with a channel of that name; the second model's
+    temperatures are 100 °C higher and its frame rate is 15, so a mix-up shows.
+    """
+    models = [c for (c, ch) in known if ch == device and f"{c}_{device}_".startswith(prefix)] or ([] if prefix else ["Log"])
+    cams = [c for (c, ch) in known if ch == device]
+    parts = [model_rows(m, device, record, limit, units, cams.index(m) if m in cams else 0) for m in models]
+    rows = sorted((r for p in parts for r in p), key=lambda r: r["timestamp"], reverse=True) if len(parts) > 1 else [r for p in parts for r in p]
+    for i, r in enumerate(rows):
+        r["row_counter"] = 2000000 - i
+    return rows[:limit] if limit else rows
+
+
+def model_rows(model: str, device: str, record: str, limit, units: str | None, nth: int):
     import math
     now = time.time()
     cycles = max(120, int(now - STARTED))
     rows = []
-    counter = 2000000
     for c in range(cycles):
         t = now - c
         ts = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(t)) + f".{int((t % 1) * 1e6):06d}"
@@ -515,42 +536,39 @@ def log_rows(device: str, record: str, limit, units: str | None = None):
                 "attachments": "", "record": record, "measurement_template": "", "units": ""}
         if record == "I2C_RegisterMonitor":
             for name, cmd, resp, status, slave, regs in REGISTERS:
-                rows.append({**base, "measurement_type": f"{device}_{name.replace(' ', '_')}_None", "measurement_value": int(resp, 16),
+                rows.append({**base, "measurement_type": f"{model}_{device}_{name.replace(' ', '_')}_None", "measurement_value": int(resp, 16),
                              "status": status, "metadata": json.dumps({"command": cmd, "response": resp, "config": {
                                  "Mode": "Read", "Slave Address": slave, "Register(s)": regs, "Mask": 0, "Expectation": 0,
                                  "Error String": name, "Link Options": "None", "Bit Mode": "16-Bit", "Read Bytes": 1}})})
         elif record == "I2C_Error_Count":
             for name, cmd, resp in COUNTERS:
-                rows.append({**base, "measurement_type": f"{device}_{name.replace(' ', '_')}_None", "measurement_value": int(resp, 16) + (cycles - c) // 30,
+                rows.append({**base, "measurement_type": f"{model}_{device}_{name.replace(' ', '_')}_None", "measurement_value": int(resp, 16) + (cycles - c) // 30,
                              "status": "Passed", "metadata": {"command": cmd, "response": resp, "config": {"Error Description": name}}})
         elif record == "I2C_Temperature":
             for name, base_t, conf in SENSORS:
-                v = round(base_t + 3 * math.sin((t - STARTED) / 20), 2)
+                v = round(base_t + 3 * math.sin((t - STARTED) / 20) + 100 * nth, 2)
                 meta = {"command": "0x35 0x10", "response": hex(int(v))}
                 if conf:
                     meta["config"] = conf
-                rows.append({**base, "measurement_type": f"{device}_{name}", "measurement_value": v, "units": "C",
+                rows.append({**base, "measurement_type": f"{model}_{device}_{name}", "measurement_value": v, "units": "C",
                              "status": "Passed", "metadata": json.dumps(meta)})
         elif record == "Frame_Measurement":
-            fps = round(29.9 + 0.2 * math.sin((t - STARTED) / 7), 2)
+            fps = round((29.9 if not nth else 15) + 0.2 * math.sin((t - STARTED) / 7), 2)
             meta = json.dumps({"Height": 960, "Width": 1280, "FPS": fps, "VC": 0, "Frame Counter": cycles - c, "EL Frame Counter": cycles - c,
                                "timestamp": c, "timestamp_rel": ts, "Width Error": False, "Height Error": False, "FPS Error": False, "log?": False})
             for sig, val, unit in (("FPS", fps, "FrameRate"), ("Height", 960, "Height"), ("Width", 1280, "Width"),
                                    ("Frame Counter", cycles - c, "FPGACounter"), ("EL Frame Counter", cycles - c, "ELCounter")):
                 if units is None or unit == units:
-                    rows.append({**base, "measurement_type": f"{device}_{sig}", "measurement_value": val,
+                    rows.append({**base, "measurement_type": f"{model}_{device}_{sig}", "measurement_value": val,
                                  "units": unit, "status": "Passed", "metadata": meta})
         elif record == "I2C_Transaction":
             meta = {"slave address": 52, "registers": [31, 65], "read data": 5 + c % 3, "mode": "Read",
                     "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + f".{int((t % 1) * 1e6):06d}Z",
                     "raw_data": [{"Start Flag": True, "End Flag": False, "Data": 582, "Data Lenght": 12, "Event": 1, "Error": 0, "timestamp": 11}]}
-            rows.append({**base, "measurement_type": f"MSIL_SVC_{device}_I2C_Transaction", "measurement_value": 0.0,
+            rows.append({**base, "measurement_type": f"{model}_{device}_I2C_Transaction", "measurement_value": 0.0,
                          "status": "Skipped", "metadata": json.dumps(json.dumps(meta))})  # double-encoded
         if limit and len(rows) >= limit:
             break
-    for r in rows:
-        counter -= 1
-        r["row_counter"] = counter
     return rows[:limit] if limit else rows
 
 

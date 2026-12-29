@@ -7,6 +7,9 @@
  *              dut_id, device, serial_number, attachments, metadata, record, measurement_template,
  *              row_counter}, … ]
  *
+ * measurement_type is <Camera Model Name>_<Channel Name>_<measurement> (SVC1_Front_Height); device and
+ * dut_id hold the channel only. One log can hold several camera models, so a channel is found by both.
+ *
  * `metadata` is JSON text – an object, or a JSON string that itself holds JSON (double-encoded).
  */
 
@@ -37,9 +40,20 @@ export type FetchLimit = number | null;
 /** A SQL string literal ('O''Brien'). */
 export const sqlString = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
+/**
+ * The camera model a channel's queries must name: only when another camera model of the tester has a channel of
+ * the same name. A channel name that occurs once finds its rows by itself, whatever the backend calls the model.
+ */
+export function logModel(cameras: Array<{ name: string; channels: Array<{ name: string }> }>, cameraModel: string, channel: string): string | undefined {
+  return cameras.some((c) => c.name !== cameraModel && c.channels.some((x) => x.name === channel)) ? cameraModel : undefined;
+}
+/** The rows of one channel; with `model` only that camera model's (…_ in LIKE would match any character). */
+const channelRows = (device: string, model?: string) =>
+  `device = ${sqlString(device)}${model ? ` AND starts_with(measurement_type, ${sqlString(`${model}_${device}_`)})` : ""}`;
+
 /** The query of one view: the rows of this channel and record, newest first. */
-export function buildQuery(device: string, kind: LogKind, limit: FetchLimit): string {
-  return `SELECT * FROM measurement_data WHERE device = ${sqlString(device)} AND record = ${sqlString(RECORD[kind])} `
+export function buildQuery(device: string, kind: LogKind, limit: FetchLimit, model?: string): string {
+  return `SELECT * FROM measurement_data WHERE ${channelRows(device, model)} AND record = ${sqlString(RECORD[kind])} `
     + `ORDER BY timestamp DESC${limit ? ` LIMIT ${Math.max(1, Math.floor(limit))}` : ""};`;
 }
 export const queryPayload = (query: string) => ({ query, return_data: true });
@@ -120,10 +134,16 @@ export function hex(v: unknown): string {
   return str(v);
 }
 
-/** Sensor / signal name: measurement_type without the device prefix (CH0_FRAME_COUNTER_None → FRAME_COUNTER_None). */
+/**
+ * Sensor / signal name: measurement_type without camera model and channel (SVC1_Front_PMIC_TEMP → PMIC_TEMP).
+ * Names may contain "_", so the channel (device) marks the place. Older logs have no camera model in front.
+ */
 export function signalName(type: string, device: string): string {
   const t = type.replace(/^_+/, "");
-  return device && t.startsWith(`${device}_`) ? t.slice(device.length + 1) : t;
+  if (!device) return t;
+  const at = t.indexOf(`_${device}_`);
+  if (at > 0) return t.slice(at + device.length + 2);
+  return t.startsWith(`${device}_`) ? t.slice(device.length + 1) : t;
 }
 
 const get = (o: Record<string, unknown>, ...keys: string[]) => {
@@ -207,8 +227,11 @@ export function sensorLimits(config: unknown): SensorLimits[] {
   }));
 }
 
-/** A status that counts as failed (Failed, or a list like "Passed;Failed"). */
-export const failed = (status: string) => /fail/i.test(status);
+/**
+ * A status that counts as failed: every one except Passed, Skipped and OK (a list like "Passed;Failed" fails with
+ * one that failed). The same rule as in Review (FAILED in src-tauri/src/runs.rs).
+ */
+export const failed = (status: string) => status.split(/[;,]/).some((s) => s.trim() !== "" && !/^(passed|pass|skipped|ok)$/i.test(s.trim()));
 
 // ------------------------------------------------------------- virtual channel: Frame Analysis
 /** The four signals of Frame Analysis: measurement_type suffix → label. */
@@ -227,9 +250,9 @@ export const FRAME_POINTS = 500;
  * device = Channel Name, record Frame_Measurement, units = the signal (FrameRate, FPGACounter,
  * Width, Height).
  */
-export function frameQuery(device: string, signal: FrameSignal, points = FRAME_POINTS): string {
+export function frameQuery(device: string, signal: FrameSignal, model?: string, points = FRAME_POINTS): string {
   const units = FRAME_SIGNALS.find((s) => s.key === signal)!.record;
-  return `SELECT * FROM measurement_data WHERE device = ${sqlString(device)} AND record = 'Frame_Measurement' `
+  return `SELECT * FROM measurement_data WHERE ${channelRows(device, model)} AND record = 'Frame_Measurement' `
     + `AND units = ${sqlString(units)} ORDER BY timestamp DESC LIMIT ${points};`;
 }
 
