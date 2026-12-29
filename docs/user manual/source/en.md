@@ -58,6 +58,7 @@ The mode, the folders and the network settings come from the INI file next to th
 | `[web] host`, `port`, `open_browser` | Web mode address. `host = 0.0.0.0` lets other PCs connect |
 | `[nats] url` | NATS server of the vision backend, e.g. `nats://127.0.0.1:4222` |
 | `[nats] timeout_ms` | How long **Start** waits for the backend's reply |
+| `[nats] monitor_url` | The NATS server's monitoring page, asked when the program opens. Without an answer the program stays on the loading screen; it opens by itself once the server runs. The server needs monitoring on (`nats-server -m 8222`). Default `http://<server>:8222/varz`; empty = no check, for a PC that only edits configurations |
 | `[Topic Name] topic` | First word of every NATS topic (default `vision`): with `topic = xyz` the commands go to `xyz.channel.connect`, `xyz.loadTesterConfig`, … |
 | `[image] shared_memory` | Shared memory of the live image (default `Local\SharedImageMemory`) |
 

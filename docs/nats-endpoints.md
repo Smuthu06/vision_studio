@@ -7,6 +7,7 @@ All payloads are JSON.
 
 - **Topic prefix.** Subjects are written `%s.<name>`. `%s` is `[Topic Name] topic` from the program's INI (default `vision`), so with `topic = vision` Connect goes to `vision.channel.connect`.
 - **Names.** `cameraModel` / `cameraModels` is the tester camera model's **Camera Model Name**. `channel` / `channelName` is the channel's **Channel Name**. Some payloads use the plural `cameraModels`: keep the keys exactly as written below.
+- **Is the server there?** Before the editor opens, the program asks the NATS server's monitoring page, `GET http://<server>:8222/varz` (`[nats] monitor_url`); start the server with `-m 8222`. This is HTTP, not a NATS request.
 - **Timeout.** Requests wait for one reply, up to `[nats] timeout_ms` (default 10 s). `%s.close` waits at most 3 s.
 - **Success rules.** Vision Studio treats a reply as a **failure** when any of these hold:
   - a numeric `code` / `status` outside 200–299;

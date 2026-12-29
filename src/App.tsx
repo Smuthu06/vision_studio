@@ -51,6 +51,7 @@ import { Editor, type FocusRequest } from "./ui/Editor";
 import { AboutDialog } from "./ui/AboutDialog";
 import { AppLogo, Icon } from "./ui/icons";
 import { appName, useBranding } from "./branding";
+import { splashReady } from "./splash";
 import { Menu, OverlayProvider, useOverlay, type MenuItem, type MenuState } from "./ui/overlays";
 import { BottomPanel, BuildGuide, type BottomTab } from "./ui/Panels";
 import { Tree } from "./ui/Tree";
@@ -1357,7 +1358,7 @@ function Studio() {
   const refreshFolder = async (k: FolderKind) => {
     try { const l = await listFolder(k); setFolders((f) => ({ ...f, [k]: l })); return l; } catch { return null; }
   };
-  useEffect(() => { void refreshFolder("project"); void refreshFolder("tester"); void refreshFolder("sequence"); }, []);
+  useEffect(() => { void Promise.all([refreshFolder("project"), refreshFolder("tester"), refreshFolder("sequence")]).then(splashReady); }, []);
 
   // ---- test sequences (docs/sequences.md): new, open, save; `forBench`: chosen on the Sequence view of the running bench
   const [seqFile, setSeqFile] = useState<SequenceFile | null>(null);

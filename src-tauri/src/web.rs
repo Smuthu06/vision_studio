@@ -14,7 +14,7 @@ use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 /// Start the server on a background thread. Returns an error message if the
 /// address cannot be bound (e.g. the port is already in use).
 #[allow(clippy::too_many_arguments)]
-pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>, shm_name: String, brand: Arc<crate::branding::Branding>, cm: Arc<crate::cm::ConfigManager>, assistant_kb: std::path::PathBuf, register_db: std::path::PathBuf, log_root: std::path::PathBuf, app_info: serde_json::Value,
+pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<Store>, folders: Arc<Folders>, nats: Arc<Nats>, manuals: Arc<Manuals>, shm_name: String, brand: Arc<crate::branding::Branding>, cm: Arc<crate::cm::ConfigManager>, assistant_kb: std::path::PathBuf, register_db: std::path::PathBuf, log_root: std::path::PathBuf, app_info: serde_json::Value, monitor_urls: Vec<String>,
     presence: Arc<crate::presence::Presence>) -> Result<(), String> {
     let addr = if host.contains(':') && !host.starts_with('[') { format!("[{host}]:{port}") } else { format!("{host}:{port}") };
     let server = Server::http(&addr).map_err(|e| format!("Could not start the web server on {addr}: {e}"))?;
@@ -35,6 +35,12 @@ pub fn serve<R: Runtime>(app: AppHandle<R>, host: &str, port: u16, store: Arc<St
                 } else if path == "/api/app-info" {
                     // Help › Info and Support: version, support form, backend platforms
                     let _ = request.respond(json_response(200, &app_info));
+                } else if path == "/api/nats-alive" {
+                    // loading screen; can wait a second for a server that is off: not on this loop
+                    let urls = monitor_urls.clone();
+                    let _ = thread::Builder::new().name("vision-studio-alive".into()).spawn(move || {
+                        let _ = request.respond(json_response(200, &crate::nats_alive::check(&urls)));
+                    });
                 } else if path == "/api/assistant-kb" {
                     // the bench's own Assistant entries: read-only, for every PC that can open the editor
                     let _ = request.respond(json_response(200, &crate::assistant::load(&assistant_kb)));

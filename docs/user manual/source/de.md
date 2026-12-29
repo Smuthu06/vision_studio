@@ -59,6 +59,7 @@ Vorrang: `--mode web|desktop`, `--port N`, `--host H`, `--no-browser` und `--con
 | `[web] host`, `port`, `open_browser` | Adresse im Web-Modus. `host = 0.0.0.0` erlaubt Verbindungen anderer PCs |
 | `[nats] url` | NATS-Server des Vision-Backends, z. B. `nats://127.0.0.1:4222` |
 | `[nats] timeout_ms` | Wie lange **Start** auf die Antwort des Backends wartet |
+| `[nats] monitor_url` | Überwachungsseite des NATS-Servers, die beim Öffnen des Programms abgefragt wird. Ohne Antwort bleibt das Programm auf dem Ladebildschirm und öffnet sich von selbst, sobald der Server läuft. Der Server braucht die Überwachung (`nats-server -m 8222`). Standard `http://<Server>:8222/varz`; leer = keine Prüfung, für einen PC, auf dem nur Konfigurationen bearbeitet werden |
 | `[Topic Name] topic` | Erstes Wort jedes NATS-Topics (Vorgabe `vision`): mit `topic = xyz` gehen die Befehle an `xyz.channel.connect`, `xyz.loadTesterConfig`, … |
 | `[image] shared_memory` | Shared Memory des Live-Bildes (Vorgabe `Local\SharedImageMemory`) |
 

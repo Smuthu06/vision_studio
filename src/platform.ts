@@ -535,6 +535,26 @@ export interface AppInfo {
 export const DEFAULT_PLATFORMS = ["National Instruments", "Solectrix"];
 
 /** From the program's INI. Never throws. */
+/** [nats] monitor_url: does the NATS server run? */
+export interface NatsAlive { required: boolean; alive: boolean; url: string; version?: string | null; error?: string }
+
+/** Asked by the loading screen. null: no program behind the page (static build), so nothing to ask. */
+export async function natsAlive(): Promise<NatsAlive | null> {
+  if (isDesktop) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<NatsAlive>("nats_alive");
+  }
+  try {
+    const r = await fetch("api/nats-alive", { cache: "no-store" });
+    return r.ok && (r.headers.get("content-type") ?? "").includes("json") ? await r.json() as NatsAlive : null;
+  } catch { return null; }
+}
+
+export async function quitApp(): Promise<void> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("app_quit");
+}
+
 export async function appInfo(): Promise<AppInfo> {
   let j: Partial<AppInfo> | null = null;
   try {

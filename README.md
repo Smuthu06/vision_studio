@@ -376,6 +376,7 @@ request goes to the NATS server in the INI:
 [nats]
 url = nats://127.0.0.1:4222      ; several: nats://a:4222,nats://b:4222
 timeout_ms = 5000                ; how long to wait for the reply
+monitor_url = http://localhost:8222/varz   ; asked before the program opens; empty = no check
 
 [Topic Name]
 topic = vision                   ; first word of every NATS topic
@@ -385,6 +386,10 @@ shared_memory = Local\SharedImageMemory   ; live image of Run mode › virtual c
                                           ; camera wall: the same memory for now; later one per channel, <name>_<cameraModel>_<channel>
 ```
 
+* **No NATS server, no program:** the loading screen asks the server's monitoring page (`GET /varz`, server started
+  with `nats-server -m 8222`) and opens the editor only after a 200 answer; until then it says that the server is not
+  running and asks again every 2 s. Without `monitor_url` it is port 8222 of the server in `url`; empty = no check, for
+  a PC that only edits configurations. Code: `src-tauri/src/nats_alive.rs`, `src/splash.ts`, `src/splash.css`.
 * **Topic prefix:** every subject in this README is written with `vision` as its first word. The
   program replaces that word with `[Topic Name] topic`: with `topic = xyz`, Start sends on
   `xyz.loadTesterConfig`, Connect on `xyz.channel.connect`, and the frame information is read

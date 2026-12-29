@@ -14,6 +14,7 @@ mod drive;
 mod config;
 mod manual;
 mod nats;
+mod nats_alive;
 mod snap_env;
 mod projects;
 mod register_db;
@@ -123,6 +124,17 @@ fn nats_info(nats: State<'_, Arc<nats::Nats>>) -> serde_json::Value {
     serde_json::json!({ "url": nats.url(), "timeoutMs": nats.timeout_ms(), "topic": nats.prefix() })
 }
 
+/// Loading screen: does the NATS server answer? The editor opens only then.
+#[tauri::command]
+async fn nats_alive(cfg: State<'_, Config>) -> Result<serde_json::Value, String> {
+    let urls = cfg.nats_monitor_urls();
+    tauri::async_runtime::spawn_blocking(move || nats_alive::check(&urls)).await.map_err(|e| e.to_string())
+}
+
+/// Close on the loading screen (desktop mode) when there is no NATS server.
+#[tauri::command]
+fn app_quit(app: tauri::AppHandle) { app.exit(0); }
+
 /// Help › Info: application version, support form and backend platforms.
 #[tauri::command]
 fn app_info(cfg: State<'_, Config>) -> serde_json::Value {
@@ -206,7 +218,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, assistant_kb_load, register_db_load, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, app_info, support_open, shm_read, branding_info, cm_call, review_call])
+        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, assistant_kb_load, register_db_load, files_list, file_read, file_save, nats_request, nats_info, nats_alive, app_quit, nats_subscribe, nats_unsubscribe, manual_open, app_info, support_open, shm_read, branding_info, cm_call, review_call])
         .setup(move |app| {
             let mut extra = Vec::new();
             if let Ok(d) = app.path().app_config_dir() { extra.push(d); }
@@ -317,6 +329,7 @@ fn open_desktop_window(app: &mut App, cfg: &Config, brand: &Branding) -> tauri::
         .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
         .center()
         .maximized(cfg.maximized)
+        .background_color(tauri::window::Color(11, 27, 58, 255)) // the loading screen's colour: no white flash before it
         .disable_drag_drop_handler(); // let the page handle dropped JSON files
     if let Some(icon) = brand.native_icon() {
         w = w.icon(icon)?;
@@ -333,7 +346,7 @@ fn start_web_mode(app: &mut App, cfg: &Config, brand: &Branding) -> tauri::Resul
     let nats = app.state::<Arc<nats::Nats>>().inner().clone();
     let manuals = app.state::<Arc<manual::Manuals>>().inner().clone();
     let presence = Arc::new(presence::Presence::default());
-    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone(), app.state::<Arc<cm::ConfigManager>>().inner().clone(), cfg.assistant_kb_path(), cfg.register_db_path(), cfg.log_root_path(), cfg.app_info(), presence.clone()) {
+    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone(), app.state::<Arc<cm::ConfigManager>>().inner().clone(), cfg.assistant_kb_path(), cfg.register_db_path(), cfg.log_root_path(), cfg.app_info(), cfg.nats_monitor_urls(), presence.clone()) {
         let handle = app.handle().clone();
         app.dialog()
             .message(format!("{msg}\n\nChange [web] port in the INI file (or close the program using it) and start {name} again."))

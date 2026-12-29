@@ -25,7 +25,15 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     page = b.new_page(viewport={"width": 1440, "height": 900})
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
-    page.goto(URL)
+    # the loading screen: this installation's name and logo, then the start screen; a reload doesn't hold it
+    page.goto(URL, wait_until="commit")
+    page.wait_for_selector("#splash.named")
+    assert page.locator("#splash .sp-name").inner_text() == NAME and page.locator("#splash .sp-mark img").count() == 1
+    page.wait_for_timeout(900)
+    page.screenshot(path=f"{OUT}/splash_branded.png")
+    page.locator("#splash").wait_for(state="detached", timeout=8000)
+    page.reload()
+    page.locator("#splash").wait_for(state="detached", timeout=1500)
     page.wait_for_selector("[data-testid=start-screen]")
     assert page.locator(".start-head h1").inner_text() == NAME
     assert page.locator(".start-head img.app-logo").count() == 1, "the logo on the start screen"

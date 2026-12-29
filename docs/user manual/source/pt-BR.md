@@ -60,6 +60,7 @@ têm prioridade: `--mode web|desktop`, `--port N`, `--host H`, `--no-browser` e
 | `[web] host`, `port`, `open_browser` | Endereço do modo web. `host = 0.0.0.0` permite a conexão de outros PCs |
 | `[nats] url` | Servidor NATS do backend de visão, por exemplo `nats://127.0.0.1:4222` |
 | `[nats] timeout_ms` | Quanto tempo **Start** espera pela resposta do backend |
+| `[nats] monitor_url` | Página de monitoramento do servidor NATS, consultada ao abrir o programa. Sem resposta, o programa fica na tela de carregamento e abre sozinho assim que o servidor estiver em execução. O servidor precisa do monitoramento ativo (`nats-server -m 8222`). Padrão `http://<servidor>:8222/varz`; vazio = sem verificação, para um PC que só edita configurações |
 | `[Topic Name] topic` | Primeira palavra de todo tópico NATS (padrão `vision`): com `topic = xyz` os comandos vão para `xyz.channel.connect`, `xyz.loadTesterConfig`, … |
 | `[image] shared_memory` | Memória compartilhada da imagem ao vivo (padrão `Local\SharedImageMemory`) |
 

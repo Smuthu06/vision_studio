@@ -266,6 +266,10 @@ Vorrang: <code>--mode web|desktop</code>, <code>--port N</code>, <code>--host H<
 <td>Wie lange <strong>Start</strong> auf die Antwort des Backends wartet</td>
 </tr>
 <tr>
+<td><code>[nats] monitor_url</code></td>
+<td>Überwachungsseite des NATS-Servers, die beim Öffnen des Programms abgefragt wird. Ohne Antwort bleibt das Programm auf dem Ladebildschirm und öffnet sich von selbst, sobald der Server läuft. Der Server braucht die Überwachung (<code>nats-server -m 8222</code>). Standard <code>http://&lt;Server&gt;:8222/varz</code>; leer = keine Prüfung, für einen PC, auf dem nur Konfigurationen bearbeitet werden</td>
+</tr>
+<tr>
 <td><code>[Topic Name] topic</code></td>
 <td>Erstes Wort jedes NATS-Topics (Vorgabe <code>vision</code>): mit <code>topic = xyz</code> gehen die Befehle an <code>xyz.channel.connect</code>, <code>xyz.loadTesterConfig</code>, …</td>
 </tr>

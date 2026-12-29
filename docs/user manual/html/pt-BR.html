@@ -267,6 +267,10 @@ têm prioridade: <code>--mode web|desktop</code>, <code>--port N</code>, <code>-
 <td>Quanto tempo <strong>Start</strong> espera pela resposta do backend</td>
 </tr>
 <tr>
+<td><code>[nats] monitor_url</code></td>
+<td>Página de monitoramento do servidor NATS, consultada ao abrir o programa. Sem resposta, o programa fica na tela de carregamento e abre sozinho assim que o servidor estiver em execução. O servidor precisa do monitoramento ativo (<code>nats-server -m 8222</code>). Padrão <code>http://&lt;servidor&gt;:8222/varz</code>; vazio = sem verificação, para um PC que só edita configurações</td>
+</tr>
+<tr>
 <td><code>[Topic Name] topic</code></td>
 <td>Primeira palavra de todo tópico NATS (padrão <code>vision</code>): com <code>topic = xyz</code> os comandos vão para <code>xyz.channel.connect</code>, <code>xyz.loadTesterConfig</code>, …</td>
 </tr>

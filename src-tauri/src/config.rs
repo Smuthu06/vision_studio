@@ -56,6 +56,8 @@ pub struct Config {
     pub topic_prefix: String,
     /// NATS server the Start button sends the tester configuration to ([nats] url).
     pub nats_url: String,
+    /// The NATS server's monitoring page asked before the editor opens ([nats] monitor_url); None = port 8222 of `nats_url`, "" = no check.
+    pub nats_monitor_url: Option<String>,
     /// How long Start waits for the backend's reply ([nats] timeout_ms).
     pub nats_timeout_ms: u64,
     /// `[config_manager]`: the shared configuration store on Google Drive (Drive API, service account).
@@ -114,6 +116,7 @@ impl Default for Config {
             shared_memory: DEFAULT_SHARED_MEMORY.into(),
             topic_prefix: crate::nats::LOGICAL_PREFIX.into(),
             nats_url: DEFAULT_NATS_URL.into(),
+            nats_monitor_url: None,
             nats_timeout_ms: DEFAULT_NATS_TIMEOUT_MS,
             cm_credentials: String::new(),
             cm_root_folder: String::new(),
@@ -239,6 +242,10 @@ impl Config {
                 } else {
                     self.nats_url = value.to_string();
                 }
+            }
+            ("nats", "monitor_url") => {
+                if value.is_empty() || (value.starts_with("http://") && !value.contains(char::is_whitespace)) { self.nats_monitor_url = Some(value.to_string()); }
+                else { self.warnings.push(format!("{} – e.g. http://localhost:8222/varz, or empty for no check", bad("NATS monitoring address"))); }
             }
             ("nats", "timeout_ms") => match value.parse::<u64>() {
                 Ok(t) if (100..=600_000).contains(&t) => self.nats_timeout_ms = t,
@@ -380,6 +387,15 @@ impl Config {
         serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "supportUrl": self.support_url, "backendPlatforms": self.backend_platforms })
     }
 
+    /// The pages asked whether the NATS server runs; none = no check.
+    pub fn nats_monitor_urls(&self) -> Vec<String> {
+        match &self.nats_monitor_url {
+            None => crate::nats_alive::default_urls(&self.nats_url),
+            Some(u) if u.is_empty() => Vec::new(),
+            Some(u) => vec![u.clone()],
+        }
+    }
+
     pub fn log_root_path(&self) -> PathBuf {
         crate::ui_config::resolve(&self.log_root, &self.base_dir())
     }
@@ -488,6 +504,13 @@ mod tests {
         assert_eq!((c.nats_url.as_str(), c.nats_timeout_ms), (DEFAULT_NATS_URL, DEFAULT_NATS_TIMEOUT_MS));
         c.apply_ini("[nats]\r\nurl = nats://bench-pc:4222,nats://backup:4222\r\ntimeout_ms = 12000\r\n", "t.ini");
         assert_eq!(c.nats_url, "nats://bench-pc:4222,nats://backup:4222");
+        assert_eq!(c.nats_monitor_urls(), ["http://bench-pc:8222/varz", "http://backup:8222/varz"]);
+        for (ini, want) in [("http://localhost:9000/varz", vec!["http://localhost:9000/varz"]), ("", vec![])] {
+            let mut m = Config::default();
+            m.apply_ini(&format!("[nats]\nmonitor_url = {ini}\n"), "t.ini");
+            assert!(m.warnings.is_empty(), "{:?}", m.warnings);
+            assert_eq!(m.nats_monitor_urls(), want);
+        }
         assert_eq!(c.nats_timeout_ms, 12000);
         assert!(c.warnings.is_empty(), "{:?}", c.warnings);
         c.apply_ini("[nats]\nurl = \ntimeout_ms = 5\n", "t.ini");

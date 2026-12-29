@@ -47,6 +47,7 @@ Vision Studio 是同一个程序，可以以两种方式运行：
 | `[web] host`、`port`、`open_browser` | 网页模式地址。`host = 0.0.0.0` 允许其他电脑连接 |
 | `[nats] url` | 视觉后端的 NATS 服务器，例如 `nats://127.0.0.1:4222` |
 | `[nats] timeout_ms` | **Start** 等待后端回复的时间 |
+| `[nats] monitor_url` | 程序打开时查询的 NATS 服务器监控页面。没有应答时程序停留在加载界面，服务器运行后会自动打开。服务器必须启用监控（`nats-server -m 8222`）。默认 `http://<服务器>:8222/varz`；留空 = 不检查，适用于只编辑配置的电脑 |
 | `[Topic Name] topic` | 每个 NATS 主题的第一个词（默认 `vision`）：设置 `topic = xyz` 后，命令发送到 `xyz.channel.connect`、`xyz.loadTesterConfig` 等 |
 | `[image] shared_memory` | 实时图像的共享内存（默认 `Local\SharedImageMemory`） |
 

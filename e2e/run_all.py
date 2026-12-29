@@ -121,7 +121,9 @@ def bench(name: str, fixtures: bool = False, ini_edit=None) -> Path:
     exe = binary()
     shutil.copy2(exe, app / exe.name)
     ini = (ROOT / "config" / "vision-studio.ini").read_text(encoding="utf-8")
-    (app / f"{exe.stem}.ini").write_text(ini_edit(ini) if ini_edit else ini, encoding="utf-8")
+    if ini_edit: ini = ini_edit(ini)
+    ini = ini.replace("\n;monitor_url = http://localhost:8222/varz\n", "\nmonitor_url =\n")   # no NATS check, except in splash()
+    (app / f"{exe.stem}.ini").write_text(ini, encoding="utf-8")
     return b
 
 
@@ -310,6 +312,13 @@ def web_exit() -> None:
     print(f"web exit e2e ok: exited {took:.0f} s after the last tab closed, vision.close sent")
 
 
+def splash() -> None:
+    step("loading screen: no editor without a NATS server ([nats] monitor_url)")
+    port = free_port()
+    b = bench("splash", ini_edit=lambda ini: ini.replace(";monitor_url = http://localhost:8222/varz", f"monitor_url = http://127.0.0.1:{port}/varz"))
+    py("e2e/splash.py", serve(b), str(port), SHOTS)
+
+
 def branding() -> None:
     step("branding.ini: application name, subtitle and icon")
     # also the NATS topic prefix and the HTML manuals: Help > User manual must read like this installation
@@ -368,7 +377,7 @@ def robot_suites():
 
 
 SUITES = {"flow": static_web, "project_folder": project_folder, "bench_settings": bench_settings,
-          "tester": tester, "large_tree": large_tree, "backend": backend, "review": review, "review_models": review_models, "topic": topic, "branding": branding, "assistant": assistant, "i2c_assistant": i2c_assistant, "web_exit": web_exit, "cm": config_manager,
+          "tester": tester, "large_tree": large_tree, "backend": backend, "review": review, "review_models": review_models, "topic": topic, "splash": splash, "branding": branding, "assistant": assistant, "i2c_assistant": i2c_assistant, "web_exit": web_exit, "cm": config_manager,
           "robot": robot_suites}
 
 

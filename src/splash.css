@@ -1,0 +1,48 @@
+/* Loading screen: its markup is in index.html, so it shows before the program's script is read (src/splash.ts ends it).
+   Only transform, opacity and filter move: they keep running smoothly while the script is busy. */
+#splash { position: fixed; inset: 0; z-index: 100000; display: grid; place-content: center; justify-items: center; gap: 34px;
+  background: radial-gradient(circle at 50% 42%, #14305f 0%, #0b1b3a 42%, #070f20 100%); color: #eaf1ff; cursor: default;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif; user-select: none; transition: opacity .38s ease, transform .38s ease; }
+#splash .sp-stage { position: relative; width: 224px; height: 224px; display: grid; place-items: center; }
+#splash .sp-frame { position: absolute; inset: 34px 14px; border: 1px solid #7fb0ff; border-radius: 8px; opacity: 0; animation: sp-frame 2.7s linear infinite; }
+#splash .sp-frame:nth-child(2) { animation-delay: .9s; } #splash .sp-frame:nth-child(3) { animation-delay: 1.8s; }
+#splash .sp-corners { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #7fb0ff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+  transition: stroke .2s ease; animation: sp-focus 1.15s cubic-bezier(.2,.8,.2,1) both; }
+#splash .sp-mark { width: 148px; height: 148px; display: grid; place-items: center; opacity: 0; }
+#splash .sp-mark img { max-width: 100%; max-height: 100%; object-fit: contain; }
+#splash.named .sp-mark { animation: sp-sharp .95s cubic-bezier(.2,.7,.2,1) both; }
+#splash .sp-iris { animation: sp-turn 1.3s cubic-bezier(.3,.7,.2,1) both; }
+#splash .sp-blade { animation: sp-open 1.3s cubic-bezier(.3,.7,.2,1) both; }
+#splash .sp-text { text-align: center; min-height: 84px; }
+#splash .sp-name { font-size: 27px; font-weight: 650; letter-spacing: -.01em; opacity: 0; }
+#splash .sp-sub { font-size: 14px; color: #a9c1ea; margin-top: 5px; opacity: 0; }
+#splash.named .sp-name { animation: sp-rise .55s .2s ease-out both; } #splash.named .sp-sub { animation: sp-rise .55s .32s ease-out both; }
+#splash .sp-status { font-size: 12.5px; color: #8ba6d4; margin-top: 18px; min-height: 17px; }
+#splash .sp-slow { position: absolute; left: 0; right: 0; bottom: 32px; text-align: center; font-size: 12.5px; color: #a9c1ea; opacity: 0; animation: sp-show .4s 12s both; }
+#splash.ready .sp-corners { stroke: #4ade80; } #splash.ready .sp-status { color: #86efac; }
+#splash.ready .sp-frame { animation-play-state: paused; }
+#splash.leave { opacity: 0; transform: scale(1.035); pointer-events: none; }
+@keyframes sp-frame { 0% { transform: scale(.7); opacity: 0; } 25% { opacity: .42; } 100% { transform: scale(1.75); opacity: 0; } }
+@keyframes sp-focus { 0% { transform: scale(1.45); opacity: 0; } 55% { transform: scale(.95); opacity: 1; } 78% { transform: scale(1.03); } 100% { transform: none; opacity: 1; } }
+@keyframes sp-sharp { from { filter: blur(14px); transform: scale(1.12); opacity: 0; } to { filter: blur(0); transform: none; opacity: 1; } }
+@keyframes sp-turn { from { transform: rotate(-70deg); } to { transform: none; } }
+@keyframes sp-open { from { transform: translateX(1px); } to { transform: translateX(25px); } }
+@keyframes sp-rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sp-show { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  #splash *, #splash.named * { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+  #splash .sp-frame { display: none; } #splash .sp-slow { animation-delay: 12s !important; } #splash.leave { transform: none; }
+}
+
+/* no NATS server */
+#splash .sp-down { display: none; margin-top: 4px; max-width: 460px; }
+#splash.down .sp-down { display: block; animation: sp-rise .35s ease-out both; }
+#splash.down .sp-status, #splash.down .sp-slow, #splash.down .sp-sub { display: none; }
+#splash.down .sp-corners { stroke: #fbbf24; }
+#splash.down .sp-frame { animation: none; }
+#splash .sp-down h2 { font-size: 17px; font-weight: 650; margin: 18px 0 8px; color: #fcd34d; }
+#splash .sp-down p { font-size: 13.5px; line-height: 1.5; margin: 0 0 8px; color: #c6d6f3; user-select: text; overflow-wrap: anywhere; }
+#splash .sp-down button { margin: 12px 5px 0; padding: 8px 18px; border-radius: 7px; border: 1px solid #5d8fe0; background: transparent; color: #eaf1ff; font: 600 13.5px/1.2 inherit; font-family: inherit; cursor: pointer; }
+#splash .sp-down .sp-again { background: #2563eb; border-color: #2563eb; }
+#splash .sp-down button:hover { filter: brightness(1.15); }
+#splash .sp-down button:focus-visible { outline: 2px solid #a5c8ff; outline-offset: 2px; }

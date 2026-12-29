@@ -265,6 +265,10 @@ itself is in English, so the labels are the same in every edition of this manual
 <td>How long <strong>Start</strong> waits for the backend's reply</td>
 </tr>
 <tr>
+<td><code>[nats] monitor_url</code></td>
+<td>The NATS server's monitoring page, asked when the program opens. Without an answer the program stays on the loading screen; it opens by itself once the server runs. The server needs monitoring on (<code>nats-server -m 8222</code>). Default <code>http://&lt;server&gt;:8222/varz</code>; empty = no check, for a PC that only edits configurations</td>
+</tr>
+<tr>
 <td><code>[Topic Name] topic</code></td>
 <td>First word of every NATS topic (default <code>vision</code>): with <code>topic = xyz</code> the commands go to <code>xyz.channel.connect</code>, <code>xyz.loadTesterConfig</code>, …</td>
 </tr>

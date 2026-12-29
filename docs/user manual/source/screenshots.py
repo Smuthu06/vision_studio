@@ -4,7 +4,7 @@ Needs a running Vision Studio with a test bench and the fake NATS backend, e.g.:
 
     python e2e/fake_nats.py --port 14230 --record /tmp/rec --mode-file /tmp/mode
     VS_INI=<bench>/tools/vision_studio/vision-studio.ini npx vite preview --port 18820
-      (the INI's [nats] url = nats://127.0.0.1:14230)
+      (the INI's [nats] url = nats://127.0.0.1:14230, monitor_url empty)
 
     python "docs/user manual/source/screenshots.py" http://127.0.0.1:18820/ "docs/user manual/source/images" [<grab folder>]
 

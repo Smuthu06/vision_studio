@@ -61,6 +61,7 @@ comandos tienen prioridad: `--mode web|desktop`, `--port N`, `--host H`, `--no-b
 | `[web] host`, `port`, `open_browser` | Dirección del modo web. `host = 0.0.0.0` permite que se conecten otras PC |
 | `[nats] url` | Servidor NATS del backend de visión, por ejemplo `nats://127.0.0.1:4222` |
 | `[nats] timeout_ms` | Cuánto tiempo espera **Start** la respuesta del backend |
+| `[nats] monitor_url` | Página de monitoreo del servidor NATS que se consulta al abrir el programa. Sin respuesta, el programa se queda en la pantalla de carga y se abre solo en cuanto el servidor funciona. El servidor necesita el monitoreo activo (`nats-server -m 8222`). Predeterminado `http://<servidor>:8222/varz`; vacío = sin comprobación, para una PC que solo edita configuraciones |
 | `[Topic Name] topic` | Primera palabra de cada tema NATS (predeterminada `vision`): con `topic = xyz` los comandos van a `xyz.channel.connect`, `xyz.loadTesterConfig`, … |
 | `[image] shared_memory` | Memoria compartida de la imagen en vivo (predeterminada `Local\SharedImageMemory`) |
 

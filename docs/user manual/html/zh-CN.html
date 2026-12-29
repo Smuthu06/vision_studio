@@ -254,6 +254,10 @@ html.vs-branded .vs-start-logo { display: flex; }
 <td><strong>Start</strong> 等待后端回复的时间</td>
 </tr>
 <tr>
+<td><code>[nats] monitor_url</code></td>
+<td>程序打开时查询的 NATS 服务器监控页面。没有应答时程序停留在加载界面，服务器运行后会自动打开。服务器必须启用监控（<code>nats-server -m 8222</code>）。默认 <code>http://&lt;服务器&gt;:8222/varz</code>；留空 = 不检查，适用于只编辑配置的电脑</td>
+</tr>
+<tr>
 <td><code>[Topic Name] topic</code></td>
 <td>每个 NATS 主题的第一个词（默认 <code>vision</code>）：设置 <code>topic = xyz</code> 后，命令发送到 <code>xyz.channel.connect</code>、<code>xyz.loadTesterConfig</code> 等</td>
 </tr>
