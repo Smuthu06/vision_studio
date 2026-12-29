@@ -31,6 +31,15 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(URL)
     page.wait_for_selector("[data-testid=start-screen]")
+    # Help > Info: the backend's own version; no support form in the INI yet, no banner of its own
+    page.locator("#help-menu-btn").click()
+    assert page.locator(".menu-item", has_text="Support").is_disabled()
+    page.locator(".menu-item", has_text="Info").click()
+    page.locator("[data-testid=about-backend][data-state=ok]").wait_for(timeout=15000)
+    assert page.get_by_test_id("about-backend").inner_text() == "2.4.0 (build 118)"
+    page.wait_for_timeout(300)
+    page.screenshot(path=f"{OUT}/about.png")
+    page.get_by_test_id("about").get_by_role("button", name="Close").click()
     info = page.evaluate("async () => (await fetch('api/nats')).json()")
     assert info.get("topic") == TOPIC, info
 

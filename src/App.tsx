@@ -11,7 +11,7 @@ import {
   browseFile, downloadJson, guardClose, isDesktop, isProjectHandle, listFolder, loadUiConfig, platformName, ProjectFileError,
   readProject, saveProject, saveUiConfig, setWindowTitle, storage, type FolderKind, type ProjectEntry, type ProjectListing,
   UiConfigConflict, type UiConfigState, NATS_LOAD_TESTER, reviewCall, natsInfo, natsRequest, natsSubscribe, type NatsInfo, openManual, loadImageFile, saveCsv,
-  openPopout, closePopout, popoutListen, popoutPost, loadAssistantKb,
+  openPopout, closePopout, popoutListen, popoutPost, loadAssistantKb, appInfo, openSupport, DEFAULT_PLATFORMS, type AppInfo,
 } from "./platform";
 import { addFrames, channelState, type TileState } from "./core/streamTiles";
 import { buildKb, type AssistContext, type AssistGo, type Kb, type KbFile } from "./core/assistant";
@@ -48,6 +48,7 @@ import { findFault, findFusaRule, testerShapeOf } from "./core/testerShape";
 import { ChannelPicker, type PickerModel } from "./ui/ChannelPicker";
 import { Cockpit, type WallChannel } from "./ui/Cockpit";
 import { Editor, type FocusRequest } from "./ui/Editor";
+import { AboutDialog } from "./ui/AboutDialog";
 import { AppLogo, Icon } from "./ui/icons";
 import { appName, useBranding } from "./branding";
 import { Menu, OverlayProvider, useOverlay, type MenuItem, type MenuState } from "./ui/overlays";
@@ -1668,6 +1669,12 @@ function Studio() {
   const targetName = configFileName(root);
   const renamed = !!state.fileName && isProjectHandle(state.fileHandle) && state.fileName.toLowerCase() !== targetName.toLowerCase();
   // Help › User manual › <language>. Synchronous up to window.open (web), so the new tab isn't blocked.
+  // Help › Info and Support ([help] in the INI)
+  const [about, setAbout] = useState<AppInfo>({ version: null, supportUrl: "", backendPlatforms: DEFAULT_PLATFORMS });
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const closeAbout = useCallback(() => setAboutOpen(false), []);
+  useEffect(() => { void appInfo().then(setAbout); }, []);
+  const support = () => { openSupport(about.supportUrl).catch((e: Error) => toast(e.message, "error")); };
   const openUserManual = (code: string) => {
     if (!isDesktop && folders.project === null) {
       toast(`The user manual opens from the ${appName()} program (desktop or web mode); this page has no ${appName()} behind it.`, "error");
@@ -2039,15 +2046,15 @@ function Studio() {
         </button>
         <button className="tb tb-icon" id="help-menu-btn" aria-haspopup="menu" title="Help" aria-label="Help" onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          const later = "Coming soon";
           setMenu({ x: r.right - 230, y: r.bottom + 4, minWidth: 230, items: [
             { label: "Assistant", icon: "chat", shortcut: "F2", hint: "Ask how to do something", onSelect: () => setAssistOpen(true) },
             { kind: "submenu", label: "User manual", icon: "book", hint: "Opens in your browser", items: MANUALS.map((m) => ({
               label: m.label, hint: m.label === m.english ? undefined : m.english, onSelect: () => openUserManual(m.code),
             })) },
             { kind: "separator" },
-            { label: "Info", icon: "info", hint: later, disabled: true, onSelect: () => {} },
-            { label: "Support", icon: "lifebuoy", hint: later, disabled: true, onSelect: () => {} },
+            { label: "Info", icon: "info", hint: "Versions and backend platforms", onSelect: () => setAboutOpen(true) },
+            { label: "Support", icon: "lifebuoy", hint: about.supportUrl ? "Opens the support form in your browser" : "Not set up: [help] support_url in the INI",
+              disabled: !about.supportUrl, onSelect: support },
             { label: "Getting started video", icon: "flag", hint: "Make a project and a tester, then run", onSelect: () => openUserManual("video") },
             { label: "Test sequence video", icon: "flag", hint: "Write a sequence, run it on the bench", onSelect: () => openUserManual("sequenceVideo") },
           ] });
@@ -2177,6 +2184,7 @@ function Studio() {
         onGo={assistGo} onClose={() => setAssistOpen(false)}
         i2c={{ cameras: assistCams, selectedCamera: assistCam, source: assistCams.length ? kind as "tester" | "project" : null, running: runMode, onRead: assistRead }} />}
       {menu && <Menu menu={menu} onClose={() => setMenu(null)} />}
+      {aboutOpen && <AboutDialog info={about} canAskBackend={!!nats} onSupport={support} onClose={closeAbout} toast={toast} />}
       {picker && runMode && <ChannelPicker models={pickerModels} initial={picker.initial} shown={wall} remember={picker.remember}
         subject={wireSubject(TOPIC.channelSelection, nats?.topic)} sending={pickerBusy} error={pickerError}
         onConfirm={(sel, rem) => void confirmWall(sel, rem)} onCancel={() => setPicker(null)} />}

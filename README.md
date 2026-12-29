@@ -545,6 +545,21 @@ The request is made by the Vision Studio program (desktop window, or the local w
 from the PC running it). The browser never talks to NATS directly, so the NATS server needs no
 WebSocket port. `npm run dev` does the same with the `nats` npm client.
 
+### Help › Info and Support
+
+* **Info:** banner, application version (`src-tauri/Cargo.toml`), front-end build (date and time of the build, plus the
+  commit when built from a git clone), backend build (`version` in the reply to `vision.healthCheck`) and the backend's
+  hardware platforms. **Copy** puts it on the clipboard.
+* **Support:** opens your form in the web browser. In the program's INI:
+
+```ini
+[help]
+support_url = https://docs.google.com/forms/d/e/<form id>/viewform
+backend_platforms = National Instruments, Solectrix
+```
+
+The banner picture is `banner =` in `branding.ini` (`[branding]`), e.g. `banner = branding/banner.png`, 1120 × 320 pixels.
+
 ### Open bench: Classic and the camera wall
 
 Start opens the bench in **Classic** and asks nothing; **Cockpit** and **Sequence** are one click away in the toolbar. The configuration cannot change while running, so there is

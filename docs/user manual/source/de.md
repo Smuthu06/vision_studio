@@ -98,7 +98,8 @@ Das Fenster hat sechs Bereiche:
 1. **Symbolleiste** oben: das Menü **File**, **Save**, **Undo** / **Redo** und
    **Start**. Rechts stehen der Dateiname der geöffneten Konfiguration, die Theme-Umschaltung,
    die Schaltfläche **Details** und die Schaltfläche **Help** (**User manual**: dieses Handbuch in
-   fünf Sprachen, geöffnet im Webbrowser).
+   fünf Sprachen, geöffnet im Webbrowser; **Info**: Programmversion, Front-end- und Backend-Build und
+   die unterstützten Backend-Plattformen; **Support**: das Supportformular Ihres Teams).
 2. **Konfigurationsbaum** links. Jeder Teil der Konfiguration ist ein Knoten. Der
    **Build guide** unter dem Baum zeigt, was noch fehlt.
 3. **Editor** in der Mitte. Er zeigt die Eingaben des ausgewählten Knotens. Die Pfadleiste

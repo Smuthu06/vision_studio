@@ -522,6 +522,49 @@ export async function openManual(code: string): Promise<void> {
 }
 
 // --------------------------------------------------------------------------
+// Help › Info and Help › Support
+// --------------------------------------------------------------------------
+export interface AppInfo {
+  /** the program's version; null without the program (static build) */
+  version: string | null;
+  /** [help] support_url, "" when not set */
+  supportUrl: string;
+  /** [help] backend_platforms */
+  backendPlatforms: string[];
+}
+export const DEFAULT_PLATFORMS = ["National Instruments", "Solectrix"];
+
+/** From the program's INI. Never throws. */
+export async function appInfo(): Promise<AppInfo> {
+  let j: Partial<AppInfo> | null = null;
+  try {
+    if (isDesktop) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      j = await invoke<AppInfo>("app_info");
+    } else {
+      const r = await fetch("api/app-info", { cache: "no-store" });
+      if (r.ok && (r.headers.get("content-type") ?? "").includes("json")) j = await r.json();
+    }
+  } catch { /* no program behind the page */ }
+  const list = Array.isArray(j?.backendPlatforms) ? j.backendPlatforms.filter((x) => typeof x === "string" && x) : [];
+  return { version: typeof j?.version === "string" ? j.version : null,
+    supportUrl: typeof j?.supportUrl === "string" && /^https?:\/\//.test(j.supportUrl) ? j.supportUrl : "",
+    backendPlatforms: list.length ? list : DEFAULT_PLATFORMS };
+}
+
+/** Opens the support form in the default browser; call it straight from the click (pop-up rules). */
+export async function openSupport(url: string): Promise<void> {
+  if (isDesktop) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    try { await invoke("support_open"); } catch (e) { throw toError(e); }
+    return;
+  }
+  const tab = window.open(url, "_blank");
+  if (!tab) throw new Error(`The browser blocked the new tab. Allow pop-ups for ${appName()} and try again.`);
+  tab.opener = null;
+}
+
+// --------------------------------------------------------------------------
 // Run mode: live frame information (NATS subscriptions)
 // --------------------------------------------------------------------------
 export interface NatsMsg { subject: string; payload: string }

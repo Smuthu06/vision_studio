@@ -300,10 +300,11 @@ def web_exit() -> None:
 def branding() -> None:
     step("branding.ini: application name, subtitle and icon")
     # also the NATS topic prefix and the HTML manuals: Help > User manual must read like this installation
-    b = bench("branding", ini_edit=lambda ini: ini.replace("\ntopic = vision", "\ntopic = acme"))
+    b = bench("branding", ini_edit=lambda ini: ini.replace("\ntopic = vision", "\ntopic = acme").replace(
+        "\nsupport_url =\n", "\nsupport_url = https://docs.google.com/forms/d/e/TEST/viewform\n").replace("National Instruments, Solectrix", "National Instruments, Solectrix, ACME"))
     (b / "branding").mkdir()
     shutil.copy2(ROOT / "src-tauri" / "icons" / "128x128.png", b / "branding" / "logo.png")
-    (b / "branding.ini").write_text("[branding]\nname = ACME Camera Lab\nsubtitle = Bench Setup\nicon = branding/logo.png\n", encoding="utf-8")
+    (b / "branding.ini").write_text("[branding]\nname = ACME Camera Lab\nsubtitle = Bench Setup\nicon = branding/logo.png\nbanner = branding/logo.png\n", encoding="utf-8")
     shutil.copytree(ROOT / "docs" / "user manual" / "html", b / "manual")
     py("e2e/branding.py", serve(b), SHOTS)
 

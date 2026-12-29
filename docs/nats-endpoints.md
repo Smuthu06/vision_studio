@@ -122,8 +122,9 @@ Sent at start-up, 20 s after Start, every 5 minutes, and when the status-bar ite
 {}
 ```
 ```json
-{ "application_active": true, "timestamp": "04-12-2026 06:14:30", "healthy": true }
+{ "application_active": true, "timestamp": "04-12-2026 06:14:30", "healthy": true, "version": "2.4.0 (build 118)" }
 ```
+`version` (optional) is the backend's own build version, shown in Help › Info; without it Info says *Not reported by the backend*.
 `application_active` means the backend runs; `healthy` means its workers are active (FPGA board initialized). The status bar shows:
 
 | Status bar | Condition |

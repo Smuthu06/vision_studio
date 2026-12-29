@@ -123,6 +123,19 @@ fn nats_info(nats: State<'_, Arc<nats::Nats>>) -> serde_json::Value {
     serde_json::json!({ "url": nats.url(), "timeoutMs": nats.timeout_ms(), "topic": nats.prefix() })
 }
 
+/// Help › Info: application version, support form and backend platforms.
+#[tauri::command]
+fn app_info(cfg: State<'_, Config>) -> serde_json::Value {
+    cfg.app_info()
+}
+
+/// Help › Support (desktop mode): the INI's form in the default browser. The page cannot pass a link.
+#[tauri::command]
+fn support_open(cfg: State<'_, Config>) -> Result<(), String> {
+    if cfg.support_url.is_empty() { return Err("No support form yet: set [help] support_url in the INI file".into()); }
+    open::that_detached(&cfg.support_url).map_err(|e| format!("Could not open the default browser: {e}"))
+}
+
 /// Help › User manual (desktop mode): open the manual of language `code` in the default browser.
 #[tauri::command]
 fn manual_open(manuals: State<'_, Arc<manual::Manuals>>, code: String) -> Result<(), String> {
@@ -193,7 +206,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, assistant_kb_load, register_db_load, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, shm_read, branding_info, cm_call, review_call])
+        .invoke_handler(tauri::generate_handler![ui_config_load, ui_config_save, assistant_kb_load, register_db_load, files_list, file_read, file_save, nats_request, nats_info, nats_subscribe, nats_unsubscribe, manual_open, app_info, support_open, shm_read, branding_info, cm_call, review_call])
         .setup(move |app| {
             let mut extra = Vec::new();
             if let Ok(d) = app.path().app_config_dir() { extra.push(d); }
@@ -320,7 +333,7 @@ fn start_web_mode(app: &mut App, cfg: &Config, brand: &Branding) -> tauri::Resul
     let nats = app.state::<Arc<nats::Nats>>().inner().clone();
     let manuals = app.state::<Arc<manual::Manuals>>().inner().clone();
     let presence = Arc::new(presence::Presence::default());
-    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone(), app.state::<Arc<cm::ConfigManager>>().inner().clone(), cfg.assistant_kb_path(), cfg.register_db_path(), cfg.log_root_path(), presence.clone()) {
+    if let Err(msg) = web::serve(app.handle().clone(), &cfg.host, cfg.port, store, folders, nats, manuals, cfg.shared_memory.clone(), app.state::<Arc<Branding>>().inner().clone(), app.state::<Arc<cm::ConfigManager>>().inner().clone(), cfg.assistant_kb_path(), cfg.register_db_path(), cfg.log_root_path(), cfg.app_info(), presence.clone()) {
         let handle = app.handle().clone();
         app.dialog()
             .message(format!("{msg}\n\nChange [web] port in the INI file (or close the program using it) and start {name} again."))

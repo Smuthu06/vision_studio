@@ -3,6 +3,7 @@
 Usage: python e2e/branding.py <url> <screenshots dir>
 """
 import json
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -38,6 +39,27 @@ with sync_playwright() as p:
     open_sample(page)
     page.wait_for_function(f"() => document.title.endsWith('— {NAME}')")
     page.screenshot(path=f"{OUT}/branding_editor.png")
+
+    # ---- Help > Info: this installation's banner, versions and platforms; no backend here
+    page.locator("#help-menu-btn").click()
+    page.locator(".menu-item", has_text="Info").click()
+    about = page.get_by_test_id("about")
+    assert about.locator("h2").inner_text() == NAME
+    assert about.get_by_test_id("about-banner").locator("img").get_attribute("src").startswith("data:image/png")
+    assert re.fullmatch(r"\d+\.\d+\.\d+", about.get_by_test_id("about-version").inner_text())
+    assert re.match(r"\d{4}\.\d\d\.\d\d\.\d{4}", about.get_by_test_id("about-frontend").inner_text())
+    assert about.get_by_test_id("about-platforms").locator("li").all_inner_texts() == ["National Instruments", "Solectrix", "ACME"]
+    about.locator("[data-testid=about-backend][data-state=none]").wait_for(timeout=20000)
+    assert about.get_by_test_id("about-backend").inner_text() == "Not connected"
+    page.keyboard.press("Escape")
+    about.wait_for(state="detached")
+    # ---- Help > Support: the INI's form in a new tab
+    page.context.route("https://docs.google.com/**", lambda r: r.fulfill(body="<title>form</title>", content_type="text/html"))
+    page.locator("#help-menu-btn").click()
+    with page.context.expect_page() as pop:
+        page.locator(".menu-item", has_text="Support").click()
+    pop.value.wait_for_url("https://docs.google.com/forms/d/e/TEST/viewform")
+    pop.value.close()
 
     # ---- Help > User manual: this installation's name, subtitle, logo and NATS topic
     with urllib.request.urlopen(URL + "api/manual/en") as r:

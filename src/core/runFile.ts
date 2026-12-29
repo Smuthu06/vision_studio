@@ -90,6 +90,26 @@ export function backendVersions(...replies: Array<Record<string, unknown> | null
   return out;
 }
 
+/**
+ * The backend's own version in its health-check reply: versions.backend, backendVersion, buildVersion or
+ * version (here "version" can only be the backend's; in the Start reply it is the tester's). null = not reported.
+ */
+export function backendVersionOf(payload: string): string | null {
+  let j: unknown;
+  try { j = JSON.parse(payload); } catch { return null; }
+  if (!j || typeof j !== "object") return null;
+  const o = j as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" || typeof v === "number") && String(v).trim() ? String(v).trim() : null;
+  for (const x of [o, o.data]) {
+    if (!x || typeof x !== "object") continue;
+    const y = x as Record<string, unknown>;
+    const v = y.versions && typeof y.versions === "object" ? (y.versions as Record<string, unknown>).backend : undefined;
+    const hit = text(v) ?? text(y.backendVersion) ?? text(y.backend_version) ?? text(y.buildVersion) ?? text(y.version);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 export interface RunStart {
   at: number;
   cameraModel: string;

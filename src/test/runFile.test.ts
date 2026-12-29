@@ -1,3 +1,4 @@
+import { backendVersionOf } from "../core/runFile";
 import { describe, expect, it } from "vitest";
 import { backendVersions, finishRunFile, localStamp, logFolderOf, sequenceResults, startRunFile } from "../core/runFile";
 import { checkSequence, loggingProblems, type SeqStep } from "../core/sequence";
@@ -67,5 +68,14 @@ describe("Start logging first", () => {
     const broken = JSON.stringify({ sequenceId: "S", steps: [{ id: "w", feature: "Wait", params: {} }] });
     const p = checkSequence(broken).problems;
     expect(p.some((x) => x.level === "error") && p.some((x) => /No step starts logging/.test(x.message))).toBe(true);
+  });
+});
+
+describe("Help › Info: the backend's version in the health check", () => {
+  it("reads the usual places, and says when there is none", () => {
+    expect(backendVersionOf('{"healthy":true,"version":"2.4.0"}')).toBe("2.4.0");
+    expect(backendVersionOf('{"version":"1","versions":{"backend":"2.5.1 (abc)"}}')).toBe("2.5.1 (abc)");
+    expect(backendVersionOf('{"status":200,"data":{"backendVersion":3.1}}')).toBe("3.1");
+    for (const none of ['{"application_active":true,"healthy":true}', '{"version":" "}', "ok", "null", "[]"]) expect(backendVersionOf(none)).toBeNull();
   });
 });

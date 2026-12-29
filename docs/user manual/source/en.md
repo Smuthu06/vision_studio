@@ -96,7 +96,8 @@ The window has six areas:
 1. **Toolbar** at the top: the **File** menu, **Save**, **Undo** / **Redo** and
    **Start**. On the right are the file name of the open configuration, the theme switch, the
    **Details** button and the **Help** button (**User manual**: this manual in five languages,
-   opened in your web browser).
+   opened in your web browser; **Info**: the application version, the front-end and backend builds
+   and the supported backend platforms; **Support**: your team's support form).
 2. **Configuration tree** on the left. Every part of the configuration is a node. The
    **Build guide** below the tree shows what is still missing.
 3. **Editor** in the middle. It shows the inputs of the selected node. The breadcrumb above it

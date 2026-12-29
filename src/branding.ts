@@ -12,9 +12,11 @@ export interface Branding {
   subtitle: string;
   /** data URL of the logo, or null for the built-in camera icon */
   icon: string | null;
+  /** data URL of the picture in Help › Info, or null for the built-in banner */
+  banner: string | null;
 }
 
-export const DEFAULT_BRANDING: Branding = { name: "Vision Studio", subtitle: "Camera Configuration Editor", icon: null };
+export const DEFAULT_BRANDING: Branding = { name: "Vision Studio", subtitle: "Camera Configuration Editor", icon: null, banner: null };
 
 let current: Branding = DEFAULT_BRANDING;
 const listeners = new Set<() => void>();
@@ -32,8 +34,8 @@ function sanitize(j: unknown): Branding | null {
   const o = j as Record<string, unknown>;
   const name = typeof o.name === "string" && o.name.trim() ? o.name.trim() : DEFAULT_BRANDING.name;
   const subtitle = typeof o.subtitle === "string" ? o.subtitle.trim() : DEFAULT_BRANDING.subtitle;
-  const icon = typeof o.icon === "string" && /^data:image\/(png|x-icon|svg\+xml|jpeg|gif|webp);base64,/.test(o.icon) ? o.icon : null;
-  return { name, subtitle, icon };
+  const image = (v: unknown) => (typeof v === "string" && /^data:image\/(png|x-icon|svg\+xml|jpeg|gif|webp);base64,/.test(v) ? v : null);
+  return { name, subtitle, icon: image(o.icon), banner: image(o.banner) };
 }
 
 export function setBranding(b: Branding) {

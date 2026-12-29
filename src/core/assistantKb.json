@@ -585,6 +585,67 @@
    "when": "any"
   },
   {
+   "id": "app-info",
+   "title": "See the versions of the program and the backend",
+   "category": "Getting started",
+   "summary": "Help › Info shows the application version, the front-end build, the backend build and the supported backend platforms.",
+   "steps": [
+    {
+     "text": "Help (?) › **Info**."
+    },
+    {
+     "text": "**Copy** puts the versions on the clipboard, e.g. for a support request."
+    }
+   ],
+   "questions": [
+    "which version do I have",
+    "application information",
+    "about this program",
+    "backend version",
+    "which hardware platforms are supported"
+   ],
+   "keywords": [
+    "version",
+    "info",
+    "about",
+    "build",
+    "platform",
+    "solectrix"
+   ],
+   "when": "any"
+  },
+  {
+   "id": "support",
+   "title": "Contact support",
+   "category": "Getting started",
+   "summary": "Help › Support opens your team's support form in the browser.",
+   "steps": [
+    {
+     "text": "Help (?) › **Support**."
+    },
+    {
+     "text": "Greyed out? Set `support_url` in the `[help]` section of the INI file to the form's link and restart the program."
+    }
+   ],
+   "questions": [
+    "how do I get help",
+    "report a bug",
+    "contact support",
+    "support form"
+   ],
+   "keywords": [
+    "support",
+    "form",
+    "bug",
+    "problem",
+    "contact"
+   ],
+   "related": [
+    "app-info"
+   ],
+   "when": "any"
+  },
+  {
    "id": "start-tester",
    "title": "Start the tester (Run mode)",
    "category": "Run mode",

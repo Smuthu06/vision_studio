@@ -326,7 +326,7 @@ async def command(subject: str, payload: bytes, reply: str | None, wire: str | N
                 "timestamp": stamp}, "cameraModel": cam, "channelName": ch}
             for i, (cam, ch) in enumerate(known)])
     elif subject == "vision.healthCheck":
-        body = json.dumps({"application_active": not bad, "timestamp": time.strftime("%d-%m-%Y %H:%M:%S"), "healthy": not bad and bool(LOADED)})
+        body = json.dumps({"application_active": not bad, "timestamp": time.strftime("%d-%m-%Y %H:%M:%S"), "healthy": not bad and bool(LOADED), "version": "2.4.0 (build 118)"})
     elif subject == "vision.stop":
         LOADED.clear()
         for cam in list(RUN_LOGS):          # Stop of the bench ends logging too

@@ -44,6 +44,10 @@ pub struct Config {
     pub assistant_kb: String,
     /// `[app] register_db`: the I2C Assistant's register database (SQLite; optional file).
     pub register_db: String,
+    /// `[help] support_url`: the support form Help › Support opens (http/https; empty = not set).
+    pub support_url: String,
+    /// `[help] backend_platforms`: hardware platforms listed in Help › Info.
+    pub backend_platforms: Vec<String>,
     /// `[logging] root`: where the backend makes a run folder at each Start logging (Review lists them).
     pub log_root: String,
     /// `[image] shared_memory`: name of the backend's live-image shared memory (Windows file mapping).
@@ -72,6 +76,7 @@ pub const DEFAULT_SEQUENCE_DIR: &str = "configurations/sequence_configuration";
 pub const DEFAULT_BITFILE_DIR: &str = "configurations/fpga_bitfile";
 pub const DEFAULT_DATALOGGER_DIR: &str = "configurations/datalogger_configuration";
 pub const DEFAULT_I2C_DIR: &str = "configurations/i2c_configuration";
+pub const DEFAULT_PLATFORMS: [&str; 2] = ["National Instruments", "Solectrix"];
 pub const DEFAULT_MANUAL_DIR: &str = "manual";
 /// The backend's run folders: c:\\log\\test\\%d_%m_%y_%H_%M_%S\\ on the bench PC.
 pub const DEFAULT_LOG_ROOT: &str = if cfg!(windows) { "C:\\log\\test" } else { "log/test" };
@@ -103,6 +108,8 @@ impl Default for Config {
             manual_dir: DEFAULT_MANUAL_DIR.into(),
             assistant_kb: "assistant_kb.json".into(),
             register_db: "i2c_registers.sqlite".into(),
+            support_url: String::new(),
+            backend_platforms: DEFAULT_PLATFORMS.map(String::from).to_vec(),
             log_root: DEFAULT_LOG_ROOT.into(),
             shared_memory: DEFAULT_SHARED_MEMORY.into(),
             topic_prefix: crate::nats::LOGICAL_PREFIX.into(),
@@ -125,6 +132,13 @@ fn parse_bool(v: &str) -> Option<bool> {
         "false" | "no" | "off" | "0" => Some(false),
         _ => None,
     }
+}
+
+/// An http(s) link with a host and nothing a command line or a browser could read as something else.
+fn is_web_link(v: &str) -> bool {
+    let rest = v.strip_prefix("https://").or_else(|| v.strip_prefix("http://"));
+    rest.is_some_and(|r| r.starts_with(|c: char| c.is_ascii_alphanumeric()))
+        && !v.chars().any(|c| c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '`' | '\\' | '|' | '^'))
 }
 
 fn parse_mode(v: &str) -> Option<Mode> {
@@ -204,6 +218,14 @@ impl Config {
             ("topic name", "topic") => {
                 if crate::nats::valid_prefix(value) { self.topic_prefix = value.to_string(); }
                 else { self.warnings.push(format!("{} – one word of letters, digits, - or _ (e.g. vision); using '{}'", bad("topic"), self.topic_prefix)); }
+            }
+            ("help", "support_url") => {
+                if value.is_empty() || is_web_link(value) { self.support_url = value.to_string(); }
+                else { self.warnings.push(format!("{} – a link starting with https:// (the form's Send › Link)", bad("support_url"))); }
+            }
+            ("help", "backend_platforms") => {
+                let list: Vec<String> = value.split(',').map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect();
+                if !list.is_empty() { self.backend_platforms = list; }
             }
             ("logging", "root") => {
                 if value.is_empty() { self.warnings.push(bad("logging root folder")); } else { self.log_root = value.to_string(); }
@@ -353,6 +375,11 @@ impl Config {
     }
 
     /// `[logging] root`, relative to the INI file's folder.
+    /// Help › Info and Help › Support: what the program knows about itself.
+    pub fn app_info(&self) -> serde_json::Value {
+        serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "supportUrl": self.support_url, "backendPlatforms": self.backend_platforms })
+    }
+
     pub fn log_root_path(&self) -> PathBuf {
         crate::ui_config::resolve(&self.log_root, &self.base_dir())
     }
@@ -548,5 +575,23 @@ mod tests {
     fn ipv6_url() {
         let c = Config { host: "::1".into(), port: 8080, ..Config::default() };
         assert_eq!(c.url(), "http://[::1]:8080/");
+    }
+
+    #[test]
+    fn help_support_link_and_platforms() {
+        let mut c = Config::default();
+        assert_eq!(c.app_info()["backendPlatforms"], serde_json::json!(["National Instruments", "Solectrix"]));
+        c.apply_ini("[help]\nsupport_url = https://docs.google.com/forms/d/e/1FAI-x_y/viewform?usp=sf_link&a=b#top ; ours\nbackend_platforms = National Instruments, Solectrix ,, ACME\n", "t.ini");
+        assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+        assert_eq!(c.support_url, "https://docs.google.com/forms/d/e/1FAI-x_y/viewform?usp=sf_link&a=b#top");
+        assert_eq!(c.backend_platforms, ["National Instruments", "Solectrix", "ACME"]);
+        for bad in ["file:///C:/Windows/system32/calc.exe", "javascript:alert(1)", "https://", "docs.google.com/forms", "https://a.b/\"&calc"] {
+            let mut c = Config::default();
+            c.apply_ini(&format!("[help]\nsupport_url = {bad}\n"), "t.ini");
+            assert!(c.support_url.is_empty() && c.warnings.len() == 1, "{bad}: {:?}", c.warnings);
+        }
+        let mut c = Config::default();
+        c.apply_ini("[help]\nsupport_url =\n", "t.ini");
+        assert!(c.support_url.is_empty() && c.warnings.is_empty());
     }
 }

@@ -33,6 +33,8 @@ pub struct Branding {
     pub subtitle: String,
     /// The icon file (resolved against the INI's folder) and its bytes, when it could be read.
     pub icon: Option<Icon>,
+    /// The picture at the top of Help › Info (None = the built-in banner).
+    pub banner: Option<Icon>,
     /// The branding.ini that was used (None = built-in defaults).
     pub source: Option<PathBuf>,
     pub warnings: Vec<String>,
@@ -47,7 +49,7 @@ pub struct Icon {
 
 impl Default for Branding {
     fn default() -> Self {
-        Branding { name: DEFAULT_NAME.into(), subtitle: DEFAULT_SUBTITLE.into(), icon: None, source: None, warnings: Vec::new() }
+        Branding { name: DEFAULT_NAME.into(), subtitle: DEFAULT_SUBTITLE.into(), icon: None, banner: None, source: None, warnings: Vec::new() }
     }
 }
 
@@ -92,6 +94,16 @@ impl Branding {
                     None => self.warnings.push(format!("{at}: invalid name '{value}' – 1 to {MAX_NAME} characters; using '{}'", self.name)),
                 },
                 ("branding", "subtitle") => self.subtitle = clean_text(&value).unwrap_or_default(), // empty = no second line
+                ("branding", "banner") => {
+                    self.banner = None;
+                    if !value.is_empty() {
+                        let p = PathBuf::from(&value);
+                        match read_icon(&if p.is_absolute() { p } else { dir.join(p) }) {
+                            Ok(i) => self.banner = Some(i),
+                            Err(e) => self.warnings.push(format!("{at}: banner {e}; using the built-in banner")),
+                        }
+                    }
+                }
                 ("branding", "icon") => {
                     if value.is_empty() {
                         self.icon = None;
@@ -105,7 +117,7 @@ impl Branding {
                     }
                 }
                 ("build", _) => {} // read by scripts/build-branding.mjs when building, not here
-                ("branding", _) => self.warnings.push(format!("{at}: unknown key '{key}' (use name, subtitle, icon)")),
+                ("branding", _) => self.warnings.push(format!("{at}: unknown key '{key}' (use name, subtitle, icon, banner)")),
                 _ => self.warnings.push(format!("{at}: '{key}' outside [branding]")),
             }
         }
@@ -116,7 +128,8 @@ impl Branding {
         serde_json::json!({
             "name": self.name,
             "subtitle": self.subtitle,
-            "icon": self.icon.as_ref().map(|i| format!("data:{};base64,{}", i.mime, base64::engine::general_purpose::STANDARD.encode(&i.bytes))),
+            "icon": self.icon.as_ref().map(data_url),
+            "banner": self.banner.as_ref().map(data_url),
             "source": self.source.as_ref().map(|p| p.display().to_string()),
         })
     }
@@ -129,6 +142,10 @@ impl Branding {
         }
         tauri::image::Image::from_bytes(&i.bytes).ok().map(|im| im.to_owned())
     }
+}
+
+fn data_url(i: &Icon) -> String {
+    format!("data:{};base64,{}", i.mime, base64::engine::general_purpose::STANDARD.encode(&i.bytes))
 }
 
 fn clean_text(v: &str) -> Option<String> {
@@ -240,12 +257,13 @@ mod tests {
         std::fs::create_dir_all(d.join("img")).unwrap();
         std::fs::write(d.join("img/logo.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>").unwrap();
         let mut b = Branding::default();
-        b.apply_ini("\u{feff}[Branding]\r\nName = \"ACME Camera Lab\" ; ours\r\nsubtitle =\r\nicon = img/logo.svg\r\n", FILE_NAME, &d);
+        b.apply_ini("\u{feff}[Branding]\r\nName = \"ACME Camera Lab\" ; ours\r\nsubtitle =\r\nicon = img/logo.svg\r\nbanner = img/logo.svg\r\n", FILE_NAME, &d);
         assert!(b.warnings.is_empty(), "{:?}", b.warnings);
         assert_eq!(b.name, "ACME Camera Lab");
         assert_eq!(b.subtitle, "");
         let j = b.to_json();
         assert!(j["icon"].as_str().unwrap().starts_with("data:image/svg+xml;base64,"));
+        assert!(j["banner"].as_str().unwrap().starts_with("data:image/svg+xml;base64,"));
         assert!(b.native_icon().is_none(), "SVG is not a window icon");
     }
 

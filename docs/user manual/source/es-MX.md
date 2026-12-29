@@ -101,7 +101,9 @@ La ventana tiene seis áreas:
 1. **Barra de herramientas** en la parte superior: el menú **File**, **Save**, **Undo** /
    **Redo** y **Start**. A la derecha están el nombre del archivo de la
    configuración abierta, el cambio de tema, el botón **Details** y el botón **Help**
-   (**User manual**: este manual en cinco idiomas, abierto en el navegador).
+   (**User manual**: este manual en cinco idiomas, abierto en el navegador; **Info**: la versión de la
+   aplicación, las compilaciones del front-end y del backend y las plataformas compatibles;
+   **Support**: el formulario de soporte de su equipo).
 2. **Árbol de configuración** a la izquierda. Cada parte de la configuración es un nodo. La
    **Build guide** debajo del árbol muestra lo que todavía falta.
 3. **Editor** en el centro. Muestra los campos del nodo seleccionado. La ruta de navegación de

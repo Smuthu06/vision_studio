@@ -99,7 +99,8 @@ A janela tem seis áreas:
 1. **Barra de ferramentas** no topo: o menu **File**, **Save**, **Undo** / **Redo**
    e **Start**. À direita ficam o nome do arquivo da configuração aberta, a troca
    de tema, o botão **Details** e o botão **Help** (**User manual**: este manual em cinco
-   idiomas, aberto no navegador).
+   idiomas, aberto no navegador; **Info**: a versão do aplicativo, as compilações do front-end e do
+   backend e as plataformas compatíveis; **Support**: o formulário de suporte da sua equipe).
 2. **Árvore de configuração** à esquerda. Cada parte da configuração é um nó. O
    **Build guide** abaixo da árvore mostra o que ainda falta.
 3. **Editor** no centro. Mostra os campos do nó selecionado. A trilha de navegação acima dele

@@ -89,6 +89,8 @@ export function benchConfig(root: string) {
     topic: validTopic(topic) ? topic : "vision" };
   const sharedMemory = app["image.shared_memory"] || "Local\\SharedImageMemory";
   return {
+    appInfo: { supportUrl: /^https?:\/\/[A-Za-z0-9]/.test(app["help.support_url"] ?? "") ? app["help.support_url"] : "",
+      backendPlatforms: (app["help.backend_platforms"] ?? "").split(",").map((x: string) => x.trim()).filter(Boolean) },
     nats, ini, base, uiConfig: at(app.ui_config), folders, manualDir, sharedMemory,
     // the bench's Assistant entries; without a built app the repository's starter file
     assistantKb: fs.existsSync(at(app.assistant_kb)) ? at(app.assistant_kb) : path.join(root, "config", app.assistant_kb), registerDb: at(app.register_db) };
@@ -279,6 +281,7 @@ export function benchApi(root: string): Plugin {
         return send(res, 200, fileDto(local));
       }
       if (p === "/api/nats") return send(res, 200, cfg.nats);
+      if (p === "/api/app-info") return send(res, 200, cfg.appInfo);
       if (p.startsWith("/api/manual/")) {
         if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "Method not allowed", "text/plain");
         const rest = decodeURIComponent(p.slice("/api/manual/".length));
