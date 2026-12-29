@@ -6,12 +6,13 @@
  * Cockpit or Classic. While a sequence runs, App locks the view switch and Stop.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FEATURES, RESULT_KIND, parseSequence, type Feature, type Problem, type Sequence, type TesterShape } from "../core/sequence";
+import { FEATURES, RESULT_KIND, checkSequence, loggingProblems, type Feature, type Problem, type Sequence, type TesterShape } from "../core/sequence";
 import {
   SequenceRunner, abortableSleep, counts, type PromptAnswer, type RunResult, type SeqExec, type StepResult, type StepStatus,
 } from "../core/sequenceEngine";
 import { wireSubject, type CommandReply, type FrameRow } from "../core/vision";
 import type { Json } from "../core/schema";
+import type { Decision } from "../core/runFile";
 import { saveFile } from "../platform";
 import { Icon, type UiIconName } from "./icons";
 import { TileCanvas } from "./Cockpit";
@@ -31,6 +32,9 @@ export interface SequenceBench {
   flashEvents(on: (m: { subject: string; payload: string }) => void): Promise<() => void>;
   /** image sizes of the channel's first VC (for the live picture in operator checks) */
   sizes(cameraModel: string, channel: string): Array<[number, number]> | null;
+  /** a run starts / has ended (run.json and sequence_results.duckdb in the run's log folder) */
+  onRunStart?(seq: Sequence, file: SequenceFile | null): void;
+  onRunEnd?(result: RunResult, decisions: Decision[]): void;
 }
 
 interface PromptState {
@@ -78,7 +82,7 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onO
   benchRef.current = bench;
 
   // checked again when the tester changes (a new Start)
-  const parsed = useMemo(() => (file ? parseSequence(file.text, bench.tester) : null), [file, bench.tester]);
+  const parsed = useMemo(() => (file ? checkSequence(file.text, bench.tester) : null), [file, bench.tester]);
   const seq: Sequence | null = parsed?.seq ?? null;
   const problems: Problem[] = parsed?.problems ?? [];
 
@@ -88,8 +92,20 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onO
   // another file, or the same one edited: the old result does not belong to it
   useEffect(() => { setResult(null); setPicked(null); }, [file]);
 
-  const start = useCallback(async () => {
+  // Start warns again when logging does not start the sequence (Review would miss the run, or split it)
+  const [confirmLog, setConfirmLog] = useState<string[] | null>(null);
+  useEffect(() => { setConfirmLog(null); }, [file]);
+  const askRun = () => {
     if (!seq || running) return;
+    const warn = loggingProblems(seq).map((p) => p.message);
+    if (warn.length) { setConfirmLog(warn); return; }
+    void start();
+  };
+
+  const start = useCallback(async () => {
+    setConfirmLog(null);
+    if (!seq || running) return;
+    const decisions: Decision[] = [];
     const exec: SeqExec = {
       request: (t, s, p) => benchRef.current.request(t, s, p),
       frameInfo: (cm, ch) => benchRef.current.frameInfo(cm, ch),
@@ -104,6 +120,7 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onO
         const answer = (a: PromptAnswer) => {
           if (done) return;
           done = true;
+          decisions.push({ stepId: req.stepId, question: req.message, answer: a, at: Date.now() });
           window.clearTimeout(timer);
           setPrompt(null);
           resolve(a);
@@ -128,15 +145,17 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onO
     setRunning(true);
     onRunning(true);
     setPaused(false);
+    benchRef.current.onRunStart?.(seq, file);
     try {
       const res = await r.start();
+      benchRef.current.onRunEnd?.(res, decisions);
       toast(`Sequence ${res.verdict === "passed" ? "passed" : res.verdict}: ${seq.title}`, res.verdict === "passed" ? "info" : "error");
     } finally {
       setRunning(false);
       setPaused(false);
       runner.current = null;
     }
-  }, [seq, running, bench.tester.name, toast, onRunning]);
+  }, [seq, running, bench.tester.name, toast, onRunning, file]);
 
   const pause = () => { const r = runner.current; if (!r) return; if (r.isPaused) r.resume(); else r.pause(); setPaused(r.isPaused); };
   const abort = () => runner.current?.abort();
@@ -192,7 +211,7 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onO
         {!running && result?.endedAt && <button type="button" className="btn btn-sm" onClick={() => void saveResult()} data-testid="seq-save"><Icon name="save" size={14} />Save result</button>}
         {running && <button type="button" className="btn btn-sm" onClick={pause} data-testid="seq-pause"><Icon name={paused ? "play" : "pause"} size={14} />{paused ? "Resume" : "Pause"}</button>}
         {running && <button type="button" className="btn btn-sm btn-danger" onClick={abort} data-testid="seq-abort"><Icon name="stop" size={14} />Abort</button>}
-        {!running && seq && <button type="button" className="btn btn-sm btn-primary" onClick={() => void start()} data-testid="seq-run">
+        {!running && seq && <button type="button" className="btn btn-sm btn-primary" onClick={askRun} data-testid="seq-run">
           <Icon name="play" size={14} />{result ? "Run again" : "Run"}</button>}
       </div>
 
@@ -201,6 +220,15 @@ export function SequencePage({ bench, hidden, onRunning, toast, file, topic, onO
           <Icon name={result.verdict === "passed" ? "check" : result.verdict === "aborted" ? "stop" : "error"} size={18} />
           <b>{result.verdict === "passed" ? "Passed" : result.verdict === "failed" ? "Failed" : result.verdict === "aborted" ? "Aborted" : "Error"}</b>
           <span>{c.passed} of {total} steps passed{c.skipped ? ` · ${c.skipped} skipped` : ""} · {secs(result.startedAt, result.endedAt)}</span>
+        </div>
+      )}
+      {confirmLog && !running && (
+        <div className="seq-verdict v-paused seq-log-warn" role="alertdialog" aria-label="Logging is not the first step" data-testid="seq-log-warn">
+          <Icon name="warning" size={16} />
+          <span><b>Logging</b> {confirmLog.join(" · ")}</span>
+          <span className="spacer" />
+          <button type="button" className="btn btn-sm" onClick={() => setConfirmLog(null)}>Cancel</button>
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => void start()} data-testid="seq-run-anyway">Run anyway</button>
         </div>
       )}
       {running && paused && <div className="seq-verdict v-paused"><Icon name="pause" size={16} /><b>Paused</b><span>after the current step – Resume to go on</span></div>}

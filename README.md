@@ -590,6 +590,29 @@ A fault that the sequence leaves on is switched off when it ends; logging and mo
 [docs/sequences.md](docs/sequences.md). The engine is `src/core/sequenceEngine.ts` (no UI, unit-tested); the page
 is `src/ui/SequencePage.tsx`.
 
+### Review: finished test runs
+
+**Review** in the toolbar shows the test runs, with or without Start, and changes nothing on the bench. One run =
+one folder: the vision backend makes it at each **Start logging** (`C:\log\test\%d_%m_%y_%H_%M_%S\`, the INI's
+`[logging] root`) and names it in the reply (`data.logFolder`). In it, the backend writes its measurement log as
+several DuckDB files split by size (`<name>_%d_%m_%y_%H_%M_%S.duckdb`, tables `measurement_data` and `errors`, all
+channels in each file), and Vision Studio adds:
+
+* `run.json`: manual session or sequence, tester and project as sent, operator, versions (Vision Studio and the
+  backend's), sequence version and git commit; `in_progress` at Start logging, replaced at Stop logging (or Stop)
+  with the end, the list of log files and the verdict, always through a temporary file and a rename;
+* `sequence_results.duckdb` (sequence runs): steps, checks and the operator's decisions.
+
+A run still being written shows as *In progress* (DuckDB lets only the writer open the file) and opens once logging
+ends; one whose run.json never got its Stop shows as *Incomplete* and opens with what was written. Each run has
+Overview (channels, fps, frame drops from FPGA / EL counter gaps, I2C and temperature totals), Frames (charts,
+drag to zoom), I2C, Errors, Sequence and Files (each file's size and state; a damaged or missing file is flagged,
+the rest still opens). The Rust core (`src-tauri/src/runs.rs`) attaches every file read-only to one in-memory
+DuckDB, orders them by the time in their names, parses `metadata` once in a view (also when it is double-encoded),
+and answers aggregates only; it also writes run.json, so a headless command line can write the same file. A sequence
+should start with Start logging: the editor and Run warn when it doesn't, or when logging starts twice.
+The page is `src/ui/ReviewPage.tsx`; the fake backend's log writer is `e2e/fake_duckdb_log.py`.
+
 ### Sequence editor
 
 **File › New / Open › Sequence**, the *Test sequence* card of the start screen, or **Edit** on the Sequence view.

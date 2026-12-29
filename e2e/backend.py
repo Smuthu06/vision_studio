@@ -811,6 +811,7 @@ with sync_playwright() as p:
     PASS = {"cameraModel": "Pass_Camera"}
     EL_FAULT, I2C_FAULT = EL_FAULTS[0]["faultName"], I2C_FAULTS[0]["faultName"]
     seq_file(seq_dir, "smoke.sequence.json", [
+        {"id": "rec", "title": "Logging on", "feature": "Logging", "params": {"cameraModel": CH["cameraModel"], "action": "start"}},
         {"id": "on", "title": "Camera power on", "feature": "HardwareControl", "params": {**CH, "action": "powerOn"}},
         {"id": "vi", "title": "Voltage and current", "feature": "HardwareControl", "requirementId": "REQ-PWR-01",
          "params": {**CH, "action": "measurePower"}, "expected": {"voltage": {"min": 11.5, "max": 12.5}}},
@@ -822,7 +823,6 @@ with sync_playwright() as p:
          "uiView": {"prompt": "Is the image sharp?", "timeoutMs": 30000}},
         {"id": "late", "title": "Nobody answers", "feature": "OperatorPrompt", "params": {"message": "Press nothing"}, "uiView": {"timeoutMs": 1500}},
         {"id": "snap", "title": "Snap image", "feature": "SnapImage", "params": {**CH, "format": "BMP"}},
-        {"id": "rec", "title": "Logging on", "feature": "Logging", "params": {"cameraModel": CH["cameraModel"], "action": "start"}},
         {"id": "mon", "title": "Monitoring on", "feature": "I2CMonitoring", "params": {"cameraModel": CH["cameraModel"], "action": "start"}},
         {"id": "log", "title": "Counters stay low", "feature": "I2CMonitoring", "params": {**CH, "action": "check", "log": "errorCount", "durationMs": 1500},
          "expected": {"failed": 0, "rows": {"min": 1}}},
@@ -857,7 +857,7 @@ with sync_playwright() as p:
     auto = f"auto-off:Pass_Camera:embeddedLine:{EL_FAULT}"        # the fault the sequence left on is switched off by itself
     stop_mon, stop_log = "auto-stop:monitoring:Capture_Camera:Front", "auto-stop:logging:Capture_Camera"   # and so are monitoring and logging
     status = {k: sp.get_by_test_id(f"seq-step-{k}").get_attribute("data-status") for k in
-              ["on", "vi", "stream", "i2c", "look", "late", "snap", "rec", "mon", "log", "since", "el", "fusa", "fusa2", "f1", "f2", "f3", "off", auto, stop_mon, stop_log]}
+              ["rec", "on", "vi", "stream", "i2c", "look", "late", "snap", "mon", "log", "since", "el", "fusa", "fusa2", "f1", "f2", "f3", "off", auto, stop_mon, stop_log]}
     assert {k: v for k, v in status.items() if v != "passed"} == {"vi": "failed", "late": "skipped", "fusa2": "failed"}, status
     assert "Failed" in sp.get_by_test_id("seq-verdict").inner_text()
     assert sp.get_by_test_id("seq-counts").inner_text() == "14 passed · 2 failed · 1 skipped", sp.get_by_test_id("seq-counts").inner_text()
@@ -904,7 +904,7 @@ with sync_playwright() as p:
     ed.wait_for(state="detached")
     assert "E2E_SEQ_v1.1.0.sequence.json" in sp.inner_text() and sp.get_by_test_id("seq-verdict").count() == 0, "the edited file is loaded, the old result gone"
     with open(os.path.join(seq_dir, "E2E_SEQ_v1.1.0.sequence.json"), encoding="utf-8") as f:
-        assert json.load(f)["steps"][1]["expected"]["voltage"] == {"min": 9, "max": 12.5}
+        assert next(st for st in json.load(f)["steps"] if st["id"] == "vi")["expected"]["voltage"] == {"min": 9, "max": 12.5}
     # Camera flashing: everything in order with progress; then Abort while the firmware is written
     fdir = os.path.join(BENCH, "seq_flash")
     os.makedirs(fdir, exist_ok=True)
@@ -918,8 +918,13 @@ with sync_playwright() as p:
     sp.get_by_test_id("seq-open").click()
     dlg.locator(".open-row", has_text="flash.sequence.json").dblclick()
     sp.get_by_test_id("seq-step-fl").wait_for()
+    assert "No step starts logging" in sp.get_by_test_id("seq-problems").inner_text()
     n = len(commands())
     sp.get_by_test_id("seq-run").click()
+    # Start warns again: without logging first, Review gets no run folder
+    sp.get_by_test_id("seq-log-warn").get_by_text("No step starts logging").wait_for()
+    assert len(commands()) == n, "nothing is sent before Run anyway"
+    sp.get_by_test_id("seq-run-anyway").click()
     sp.get_by_test_id("seq-flash-progress").wait_for(timeout=15000)
     assert "Writing the firmware" in sp.get_by_test_id("seq-message").inner_text()
     page.screenshot(path=f"{OUT}/sequence_flashing.png")
@@ -932,6 +937,7 @@ with sync_playwright() as p:
     assert "firmware written (230 bytes in" in sp.get_by_test_id("seq-message").inner_text()
     n = len(commands())
     sp.get_by_test_id("seq-run").click()
+    sp.get_by_test_id("seq-run-anyway").click()
     sp.get_by_test_id("seq-flash-progress").wait_for(timeout=15000)
     sp.get_by_test_id("seq-abort").click()
     sp.get_by_text("Stopping when it is written").wait_for(timeout=5000)

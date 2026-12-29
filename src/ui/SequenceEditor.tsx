@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import {
-  FEATURES, FEATURE_NAMES, checksFor, parseSequence, type Feature, type Limit, type ParamSpec, type Problem, type TesterShape,
+  FEATURES, FEATURE_NAMES, checkSequence, checksFor, type Feature, type Limit, type ParamSpec, type Problem, type TesterShape,
 } from "../core/sequence";
 import {
   changeFeature, docToText, duplicateStep, insertStep, makeStep, moveStep, problemRef, removeStep, renameVariable, resolved, sameRef,
@@ -78,7 +78,7 @@ export function SequenceEditor({ initial, fileName, testerFile, tester: firstTes
   // the selection may point past the end after undo or delete
   const cur: Sel = isStep(sel) && !doc[sel.section][sel.index]
     ? (doc[sel.section].length ? { section: sel.section, index: doc[sel.section].length - 1 } : "settings") : sel;
-  const problems = useMemo(() => parseSequence(docToText(doc), tester.shape ?? undefined).problems, [doc, tester.shape]);
+  const problems = useMemo(() => checkSequence(docToText(doc), tester.shape ?? undefined).problems, [doc, tester.shape]);
   const errors = problems.filter((p) => p.level === "error").length;
   const levelOf = (ref: StepRef | null) => {
     const own = problems.filter((p) => (ref ? sameRef(problemRef(p), ref) : problemRef(p) === null));

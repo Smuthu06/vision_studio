@@ -112,6 +112,12 @@ firmware that is being written is never interrupted: Abort and `timeoutMs` wait 
 steps (e.g. power off) run. Without any progress for 120 s the step ends with an error and is not retried. Leave
 `timeoutMs` out: it covers the whole step.
 
+**Start logging first:** each Start logging makes a new run folder, and Review shows a run from its folder, so a
+sequence starts with `Logging` `start` (one step per camera model, before any other step). The editor's checks and
+Run warn when no step starts logging first, when it starts after other steps, or when a camera model's logging is
+started again later (Run anyway is offered). At the end Vision Studio writes the verdict into the folder's run.json
+and the steps, checks and operator decisions into `sequence_results.duckdb`.
+
 **Logging and monitoring end with the sequence:** what a `start` step switched on and no step switched off is stopped
 after the cleanup steps, monitoring first (shown as extra cleanup steps *Stop …*), also after a failure or Abort. It
 stays on with `"atEnd": "keep"`, or when it was on already before the sequence.

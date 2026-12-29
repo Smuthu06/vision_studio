@@ -44,6 +44,8 @@ pub struct Config {
     pub assistant_kb: String,
     /// `[app] register_db`: the I2C Assistant's register database (SQLite; optional file).
     pub register_db: String,
+    /// `[logging] root`: where the backend makes a run folder at each Start logging (Review lists them).
+    pub log_root: String,
     /// `[image] shared_memory`: name of the backend's live-image shared memory (Windows file mapping).
     pub shared_memory: String,
     /// `[Topic Name] topic`: first token of every NATS subject (default `vision`).
@@ -71,6 +73,8 @@ pub const DEFAULT_BITFILE_DIR: &str = "configurations/fpga_bitfile";
 pub const DEFAULT_DATALOGGER_DIR: &str = "configurations/datalogger_configuration";
 pub const DEFAULT_I2C_DIR: &str = "configurations/i2c_configuration";
 pub const DEFAULT_MANUAL_DIR: &str = "manual";
+/// The backend's run folders: c:\\log\\test\\%d_%m_%y_%H_%M_%S\\ on the bench PC.
+pub const DEFAULT_LOG_ROOT: &str = if cfg!(windows) { "C:\\log\\test" } else { "log/test" };
 pub const DEFAULT_SHARED_MEMORY: &str = "Local\\SharedImageMemory";
 pub const DEFAULT_NATS_URL: &str = "nats://127.0.0.1:4222";
 pub const DEFAULT_NATS_TIMEOUT_MS: u64 = 5000;
@@ -99,6 +103,7 @@ impl Default for Config {
             manual_dir: DEFAULT_MANUAL_DIR.into(),
             assistant_kb: "assistant_kb.json".into(),
             register_db: "i2c_registers.sqlite".into(),
+            log_root: DEFAULT_LOG_ROOT.into(),
             shared_memory: DEFAULT_SHARED_MEMORY.into(),
             topic_prefix: crate::nats::LOGICAL_PREFIX.into(),
             nats_url: DEFAULT_NATS_URL.into(),
@@ -199,6 +204,9 @@ impl Config {
             ("topic name", "topic") => {
                 if crate::nats::valid_prefix(value) { self.topic_prefix = value.to_string(); }
                 else { self.warnings.push(format!("{} – one word of letters, digits, - or _ (e.g. vision); using '{}'", bad("topic"), self.topic_prefix)); }
+            }
+            ("logging", "root") => {
+                if value.is_empty() { self.warnings.push(bad("logging root folder")); } else { self.log_root = value.to_string(); }
             }
             ("image", "shared_memory") => {
                 if value.is_empty() { self.warnings.push(format!("{} – e.g. Local\\SharedImageMemory", bad("shared memory name"))); } else { self.shared_memory = value.to_string(); }
@@ -342,6 +350,11 @@ impl Config {
     /// The service account key file (`[config_manager] credentials`), relative to the INI's folder.
     pub fn cm_credentials_path(&self) -> Option<PathBuf> {
         (!self.cm_credentials.is_empty()).then(|| crate::ui_config::resolve(&self.cm_credentials, &self.base_dir()))
+    }
+
+    /// `[logging] root`, relative to the INI file's folder.
+    pub fn log_root_path(&self) -> PathBuf {
+        crate::ui_config::resolve(&self.log_root, &self.base_dir())
     }
 
     pub fn manual_dir_path(&self) -> PathBuf {
